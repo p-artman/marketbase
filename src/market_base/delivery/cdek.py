@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import os
+import threading
 import time
 from collections.abc import Sequence
 from decimal import Decimal
@@ -20,6 +21,7 @@ logger = logging.getLogger(__name__)
 
 DEFAULT_BASE_URL = 'https://api.cdek.ru/v2/'
 TEST_BASE_URL = 'https://api.edu.cdek.ru/v2/'
+_SANDBOX_CREDS_WARNED = False
 
 
 class CdekError(RuntimeError):
@@ -36,11 +38,18 @@ class CdekProvider:
         base_url: str | None = None,
         from_city_code: int | None = None,
     ) -> None:
+        global _SANDBOX_CREDS_WARNED
         self.client_id = client_id or os.getenv('CDEK_CLIENT_ID', '')
         self.client_secret = client_secret or os.getenv('CDEK_CLIENT_SECRET', '')
         use_test = os.getenv('CDEK_TEST', 'true').lower() in ('1', 'true', 'yes')
         # Fallback to CDEK official public test sandbox credentials if in test mode
         if use_test:
+            if not self.client_id or not self.client_secret:
+                if not _SANDBOX_CREDS_WARNED:
+                    logger.warning(
+                        'CDEK_CLIENT_ID/CDEK_CLIENT_SECRET not set; using public CDEK sandbox credentials (api.edu.cdek.ru).'
+                    )
+                    _SANDBOX_CREDS_WARNED = True
             self.client_id = self.client_id or 'EMscdxiCwHGtfAEbgMV2PFl84dmmu40T'
             self.client_secret = self.client_secret or 'PjLZkKBECIzEzNmKGsqqiMinMDA5ecDn'
 
@@ -54,27 +63,29 @@ class CdekProvider:
         )
         self._token: str | None = None
         self._token_expires_at: float = 0
+        self._token_lock = threading.RLock()
         if not self.client_id or not self.client_secret:
             raise ValueError('CDEK_CLIENT_ID and CDEK_CLIENT_SECRET are required')
 
-    def _authenticate(self) -> str:
-        if self._token and time.time() < self._token_expires_at - 30:
+    def _authenticate(self, *, force_refresh: bool = False) -> str:
+        with self._token_lock:
+            if not force_refresh and self._token and time.time() < self._token_expires_at - 30:
+                return self._token
+            response = requests.post(
+                urljoin(self.base_url, 'oauth/token'),
+                data={
+                    'grant_type': 'client_credentials',
+                    'client_id': self.client_id,
+                    'client_secret': self.client_secret,
+                },
+                timeout=20,
+            )
+            if not response.ok:
+                raise CdekError(f'CDEK auth failed: {response.status_code} {response.text}')
+            data = response.json()
+            self._token = data['access_token']
+            self._token_expires_at = time.time() + int(data.get('expires_in', 3600))
             return self._token
-        response = requests.post(
-            urljoin(self.base_url, 'oauth/token'),
-            data={
-                'grant_type': 'client_credentials',
-                'client_id': self.client_id,
-                'client_secret': self.client_secret,
-            },
-            timeout=20,
-        )
-        if not response.ok:
-            raise CdekError(f'CDEK auth failed: {response.status_code} {response.text}')
-        data = response.json()
-        self._token = data['access_token']
-        self._token_expires_at = time.time() + int(data.get('expires_in', 3600))
-        return self._token
 
     def _request(
         self,
@@ -85,27 +96,40 @@ class CdekProvider:
         params: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         token = self._authenticate()
+        url = urljoin(self.base_url, path.lstrip('/'))
         response = requests.request(
             method,
-            urljoin(self.base_url, path.lstrip('/')),
+            url,
             headers={'Authorization': f'Bearer {token}'},
             json=json,
             params=params,
             timeout=30,
         )
+        if response.status_code == 401:
+            logger.info('CDEK API returned 401 for %s %s; refreshing OAuth token and retrying once', method, path)
+            token = self._authenticate(force_refresh=True)
+            response = requests.request(
+                method,
+                url,
+                headers={'Authorization': f'Bearer {token}'},
+                json=json,
+                params=params,
+                timeout=30,
+            )
         if not response.ok:
             raise CdekError(f'CDEK {method} {path}: {response.status_code} {response.text}')
         if not response.content:
             return {}
         return response.json()
 
-    def autocomplete_cities(self, query: str = '') -> list[dict[str, Any]]:
+    def autocomplete_cities(self, query: str = '', *, country_code: str = 'RU') -> list[dict[str, Any]]:
         q = (query or '').strip()
+        cc = (country_code or 'RU').strip().upper()
         if not q:
-            q = 'Москва'
+            q = 'Москва' if cc == 'RU' else 'Минск'
         try:
             # 1. Try modern CDEK v2 suggestions endpoint (supports partial names/prefixes)
-            res = self._request('GET', 'location/suggest/cities', params={'name': q, 'country_code': 'RU'})
+            res = self._request('GET', 'location/suggest/cities', params={'name': q, 'country_code': cc})
             if isinstance(res, list) and res:
                 cities = []
                 for c in res:
@@ -127,7 +151,7 @@ class CdekProvider:
 
         try:
             # 2. Fallback to location/cities
-            res = self._request('GET', 'location/cities', params={'city': q, 'country_codes': 'RU', 'size': 10})
+            res = self._request('GET', 'location/cities', params={'city': q, 'country_codes': cc, 'size': 10})
             if isinstance(res, list) and res:
                 return [
                     {
@@ -145,11 +169,11 @@ class CdekProvider:
         from market_base.delivery.fake import FakeDeliveryProvider
         return FakeDeliveryProvider().autocomplete_cities(q)
 
-    def find_city_code(self, city_name: str) -> int | None:
+    def find_city_code(self, city_name: str, *, country_code: str = 'RU') -> int | None:
         q = (city_name or '').strip()
         if not q:
             return None
-        cities = self.autocomplete_cities(q)
+        cities = self.autocomplete_cities(q, country_code=country_code)
         for c in cities:
             if c.get('city', '').lower() == q.lower() and c.get('code'):
                 return int(c['code'])
@@ -157,20 +181,21 @@ class CdekProvider:
             return int(cities[0]['code'])
         return None
 
-    def get_pickup_points(self, city_code_or_name: str = '') -> list[dict[str, Any]]:
+    def get_pickup_points(self, city_code_or_name: str = '', *, country_code: str = 'RU') -> list[dict[str, Any]]:
+        cc = (country_code or 'RU').strip().upper()
         city_code: int | None = None
         city_name: str = ''
         if str(city_code_or_name).isdigit():
             city_code = int(city_code_or_name)
         elif city_code_or_name:
             city_name = str(city_code_or_name).strip()
-            city_code = self.find_city_code(city_name)
+            city_code = self.find_city_code(city_name, country_code=cc)
 
         points: list[dict[str, Any]] = []
         seen_codes: set[str] = set()
 
-        # 1. Fetch from CDEK live directory (contains up-to-date points like NLCH9)
-        if city_code:
+        # 1. Fetch from CDEK live RU directory (contains up-to-date points like NLCH9)
+        if city_code and cc == 'RU':
             try:
                 resp = requests.get(
                     f'https://integration.cdek.ru/pvzlist/v1/json?cityid={city_code}',
@@ -199,7 +224,7 @@ class CdekProvider:
                 logger.debug('CDEK live pvzlist failed: %s', exc)
 
         # 2. Query /v2/deliverypoints API
-        params: dict[str, Any] = {'country_code': 'RU'}
+        params: dict[str, Any] = {'country_code': cc}
         if city_code:
             params['city_code'] = city_code
         elif city_name:

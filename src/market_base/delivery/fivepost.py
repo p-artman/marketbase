@@ -1,4 +1,9 @@
-"""5Post (X5 Retail Group) delivery provider adapter."""
+"""5Post (X5 Retail Group) delivery provider adapter (stub with local fallback).
+
+NOTE: Live 5Post/X5 API integration is not yet implemented in this adapter; rates,
+cities, and pickup points currently come from local fallback tables and tracking/shipment
+creation return synthetic identifiers.
+"""
 
 from __future__ import annotations
 
@@ -14,6 +19,8 @@ from market_base.delivery.protocol import DeliveryRate, Shipment, TrackingInfo
 from market_base.delivery.schedule import DispatchSchedule
 
 logger = logging.getLogger(__name__)
+_STUB_WARNED = False
+DEFAULT_FIVEPOST_BASE_URL = 'https://api-preprod-gws.x5.ru'
 
 # Fallback cities with dense 5Post locker coverage (Pyaterochka & Perekrestok)
 FALLBACK_FIVEPOST_CITIES = [
@@ -249,10 +256,20 @@ class FivePostProvider:
     def __init__(
         self,
         api_key: str | None = None,
-        base_url: str = 'https://api-preprod-gws.x5.ru',
+        base_url: str | None = None,
     ) -> None:
+        global _STUB_WARNED
         self.api_key = api_key or os.getenv('FIVEPOST_API_KEY', '')
-        self.base_url = base_url
+        self.base_url = (
+            base_url
+            or os.getenv('FIVEPOST_BASE_URL', DEFAULT_FIVEPOST_BASE_URL)
+        ).rstrip('/')
+        if not _STUB_WARNED:
+            logger.warning(
+                'FivePostProvider uses local fallback data and stubbed shipment/tracking '
+                '(live 5Post API integration pending).'
+            )
+            _STUB_WARNED = True
 
     def autocomplete_cities(self, query: str = '') -> list[dict[str, Any]]:
         q = (query or '').strip().lower()

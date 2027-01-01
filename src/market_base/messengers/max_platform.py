@@ -15,8 +15,9 @@ import json
 import logging
 import os
 import time
+from collections.abc import Sequence
 from typing import Any, Optional
-from urllib.parse import parse_qsl, unquote
+from urllib.parse import parse_qsl
 
 import requests
 
@@ -26,6 +27,8 @@ from market_base.messengers.protocol import MessengerUser
 logger = logging.getLogger(__name__)
 
 DEFAULT_API_BASE = 'https://platform-api2.max.ru'
+_MAX_FUTURE_SKEW_SECONDS = 300
+_TRANSIENT_STATUS_CODES = frozenset({502, 503, 504})
 
 
 class MaxAuthError(ValueError):
@@ -83,11 +86,9 @@ class MaxPlatform:
         if not received_hash:
             raise MaxAuthError('Missing hash in Max initData')
 
-        # Values must be URL-decoded for the check string
-        decoded_items = sorted(
-            (k, unquote(v)) for k, v in params.items()
-        )
-        launch_params = '\n'.join(f'{k}={v}' for k, v in decoded_items)
+        # parse_qsl already URL-decodes keys and values once; avoid double unquote
+        # so literal '%' characters in signed values (e.g. names/queries) stay intact.
+        launch_params = '\n'.join(f'{k}={v}' for k, v in sorted(params.items()))
 
         secret_key = hmac.new(
             b'WebAppData', self.bot_token.encode(), hashlib.sha256
@@ -98,22 +99,85 @@ class MaxPlatform:
         if not hmac.compare_digest(calculated, received_hash):
             raise MaxAuthError('Invalid Max initData signature')
 
-        auth_date = int(params.get('auth_date', '0') or '0')
-        if auth_date and (time.time() - auth_date) > self.auth_max_age_seconds:
+        raw_auth_date = params.get('auth_date', '')
+        if not raw_auth_date:
+            raise MaxAuthError('Missing or invalid auth_date in Max initData')
+        try:
+            auth_date = int(raw_auth_date)
+        except (TypeError, ValueError) as exc:
+            raise MaxAuthError('Invalid auth_date in Max initData') from exc
+        if auth_date <= 0:
+            raise MaxAuthError('Missing or invalid auth_date in Max initData')
+
+        now = time.time()
+        if (now - auth_date) > self.auth_max_age_seconds:
             raise MaxAuthError('Max initData expired')
+        if (auth_date - now) > _MAX_FUTURE_SKEW_SECONDS:
+            raise MaxAuthError('Max initData auth_date is in the future')
 
         user_raw = params.get('user')
         if not user_raw:
             raise MaxAuthError('Missing user in Max initData')
-        user = json.loads(unquote(user_raw) if '%' in user_raw else user_raw)
+        try:
+            user = json.loads(user_raw)
+        except (json.JSONDecodeError, TypeError) as exc:
+            raise MaxAuthError('Invalid user JSON in Max initData') from exc
+        if not isinstance(user, dict):
+            raise MaxAuthError('Invalid user JSON in Max initData')
+        user_id = str(user.get('id', '') or '').strip()
+        if not user_id:
+            raise MaxAuthError('Missing user id in Max initData')
+
         return MessengerUser(
-            user_id=str(user.get('id', '')),
+            user_id=user_id,
             username=user.get('username') or '',
             first_name=user.get('first_name') or user.get('name') or '',
             last_name=user.get('last_name') or '',
             language_code=user.get('language_code') or 'ru',
             platform=self.name,
         )
+
+    @staticmethod
+    def verify_webhook_secret(
+        received_secret: Optional[str],
+        expected_secret: Optional[str],
+    ) -> bool:
+        """Constant-time validation for X-Max-Bot-Api-Secret."""
+        if not received_secret or not expected_secret:
+            return False
+        return hmac.compare_digest(
+            str(received_secret).encode('utf-8'),
+            str(expected_secret).encode('utf-8'),
+        )
+
+    def subscribe_webhook(
+        self,
+        url: str,
+        *,
+        secret: Optional[str] = None,
+        update_types: Optional[Sequence[str]] = None,
+    ) -> dict[str, Any]:
+        """Register production HTTPS webhook in MAX Bot API via POST /subscriptions."""
+        clean_url = (url or '').strip()
+        if not clean_url.startswith('https://'):
+            raise ValueError('MAX webhook URL must start with https://')
+        payload: dict[str, Any] = {
+            'url': clean_url,
+            'update_types': list(
+                update_types or ['bot_started', 'message_created', 'message_callback']
+            ),
+        }
+        if secret:
+            payload['secret'] = secret
+        return self._request('POST', '/subscriptions', json=payload)
+
+    def get_subscriptions(self) -> dict[str, Any]:
+        """List active MAX webhook subscriptions via GET /subscriptions."""
+        return self._request('GET', '/subscriptions')
+
+    def unsubscribe_webhook(self, url: str) -> dict[str, Any]:
+        """Delete a MAX webhook subscription via DELETE /subscriptions."""
+        return self._request('DELETE', '/subscriptions', params={'url': (url or '').strip()})
 
     def notify_user(self, user_id: str, text: str) -> None:
         """Send a message to a Max user via Bot API."""
@@ -204,15 +268,42 @@ class MaxPlatform:
             'Authorization': self.bot_token,
             'Content-Type': 'application/json',
         }
+        timeout = max(35, int((params or {}).get('timeout', 30)) + 5)
+        verify = ssl_verify_arg()
         response = requests.request(
             method,
             url,
             headers=headers,
             params=params,
             json=json,
-            timeout=max(35, int((params or {}).get('timeout', 30)) + 5),
-            verify=ssl_verify_arg(),
+            timeout=timeout,
+            verify=verify,
         )
+        if response.status_code == 429 or response.status_code in _TRANSIENT_STATUS_CODES:
+            retry_after = 1.0
+            if response.status_code == 429:
+                try:
+                    retry_after = float(response.headers.get('Retry-After', '1.0'))
+                except (TypeError, ValueError):
+                    retry_after = 1.0
+            sleep_for = min(max(retry_after, 0.0), 5.0)
+            logger.warning(
+                'Max API %s %s returned %s; retrying once in %.2fs',
+                method,
+                path,
+                response.status_code,
+                sleep_for,
+            )
+            time.sleep(sleep_for)
+            response = requests.request(
+                method,
+                url,
+                headers=headers,
+                params=params,
+                json=json,
+                timeout=timeout,
+                verify=verify,
+            )
         if not response.ok:
             raise MaxApiError(
                 f'Max API {method} {path}: {response.status_code} {response.text}'

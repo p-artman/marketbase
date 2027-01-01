@@ -16,9 +16,7 @@ from market_base.core.types import Address, Parcel
 from market_base.delivery import get_delivery_provider
 from market_base.messengers import (
     MaxAuthError,
-    MaxPlatform,
     TelegramAuthError,
-    TelegramPlatform,
     get_messenger_platform,
 )
 from market_base.notifications import OrderEmailPayload, get_email_notifier
@@ -114,25 +112,42 @@ def delivery_pickup_points(request: HttpRequest) -> JsonResponse:
 def bind_messenger(request: HttpRequest) -> JsonResponse:
     """Bind WebApp initData (Telegram or MAX) to Django session."""
     try:
-        data = json.loads(request.body.decode('utf-8'))
+        data = json.loads(request.body.decode('utf-8') or '{}')
     except (json.JSONDecodeError, UnicodeDecodeError):
         data = {}
 
-    platform_name = (
-        data.get('messenger_platform')
-        or request.headers.get('X-Messenger-Platform')
-        or 'telegram'
-    ).strip().lower()
-
-    init_data = (
-        data.get('init_data')
-        or request.headers.get('X-Telegram-Init-Data')
-        or request.headers.get('X-Max-Init-Data')
+    max_init = (
+        request.headers.get('X-Max-Init-Data')
+        or data.get('max_init_data')
         or ''
     )
+    tg_init = (
+        request.headers.get('X-Telegram-Init-Data')
+        or data.get('init_data')
+        or data.get('telegram_init_data')
+        or ''
+    )
+    raw_platform = (
+        data.get('messenger_platform')
+        or request.headers.get('X-Messenger-Platform')
+        or ''
+    ).strip().lower()
+
+    if max_init or raw_platform == 'max' or 'WebAppData=' in tg_init:
+        platform_name = 'max'
+        init_data = max_init or tg_init
+    elif raw_platform == 'telegram' or tg_init:
+        platform_name = 'telegram'
+        init_data = tg_init
+    else:
+        platform_name = 'telegram'
+        init_data = ''
+
+    if not init_data:
+        return JsonResponse({'status': 'error', 'detail': 'Missing init_data'}, status=400)
 
     try:
-        platform = get_messenger_platform()
+        platform = get_messenger_platform(platform_name)
         user = platform.validate_init_data(init_data)
         request.session['bsl_messenger_user'] = {
             'messenger_platform': user.platform,
@@ -144,7 +159,9 @@ def bind_messenger(request: HttpRequest) -> JsonResponse:
         }
         request.session.modified = True
         return JsonResponse({'status': 'ok', 'user_id': user.user_id, 'platform': user.platform})
-    except (TelegramAuthError, MaxAuthError, ValueError) as exc:
+    except (TelegramAuthError, MaxAuthError) as exc:
+        return JsonResponse({'status': 'error', 'detail': str(exc)}, status=401)
+    except ValueError as exc:
         return JsonResponse({'status': 'error', 'detail': str(exc)}, status=400)
 
 
@@ -164,7 +181,23 @@ def yookassa_webhook_handler(
     except (json.JSONDecodeError, UnicodeDecodeError):
         return JsonResponse({'status': 'invalid json'}, status=400)
 
-    provider = get_payment_provider(seller=seller)
+    # Resolve per-seller provider when seller is not explicitly passed
+    raw_obj = payload.get('object') if isinstance(payload, dict) else {}
+    raw_pid = ''
+    if isinstance(raw_obj, dict):
+        raw_pid = str(raw_obj.get('payment_id') or raw_obj.get('id') or '').strip()
+
+    part = None
+    if order_payment_model is not None and raw_pid:
+        part = order_payment_model.objects.filter(payment_id=raw_pid).first()
+
+    resolved_seller = seller
+    if resolved_seller is None and part is not None:
+        candidate = getattr(part, 'seller', None) or getattr(part, 'legal_seller', None)
+        if candidate is not None and str(getattr(candidate, 'yookassa_shop_id', '') or '').strip():
+            resolved_seller = candidate
+
+    provider = get_payment_provider(seller=resolved_seller)
     headers = dict(request.headers)
     remote_addr = request.META.get('REMOTE_ADDR', '')
     try:
@@ -177,7 +210,8 @@ def yookassa_webhook_handler(
         return JsonResponse({'status': 'rejected', 'detail': str(exc)}, status=403)
 
     if order_payment_model is not None and event.payment_id:
-        part = order_payment_model.objects.filter(payment_id=event.payment_id).first()
+        if part is None:
+            part = order_payment_model.objects.filter(payment_id=event.payment_id).first()
         if part is not None:
             _apply_webhook_to_order_part(part, event, npd_registrar=npd_registrar)
             return JsonResponse({'status': 'ok'})
@@ -185,12 +219,14 @@ def yookassa_webhook_handler(
     if event.payment_id:
         order = order_model.objects.filter(payment_id=event.payment_id).first()
         if order:
+            prev_status = order.payment_status
             if event.status == 'success':
                 order.payment_status = 'succeeded'
                 if order.status in ('pending', 'partially_paid'):
                     order.status = 'paid'
                 order.save()
-                notify_order_paid(order)
+                if prev_status != 'succeeded':
+                    notify_order_paid(order)
             elif event.status == 'waiting_for_capture':
                 order.payment_status = 'waiting_for_capture'
                 order.save()
@@ -214,11 +250,13 @@ def _apply_webhook_to_order_part(
 ) -> None:
     """Apply verified webhook event to a per-seller OrderPayment part and parent order."""
     order = getattr(part, 'order', None)
+    prev_part_status = getattr(part, 'payment_status', '')
+    prev_order_status = getattr(order, 'status', '') if order is not None else ''
     regime = TaxRegime.from_value(getattr(part, 'tax_regime', TaxRegime.NPD.value))
 
     if event.status == 'success':
         part.payment_status = 'succeeded'
-        if regime == TaxRegime.NPD and npd_registrar is not None:
+        if regime == TaxRegime.NPD and npd_registrar is not None and prev_part_status != 'succeeded':
             NpdReceiptStrategy(registrar=npd_registrar).on_payment_succeeded(
                 part,
                 payment_id=event.payment_id,
@@ -239,7 +277,7 @@ def _apply_webhook_to_order_part(
         part.refund_id = event.refund_id
         if event.amount:
             part.refunded_amount = Decimal(str(event.amount))
-        if regime == TaxRegime.NPD and npd_registrar is not None:
+        if regime == TaxRegime.NPD and npd_registrar is not None and prev_part_status != 'refunded':
             NpdReceiptStrategy(registrar=npd_registrar).on_refund(
                 part,
                 payment_id=event.payment_id,
@@ -252,7 +290,7 @@ def _apply_webhook_to_order_part(
         rel = getattr(order, 'payments', None) or getattr(order, 'order_payments', None)
         if rel is not None:
             new_status = update_order_status_from_parts(order, list(rel.all()), save=True)
-            if new_status == 'paid':
+            if new_status == 'paid' and prev_order_status != 'paid':
                 notify_order_paid(order)
 
 
@@ -277,11 +315,12 @@ def notify_order_paid(order: Any) -> None:
         except Exception as e:
             logger.warning('Failed to send order email: %s', e)
 
-    # Messenger message
+    # Messenger message (skip for plain web checkouts)
     user_id = getattr(order, 'telegram_user_id', None)
-    if user_id:
+    platform_name = str(getattr(order, 'messenger_platform', '') or '').strip().lower()
+    if user_id and platform_name != 'web':
         try:
-            platform = get_messenger_platform()
+            platform = get_messenger_platform(platform_name or None)
             text = (
                 f'✅ Оплата по заказу #{order.id} успешно получена!\n'
                 f'Сумма: {order.total_amount} RUB\n'

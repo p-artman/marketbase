@@ -1,4 +1,10 @@
-"""Boxberry delivery provider adapter."""
+"""Boxberry delivery provider adapter (DEPRECATED as of 2025-10-01).
+
+Boxberry was acquired by Yandex in spring 2025 and closed its standalone PVZ network on
+2025-10-01; ``https://api.boxberry.ru/json.php`` is deprecated and being consolidated into
+Yandex Delivery. This adapter retains fallback lists for backward compatibility until
+migrated to a Yandex Delivery provider.
+"""
 
 from __future__ import annotations
 
@@ -18,6 +24,7 @@ from market_base.delivery.schedule import DispatchSchedule
 logger = logging.getLogger(__name__)
 
 BOXBERRY_API_URL = 'https://api.boxberry.ru/json.php'
+_DEPRECATION_WARNED = False
 
 # Fallback cities with active Boxberry offices
 FALLBACK_BOXBERRY_CITIES = [
@@ -202,8 +209,15 @@ class BoxberryProvider:
         token: str | None = None,
         base_url: str = BOXBERRY_API_URL,
     ) -> None:
+        global _DEPRECATION_WARNED
         self.token = token or os.getenv('BOXBERRY_TOKEN', '')
         self.base_url = base_url
+        if not _DEPRECATION_WARNED:
+            logger.warning(
+                'BoxberryProvider is deprecated: Boxberry standalone PVZ network closed on '
+                '2025-10-01 after Yandex acquisition; migrate to Yandex Delivery API.'
+            )
+            _DEPRECATION_WARNED = True
 
     def _api_get(self, method: str, **params: Any) -> Any:
         if not self.token:

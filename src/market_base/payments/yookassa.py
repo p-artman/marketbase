@@ -86,23 +86,40 @@ def _parse_ip_networks(
     return tuple(ipaddress.ip_network(entry, strict=False) for entry in items)
 
 
+def _is_public_ip(raw_ip: str) -> bool:
+    try:
+        addr = ipaddress.ip_address(raw_ip)
+    except ValueError:
+        return False
+    return not (addr.is_private or addr.is_loopback or addr.is_link_local or addr.is_reserved)
+
+
 def _extract_client_ip(
     headers: Optional[Mapping[str, str]],
     remote_addr: Optional[str] = None,
 ) -> str:
-    if remote_addr and str(remote_addr).strip():
-        return str(remote_addr).strip()
-    if not headers:
-        return ''
-    lowered = {str(k).lower(): str(v) for k, v in headers.items() if v is not None}
-    forwarded = lowered.get('x-forwarded-for', '').strip()
-    if forwarded:
-        return forwarded.split(',')[0].strip()
-    for header_name in ('x-real-ip', 'remote-addr', 'remote_addr'):
-        val = lowered.get(header_name, '').strip()
-        if val:
-            return val
-    return ''
+    remote = str(remote_addr or '').strip()
+    if remote and _is_public_ip(remote):
+        # Direct public peer: ignore spoofable forwarding headers
+        return remote
+
+    # Behind reverse proxy (empty or private/loopback remote_addr): inspect forwarded headers
+    if headers:
+        lowered = {str(k).lower(): str(v) for k, v in headers.items() if v is not None}
+        forwarded = lowered.get('x-forwarded-for', '').strip()
+        if forwarded:
+            candidates = [part.strip() for part in forwarded.split(',') if part.strip()]
+            for ip in reversed(candidates):
+                if _is_public_ip(ip):
+                    return ip
+            if candidates:
+                return candidates[0]
+        for header_name in ('x-real-ip', 'remote-addr', 'remote_addr'):
+            val = lowered.get(header_name, '').strip()
+            if val:
+                return val
+
+    return remote
 
 
 class YooKassaProvider:

@@ -6,6 +6,7 @@ in the default certifi bundle used by requests.
 
 from __future__ import annotations
 
+import atexit
 import logging
 import os
 import tempfile
@@ -81,4 +82,13 @@ def _ca_bundle_path() -> str:
             pass
         raise
 
+    atexit.register(_remove_bundle_safely, bundle_path)
     return bundle_path
+
+
+def _remove_bundle_safely(path: str) -> None:
+    try:
+        if os.path.exists(path):
+            os.unlink(path)
+    except OSError:
+        pass
