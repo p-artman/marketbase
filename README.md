@@ -2,7 +2,7 @@
 
 > **Core framework, provider abstractions, and backend engine for omnichannel marketplace platforms**
 
-`marketbase` is an extensible foundation library for building custom online stores and marketplace bots (Web, Telegram Mini Apps, MAX Messenger). It provides multi-seller order splitting, Russian tax regime & receipt strategies (422-FZ NPD without 54-FZ + My Tax income tracking; 54-FZ for IE/LLC with 2026 VAT rates), YooKassa payment provider & routing, CDEK / Boxberry / 5Post delivery adapters, reusable Django abstract models, and notification services.
+`marketbase` is an extensible foundation library for building custom online stores and marketplace bots (Web, Telegram Mini Apps, MAX Messenger). It provides multi-seller order splitting, Russian tax regime & receipt strategies (422-FZ NPD without 54-FZ + My Tax income tracking; 54-FZ for IE/LLC with up-to-date 2027 VAT rates), YooKassa payment provider & routing, CDEK / Boxberry / 5Post delivery adapters, reusable Django abstract models, and notification services.
 
 > **Важное руководство перед боевым запуском:** см. [docs/legal-and-yookassa-guide.md](docs/legal-and-yookassa-guide.md) — пошаговое подключение боевой ЮKassa и чеков самозанятого («Мой налог»), обзор требований законодательства РФ (54-ФЗ, 422-ФЗ, 152-ФЗ, ЗоЗПП, ПП РФ № 2463, 38-ФЗ) и подробный аудит готовности каналов **Сайт / MAX / Telegram**.
 
@@ -10,13 +10,13 @@
 
 ## 📦 Architecture & Modules
 
-- **`market_base.core`**: Universal DTOs (`Money`, `Address`, `Parcel`), `TaxRegime` enum, 2026 YooKassa `VatRate` / `DEFAULT_YOOKASSA_VAT_CODES`, `SellerType`, `BuyerType`, `PaymentSubjectType`, and Russian 10/12-digit INN checksum validator (`validate_inn`).
+- **`market_base.core`**: Universal DTOs (`Money`, `Address`, `Parcel`), `TaxRegime` enum, up-to-date 2027 YooKassa `VatRate` / `DEFAULT_YOOKASSA_VAT_CODES`, `SellerType`, `BuyerType`, `PaymentSubjectType`, and Russian 10/12-digit INN checksum validator (`validate_inn`).
 - **`market_base.payments`**:
   - `PaymentProvider` protocol & `build_idempotency_key(order_id, part_id, attempt)`
   - `YooKassaProvider`: multi-shop isolated YooKassa SDK integration (lock-protected credentials, mandatory `PAYMENT_RETURN_URL`, deterministic idempotency keys, API re-verified webhooks with optional official YooKassa IP check, `payment.waiting_for_capture` / `payment.canceled` / `refund.succeeded`, `POST /v3/payments` `transfers` & `POST /v3/receipts` `on_behalf_of`)
   - Receipt strategies (`ReceiptStrategy`):
     - `NpdReceiptStrategy` + `ManualNpdRegistrar` / `MoyNalogStubRegistrar` — **no 54-FZ receipt sent to YooKassa** for self-employed (NPD); records full gross income for «Мой налог» on `payment.succeeded` and marks annulment on refund
-    - `Fz54ReceiptStrategy` — 54-FZ fiscal receipts for IE and LLC with `tax_system_code`, configurable 2026 `vat_code` (1..12), strict sum verification before API calls, and **real customer contacts only** (no placeholder email/phone fallbacks)
+    - `Fz54ReceiptStrategy` — 54-FZ fiscal receipts for IE and LLC with `tax_system_code`, configurable `vat_code` (1..12, up to date for 2027), strict sum verification before API calls, and **real customer contacts only** (no placeholder email/phone fallbacks)
   - Order splitting (`split_order_by_seller`, `compute_order_status_from_parts`, `cancel_order_part`, `refund_order_part`)
   - Payment routing (`PaymentRouting`):
     - `SeparatePaymentsRouting` (**default**, Variant A — one payment per seller)
@@ -68,7 +68,7 @@
 
 *(Код `4` в API ЮKassa — устаревший ЕНВД, не используется.)*
 
-### Актуальные коды ставок НДС ЮKassa (`vat_code`, 2026 год)
+### Актуальные коды ставок НДС ЮKassa (`vat_code`, актуально на 2027 год)
 
 Таблица конфигурируется через аргумент `vat_code_map` или настройку Django `YOOKASSA_VAT_CODE_MAP` (значения по умолчанию в `DEFAULT_YOOKASSA_VAT_CODES`):
 
@@ -77,15 +77,15 @@
 | `none` | `1` | Без НДС |
 | `0` | `2` | НДС 0% |
 | `10` | `3` | НДС 10% |
-| `20` | `4` | НДС 20% (действовала до 2026 г.) |
+| `20` | `4` | НДС 20% (действовала до 1 января 2026 г.) |
 | `10/110` | `5` | Расчётная ставка 10/110 |
-| `20/120` | `6` | Расчётная ставка 20/120 (до 2026 г.) |
+| `20/120` | `6` | Расчётная ставка 20/120 (до 1 января 2026 г.) |
 | `5` | `7` | НДС 5% (УСН) |
 | `7` | `8` | НДС 7% (УСН) |
 | `5/105` | `9` | Расчётная ставка 5/105 (УСН) |
 | `7/107` | `10` | Расчётная ставка 7/107 (УСН) |
-| `22` | `11` | **НДС 22% (основная ставка с 1 января 2026 г.)** |
-| `22/122` | `12` | **Расчётная ставка 22/122 (с 1 января 2026 г.)** |
+| `22` | `11` | **НДС 22% (основная ставка с 1 января 2026 г., действует в 2027 г.)** |
+| `22/122` | `12` | **Расчётная ставка 22/122 (с 1 января 2026 г., действует в 2027 г.)** |
 
 ### Подключение `Seller` к `Product` в конкретном проекте
 

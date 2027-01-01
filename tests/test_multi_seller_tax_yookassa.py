@@ -162,7 +162,7 @@ class DummyOrder:
 
 
 # ---------------------------------------------------------------------------
-# Part 1: TaxRegime, VAT codes (2026), INN validation, NPD buyer check
+# Part 1: TaxRegime, VAT codes (up to date for 2027), INN validation, NPD buyer check
 # ---------------------------------------------------------------------------
 
 
@@ -177,7 +177,7 @@ def test_tax_regime_to_yookassa_codes():
     assert 4 not in TAX_REGIME_TO_YOOKASSA_CODE.values()
 
 
-def test_vat_codes_2026_and_custom_override():
+def test_vat_codes_2027_and_custom_override():
     assert DEFAULT_YOOKASSA_VAT_CODES == {
         'none': 1,
         '0': 2,
@@ -546,7 +546,7 @@ def test_split_payments_disabled_by_default(monkeypatch):
 
 def test_split_payments_enabled_with_mocked_yookassa_transfers_and_receipts():
     order, seller_npd, seller_ie = _build_two_seller_order(shipping_cost=Decimal('100.00'))
-    # Use 2026 22% VAT rate on an LLC seller alongside IE USN to verify 2026 codes too
+    # Use 22% and 22/122 VAT rates (effective from Jan 1, 2026; active in 2027) alongside IE USN
     seller_ie.default_vat_rate = VatRate.VAT_22.value
     order.items[2].product.vat_rate = VatRate.VAT_22_122.value
     parts = split_order_by_seller(order, shipping_rule=ShippingAllocationRule.PROPORTIONAL)
@@ -608,8 +608,8 @@ def test_split_payments_enabled_with_mocked_yookassa_transfers_and_receipts():
         assert rcpt_req.on_behalf_of == 'acct-ie-2'
         assert rcpt_req.tax_system_code == 2
         assert rcpt_req.send is True
-        assert rcpt_req.items[0].vat_code == 12  # 22/122 (2026)
-        assert rcpt_req.items[1].vat_code == 11  # 22% (2026) shipping
+        assert rcpt_req.items[0].vat_code == 12  # 22/122 (effective from 01.01.2026, active in 2027)
+        assert rcpt_req.items[1].vat_code == 11  # 22% shipping (effective from 01.01.2026, active in 2027)
 
 
 # ---------------------------------------------------------------------------

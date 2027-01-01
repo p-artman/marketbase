@@ -1,4 +1,4 @@
-"""Tax regimes, VAT code mapping (YooKassa 2026), buyer/seller types, and INN validation."""
+"""Tax regimes, VAT code mapping (YooKassa, up to date for 2027), buyer/seller types, and INN validation."""
 
 from __future__ import annotations
 
@@ -133,7 +133,7 @@ _PAYMENT_SUBJECT_LABELS: dict[PaymentSubjectType, str] = {
 
 
 class VatRate(str, Enum):
-    """Canonical VAT rate keys mapped to YooKassa vat_code integers (1..12, incl. 2026 rates)."""
+    """Canonical VAT rate keys mapped to YooKassa vat_code integers (1..12, up to date for 2027)."""
 
     NONE = 'none'
     VAT_0 = '0'
@@ -161,20 +161,20 @@ class VatRate(str, Enum):
         return [(item.value, item.label) for item in cls]
 
 
-# Configurable default mapping to official YooKassa vat_code values (1..12, verified for 2026)
+# Configurable default mapping to official YooKassa vat_code values (1..12, verified for 2027)
 DEFAULT_YOOKASSA_VAT_CODES: dict[str, int] = {
     VatRate.NONE.value: 1,       # Без НДС
     VatRate.VAT_0.value: 2,      # НДС 0%
     VatRate.VAT_10.value: 3,     # НДС 10%
-    VatRate.VAT_20.value: 4,     # НДС 20% (действовала до 2026 г.)
+    VatRate.VAT_20.value: 4,     # НДС 20% (действовала до 1 января 2026 г.)
     VatRate.VAT_10_110.value: 5, # НДС по расчётной ставке 10/110
-    VatRate.VAT_20_120.value: 6, # НДС по расчётной ставке 20/120 (до 2026 г.)
+    VatRate.VAT_20_120.value: 6, # НДС по расчётной ставке 20/120 (до 1 января 2026 г.)
     VatRate.VAT_5.value: 7,      # НДС 5% (УСН)
     VatRate.VAT_7.value: 8,      # НДС 7% (УСН)
     VatRate.VAT_5_105.value: 9,  # НДС по расчётной ставке 5/105 (УСН)
     VatRate.VAT_7_107.value: 10, # НДС по расчётной ставке 7/107 (УСН)
-    VatRate.VAT_22.value: 11,    # НДС 22% (основная ставка с 1 января 2026 г.)
-    VatRate.VAT_22_122.value: 12,# НДС по расчётной ставке 22/122 (с 1 января 2026 г.)
+    VatRate.VAT_22.value: 11,    # НДС 22% (основная ставка с 1 января 2026 г., действует в 2027 г.)
+    VatRate.VAT_22_122.value: 12,# НДС по расчётной ставке 22/122 (с 1 января 2026 г., действует в 2027 г.)
 }
 
 _VAT_RATE_ALIASES: dict[str, str] = {
