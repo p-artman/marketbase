@@ -1,14 +1,35 @@
-"""Concrete shop models inheriting from market_base abstract classes."""
+"""Concrete demo shop models inheriting from market_base abstract classes."""
 
 from django.db import models
 
 from market_base.django_app.models import (
     AbstractCategory,
     AbstractMessengerCart,
+    AbstractNpdIncomeRecord,
     AbstractOrder,
     AbstractOrderItem,
+    AbstractOrderPayment,
     AbstractProduct,
+    AbstractSeller,
+    AbstractWarehouse,
 )
+
+
+class Seller(AbstractSeller):
+    """Concrete marketplace seller (self-employed NPD, IE, or LLC)."""
+
+
+class Warehouse(AbstractWarehouse):
+    """Concrete shipping origin warehouse optionally owned by a seller."""
+
+    seller = models.ForeignKey(
+        Seller,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='warehouses',
+        verbose_name='Продавец-владелец склада',
+    )
 
 
 class Category(AbstractCategory):
@@ -20,6 +41,21 @@ class Product(AbstractProduct):
         Category,
         on_delete=models.CASCADE,
         related_name='products',
+        verbose_name='Категория',
+    )
+    seller = models.ForeignKey(
+        Seller,
+        on_delete=models.PROTECT,
+        related_name='products',
+        verbose_name='Продавец',
+    )
+    warehouse = models.ForeignKey(
+        Warehouse,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='products',
+        verbose_name='Склад отгрузки',
     )
 
 
@@ -40,3 +76,19 @@ class Order(AbstractOrder):
 class OrderItem(AbstractOrderItem):
     order = models.ForeignKey(Order, on_delete=models.CASCADE, related_name='items')
     product = models.ForeignKey(Product, on_delete=models.CASCADE)
+
+
+class OrderPayment(AbstractOrderPayment):
+    order = models.ForeignKey(Order, on_delete=models.CASCADE, related_name='payments')
+    seller = models.ForeignKey(
+        Seller,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='order_payments',
+        verbose_name='Продавец',
+    )
+
+
+class NpdIncomeRecord(AbstractNpdIncomeRecord):
+    """Admin task queue for self-employed (NPD) income registration and annulment."""

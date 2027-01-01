@@ -22,7 +22,14 @@ from market_base.messengers import (
     get_messenger_platform,
 )
 from market_base.notifications import OrderEmailPayload, get_email_notifier
-from market_base.payments import get_payment_provider
+from market_base.payments import (
+    NpdIncomeRegistrar,
+    NpdReceiptStrategy,
+    WebhookVerificationError,
+    get_payment_provider,
+    update_order_status_from_parts,
+)
+from market_base.core.tax import TaxRegime
 
 logger = logging.getLogger(__name__)
 
@@ -143,31 +150,110 @@ def bind_messenger(request: HttpRequest) -> JsonResponse:
 
 @csrf_exempt
 @require_POST
-def yookassa_webhook_handler(request: HttpRequest, order_model: Type[Any]) -> JsonResponse:
-    """Process incoming YooKassa payment notifications and update order status."""
+def yookassa_webhook_handler(
+    request: HttpRequest,
+    order_model: Type[Any],
+    *,
+    order_payment_model: Optional[Type[Any]] = None,
+    seller: Optional[Any] = None,
+    npd_registrar: Optional[NpdIncomeRegistrar] = None,
+) -> JsonResponse:
+    """Process incoming YooKassa payment notifications and update order / sub-order status."""
     try:
         payload = json.loads(request.body.decode('utf-8'))
     except (json.JSONDecodeError, UnicodeDecodeError):
         return JsonResponse({'status': 'invalid json'}, status=400)
 
-    provider = get_payment_provider()
-    event = provider.parse_webhook(payload)
+    provider = get_payment_provider(seller=seller)
+    headers = dict(request.headers)
+    remote_addr = request.META.get('REMOTE_ADDR', '')
+    try:
+        if hasattr(provider, 'verify_sender_ip'):
+            event = provider.parse_webhook(payload, headers=headers, remote_addr=remote_addr)
+        else:
+            event = provider.parse_webhook(payload, headers=headers)
+    except WebhookVerificationError as exc:
+        logger.warning('Rejected YooKassa webhook: %s', exc)
+        return JsonResponse({'status': 'rejected', 'detail': str(exc)}, status=403)
+
+    if order_payment_model is not None and event.payment_id:
+        part = order_payment_model.objects.filter(payment_id=event.payment_id).first()
+        if part is not None:
+            _apply_webhook_to_order_part(part, event, npd_registrar=npd_registrar)
+            return JsonResponse({'status': 'ok'})
 
     if event.payment_id:
         order = order_model.objects.filter(payment_id=event.payment_id).first()
         if order:
             if event.status == 'success':
                 order.payment_status = 'succeeded'
-                if order.status == 'pending':
-                    order.status = 'confirmed'
+                if order.status in ('pending', 'partially_paid'):
+                    order.status = 'paid'
                 order.save()
                 notify_order_paid(order)
+            elif event.status == 'waiting_for_capture':
+                order.payment_status = 'waiting_for_capture'
+                order.save()
             elif event.status == 'canceled':
                 order.payment_status = 'canceled'
                 order.status = 'cancelled'
                 order.save()
+            elif event.status == 'refunded':
+                order.payment_status = 'refunded'
+                order.status = 'refunded'
+                order.save()
 
     return JsonResponse({'status': 'ok'})
+
+
+def _apply_webhook_to_order_part(
+    part: Any,
+    event: Any,
+    *,
+    npd_registrar: Optional[NpdIncomeRegistrar] = None,
+) -> None:
+    """Apply verified webhook event to a per-seller OrderPayment part and parent order."""
+    order = getattr(part, 'order', None)
+    regime = TaxRegime.from_value(getattr(part, 'tax_regime', TaxRegime.NPD.value))
+
+    if event.status == 'success':
+        part.payment_status = 'succeeded'
+        if regime == TaxRegime.NPD and npd_registrar is not None:
+            NpdReceiptStrategy(registrar=npd_registrar).on_payment_succeeded(
+                part,
+                payment_id=event.payment_id,
+            )
+            part.receipt_status = 'not_required'
+        elif regime.requires_fz54_receipt:
+            part.receipt_status = 'registered'
+        part.save()
+    elif event.status == 'waiting_for_capture':
+        part.payment_status = 'waiting_for_capture'
+        part.save()
+    elif event.status == 'canceled':
+        part.payment_status = 'canceled'
+        part.cancellation_reason = event.cancellation_reason
+        part.save()
+    elif event.status == 'refunded':
+        part.payment_status = 'refunded'
+        part.refund_id = event.refund_id
+        if event.amount:
+            part.refunded_amount = Decimal(str(event.amount))
+        if regime == TaxRegime.NPD and npd_registrar is not None:
+            NpdReceiptStrategy(registrar=npd_registrar).on_refund(
+                part,
+                payment_id=event.payment_id,
+                receipt_id=getattr(part, 'receipt_id', ''),
+            )
+            part.receipt_status = 'annulled'
+        part.save()
+
+    if order is not None:
+        rel = getattr(order, 'payments', None) or getattr(order, 'order_payments', None)
+        if rel is not None:
+            new_status = update_order_status_from_parts(order, list(rel.all()), save=True)
+            if new_status == 'paid':
+                notify_order_paid(order)
 
 
 def notify_order_paid(order: Any) -> None:

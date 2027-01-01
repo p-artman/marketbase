@@ -1,22 +1,38 @@
-from market_base.django_app.cart import BaseCart, session_cart_count
-from market_base.django_app.models import (
-    AbstractCategory,
-    AbstractMessengerCart,
-    AbstractOrder,
-    AbstractOrderItem,
-    AbstractProduct,
-    AbstractWarehouse,
-)
+"""Django app integration for market_base with lazy model exports (Django 6 compatible)."""
+
+from __future__ import annotations
+
+from typing import Any
 
 default_app_config = 'market_base.django_app.apps.MarketBaseConfig'
 
-__all__ = [
-    'AbstractCategory',
-    'AbstractMessengerCart',
-    'AbstractOrder',
-    'AbstractOrderItem',
-    'AbstractProduct',
-    'AbstractWarehouse',
-    'BaseCart',
-    'session_cart_count',
-]
+_MODEL_EXPORTS = frozenset(
+    {
+        'AbstractCategory',
+        'AbstractMessengerCart',
+        'AbstractNpdIncomeRecord',
+        'AbstractOrder',
+        'AbstractOrderItem',
+        'AbstractOrderPayment',
+        'AbstractProduct',
+        'AbstractSeller',
+        'AbstractSellerSubOrder',
+        'AbstractWarehouse',
+    }
+)
+
+_CART_EXPORTS = frozenset({'BaseCart', 'session_cart_count'})
+
+__all__ = sorted(_MODEL_EXPORTS | _CART_EXPORTS)
+
+
+def __getattr__(name: str) -> Any:
+    if name in _MODEL_EXPORTS:
+        from market_base.django_app import models as _models
+
+        return getattr(_models, name)
+    if name in _CART_EXPORTS:
+        from market_base.django_app import cart as _cart
+
+        return getattr(_cart, name)
+    raise AttributeError(f'module {__name__!r} has no attribute {name!r}')

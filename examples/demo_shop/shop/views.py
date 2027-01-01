@@ -7,7 +7,8 @@ from market_base.django_app.views import (
     quote_delivery,
     yookassa_webhook_handler,
 )
-from shop.models import MessengerCart, Order, Product
+from market_base.payments import ManualNpdRegistrar
+from shop.models import MessengerCart, NpdIncomeRecord, Order, OrderPayment, Product
 
 
 class ShopCart(BaseCart):
@@ -16,7 +17,12 @@ class ShopCart(BaseCart):
 
 
 def webhook_view(request):
-    return yookassa_webhook_handler(request, order_model=Order)
+    return yookassa_webhook_handler(
+        request,
+        order_model=Order,
+        order_payment_model=OrderPayment,
+        npd_registrar=ManualNpdRegistrar(record_model=NpdIncomeRecord),
+    )
 
 
 def cart_summary(request):
