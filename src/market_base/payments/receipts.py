@@ -477,8 +477,8 @@ class Fz54ReceiptStrategy:
     """54-FZ fiscal receipt strategy for IE and LLC sellers (OSN, USN, ESHN, Patent).
 
     - Sets ``tax_system_code`` from the seller's ``TaxRegime``.
-    - Maps each item's VAT rate using a configurable table (defaulting to YooKassa 2026 codes 1..12,
-      including 5%/7% USN rates and 22%/22/122 rates effective Jan 1, 2026).
+    - Maps each item's VAT rate using a configurable table (defaulting to YooKassa codes 1..12
+      up to date for 2027, including 5%/7% USN rates and 22%/22/122 rates effective Jan 1, 2026).
     - Sets ``payment_subject`` from each product and adds a dedicated shipping item with
       ``payment_subject='service'`` and ``payment_mode='full_payment'``.
     - Enforces real customer contact (no fake email/phone fallbacks) and exact sum equality

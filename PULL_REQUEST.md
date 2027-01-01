@@ -1,8 +1,8 @@
-# PR: feat(payments): add multi-seller support, Russian tax regimes (422-FZ/54-FZ 2026), receipt strategies, payment routing, and YooKassaProvider fixes
+# PR: feat(payments): add multi-seller support, Russian tax regimes (422-FZ/54-FZ, up to date for 2027), receipt strategies, payment routing, and YooKassaProvider fixes
 
 ## Мотивация
 
-Библиотеке `marketbase` требовалась чистая поддержка нескольких продавцов с различными налоговыми режимами РФ (включая сценарий 1-го этапа — один продавец-самозанятый на НПД — работающий из коробки без лишних настроек), корректное разграничение чеков НПД и 54-ФЗ (включая ставки НДС 2026 года 22%/22/122 и УСН 5%/7%), отказ от подставных контактов покупателя, а также исправление уязвимостей и глобального состояния в `YooKassaProvider`.
+Библиотеке `marketbase` требовалась чистая поддержка нескольких продавцов с различными налоговыми режимами РФ (включая сценарий 1-го этапа — один продавец-самозанятый на НПД — работающий из коробки без лишних настроек), корректное разграничение чеков НПД и 54-ФЗ (включая актуальные на 2027 год ставки НДС: введённые с 1 января 2026 г. 22%/22/122 и УСН 5%/7%), отказ от подставных контактов покупателя, а также исправление уязвимостей и глобального состояния в `YooKassaProvider`.
 
 ---
 
@@ -10,7 +10,7 @@
 
 ### Часть 1. Продавцы и налоговые режимы (`market_base.core.tax`, `market_base.django_app.models`)
 - Добавлен enum `TaxRegime` (`NPD`, `OSN`, `USN_INCOME`, `USN_INCOME_EXPENSE`, `ESHN`, `PATENT`) с официальным маппингом `tax_system_code` ЮKassa (`NPD -> None`, `OSN -> 1`, `USN_INCOME -> 2`, `USN_INCOME_EXPENSE -> 3`, `ESHN -> 5`, `PATENT -> 6`).
-- Добавлены `SellerType`, `BuyerType`, `PaymentSubjectType`, `VatRate` и конфигурируемая таблица `DEFAULT_YOOKASSA_VAT_CODES` (коды `1..12`, включая УСН 5%/7%/5/105/7/107 и ставки 22%/22/122 с 1 января 2026 г.).
+- Добавлены `SellerType`, `BuyerType`, `PaymentSubjectType`, `VatRate` и конфигурируемая таблица `DEFAULT_YOOKASSA_VAT_CODES` (коды `1..12`, актуальные на 2027 год, включая УСН 5%/7%/5/105/7/107 и ставки 22%/22/122 с 1 января 2026 г.).
 - Реализована валидация ИНН по контрольным суммам (`validate_inn`: 10 цифр для юрлиц, 12 цифр для физлиц/ИП/самозанятых) и проверка типа покупателя для НПД (`validate_buyer_for_tax_regime`).
 - Добавлена абстрактная модель `AbstractSeller` (название, тип, ИНН с проверкой, `tax_regime`, ставка НДС по умолчанию, `is_active`, `email`, `yookassa_shop_id`, `yookassa_secret_env_var` / `yookassa_secret_ref` / `yookassa_account_id` — секретный ключ в БД открытым текстом не хранится).
 - В `AbstractProduct` добавлены `vat_rate`, `payment_subject` (`commodity`/`service`/`job`), `get_seller()`, `get_effective_vat_rate()`, флаги 422-ФЗ (`is_excisable`, `requires_marking`, `is_resale`) и проверка в `clean()`/`save()`.
@@ -47,8 +47,8 @@
 
 ### Часть 6. Пример, документация, миграции и аудит каналов
 - Обновлён `examples/demo_shop`: модели `Seller`, `Warehouse`, `OrderPayment`, `NpdIncomeRecord`, связь `Product.seller`, команда `manage.py seed_demo` (2 продавца: НПД + ИП УСН), админка и миграция `shop/migrations/0001_initial.py`.
-- Обновлён `README.md`: исправлена формулировка про 54-ФЗ для самозанятых, добавлены раздел «Несколько продавцов и налоговые режимы», таблицы `TaxRegime` и `vat_code` 2026 года, описание вариантов маршрутизации A/B/C и 422-ФЗ.
-- Создан подробный гайд [`docs/legal-and-yookassa-guide.md`](docs/legal-and-yookassa-guide.md): подключение боевой ЮKassa, автоматизация чеков «Мой налог», обзор законодательства РФ (54-ФЗ, 422-ФЗ, 152-ФЗ, ЗоЗПП, ПП РФ № 2463, 38-ФЗ) и аудит готовности каналов.
+- Обновлён `README.md`: исправлена формулировка про 54-ФЗ для самозанятых, добавлены раздел «Несколько продавцов и налоговые режимы», таблицы `TaxRegime` и `vat_code` (актуальные на 2027 год), описание вариантов маршрутизации A/B/C и 422-ФЗ.
+- Создан подробный гайд [`docs/legal-and-yookassa-guide.md`](docs/legal-and-yookassa-guide.md) (актуально на 2027 год): подключение боевой ЮKassa, автоматизация чеков «Мой налог», обзор законодательства РФ (54-ФЗ, порог НДС на УСН 20 млн ₽, 422-ФЗ, 152-ФЗ, ЗоЗПП и ПП РФ № 2463 с учётом КС РФ № 7-П и реестров Росаккредитации, 38-ФЗ по рекламе в Telegram с 01.01.2027) и аудит готовности каналов.
 
 ---
 
