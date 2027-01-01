@@ -12,18 +12,43 @@ class BaseCategoryAdmin(admin.ModelAdmin):
     ordering = ['name']
 
 
+class BaseSellerAdmin(admin.ModelAdmin):
+    list_display = [
+        'name',
+        'seller_type',
+        'inn',
+        'tax_regime',
+        'default_vat_rate',
+        'yookassa_shop_id',
+        'is_active',
+        'created_at',
+    ]
+    list_filter = ['seller_type', 'tax_regime', 'default_vat_rate', 'is_active', 'created_at']
+    search_fields = ['name', 'inn', 'yookassa_shop_id', 'email']
+    readonly_fields = ['created_at', 'updated_at']
+
+
+class BaseWarehouseAdmin(admin.ModelAdmin):
+    list_display = ['name', 'city', 'city_code', 'pvz_code', 'is_default', 'is_active', 'created_at']
+    list_filter = ['city', 'is_default', 'is_active']
+    search_fields = ['name', 'city', 'address', 'pvz_code']
+    readonly_fields = ['created_at']
+
+
 class BaseProductAdmin(admin.ModelAdmin):
     list_display = [
         'name',
         'category',
         'price',
+        'vat_rate',
+        'payment_subject',
         'stock_quantity',
         'weight_grams',
         'is_active',
         'image_preview',
         'created_at',
     ]
-    list_filter = ['category', 'is_active', 'created_at']
+    list_filter = ['category', 'payment_subject', 'is_excisable', 'requires_marking', 'is_resale', 'is_active', 'created_at']
     search_fields = ['name', 'description']
     list_editable = ['price', 'stock_quantity', 'is_active']
     ordering = ['-created_at']
@@ -42,13 +67,44 @@ class BaseProductAdmin(admin.ModelAdmin):
 
 class BaseOrderItemInline(admin.TabularInline):
     extra = 0
-    readonly_fields = ['total_price']
+    readonly_fields = [
+        'total_price',
+        'seller_id',
+        'seller_name',
+        'seller_inn',
+        'tax_regime',
+        'vat_rate',
+        'payment_subject',
+    ]
+
+
+class BaseOrderPaymentInline(admin.TabularInline):
+    extra = 0
+    readonly_fields = [
+        'part_index',
+        'seller_id',
+        'seller_name',
+        'seller_inn',
+        'tax_regime',
+        'items_amount',
+        'shipping_amount',
+        'amount',
+        'payment_id',
+        'payment_status',
+        'payment_url',
+        'idempotency_key',
+        'receipt_status',
+        'receipt_id',
+        'refund_id',
+        'refunded_amount',
+    ]
 
 
 class BaseOrderAdmin(admin.ModelAdmin):
     list_display = [
         'id',
         'customer_name',
+        'buyer_type',
         'total_amount',
         'shipping_cost',
         'status',
@@ -57,7 +113,7 @@ class BaseOrderAdmin(admin.ModelAdmin):
         'tracking_number',
         'created_at',
     ]
-    list_filter = ['status', 'payment_status', 'delivery_provider', 'created_at']
+    list_filter = ['status', 'payment_status', 'buyer_type', 'delivery_provider', 'created_at']
     search_fields = ['customer_name', 'telegram_username', 'payment_id', 'tracking_number']
     readonly_fields = ['created_at', 'updated_at', 'payment_url']
 
@@ -71,6 +127,7 @@ class BaseOrderAdmin(admin.ModelAdmin):
                     'telegram_username',
                     'telegram_first_name',
                     'telegram_last_name',
+                    'buyer_type',
                     'customer_name',
                     'customer_phone',
                     'customer_email',
@@ -98,6 +155,24 @@ class BaseOrderAdmin(admin.ModelAdmin):
         ),
         ('Timestamps', {'fields': ('created_at', 'updated_at')}),
     )
+
+
+class BaseNpdIncomeRecordAdmin(admin.ModelAdmin):
+    list_display = [
+        'order_id',
+        'payment_id',
+        'seller_name',
+        'seller_inn',
+        'service_name',
+        'amount',
+        'buyer_type',
+        'status',
+        'receipt_id',
+        'created_at',
+    ]
+    list_filter = ['status', 'buyer_type', 'created_at']
+    search_fields = ['order_id', 'payment_id', 'seller_name', 'seller_inn', 'receipt_id']
+    readonly_fields = ['created_at', 'updated_at', 'annulled_at']
 
 
 class BaseMessengerCartAdmin(admin.ModelAdmin):
