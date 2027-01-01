@@ -46,9 +46,18 @@ class DjangoEmailNotifier:
 
     @staticmethod
     def _send(to_email: str, subject: str, body: str) -> None:
+        recipient = (to_email or '').strip()
+        if not recipient:
+            logger.warning('Skipping email %r: empty recipient address', subject)
+            return
+
         from django.conf import settings
         from django.core.mail import send_mail
 
         from_email = getattr(settings, 'DEFAULT_FROM_EMAIL', 'noreply@market.local')
-        send_mail(subject, body, from_email, [to_email], fail_silently=False)
-        logger.info('Email sent to %s: %s', to_email, subject)
+        try:
+            send_mail(subject, body, from_email, [recipient], fail_silently=False)
+            logger.info('Email sent to %s: %s', recipient, subject)
+        except Exception:
+            logger.exception('Failed to send email to %s: %s', recipient, subject)
+            raise

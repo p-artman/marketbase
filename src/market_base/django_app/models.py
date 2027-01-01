@@ -715,6 +715,11 @@ class AbstractOrderPayment(models.Model):
     def __str__(self) -> str:
         return f'Part #{self.part_index} ({self.seller_name or self.seller_id}): {self.amount} {self.currency}'
 
+    @property
+    def total_amount(self) -> Decimal:
+        """Alias matching OrderSellerPart.total_amount without adding a DB column."""
+        return self.amount
+
     def build_idempotency_key(self, order_id: Any, attempt: Optional[int] = None) -> str:
         part_key = self.pk if self.pk is not None else self.part_index
         att = attempt if attempt is not None else self.attempt

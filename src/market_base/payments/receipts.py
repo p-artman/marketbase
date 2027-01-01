@@ -267,6 +267,23 @@ class ManualNpdRegistrar:
 
     def register_income(self, record: NpdIncomeRecordData) -> NpdRegistrationResult:
         validate_buyer_for_tax_regime(record.buyer_type, TaxRegime.NPD)
+
+        if self._record_model is not None:
+            existing = self._record_model.objects.filter(payment_id=record.payment_id).first()
+            if existing is not None:
+                return NpdRegistrationResult(
+                    status=existing.status,
+                    receipt_id=existing.receipt_id,
+                    record=existing,
+                )
+        elif record.payment_id in self.records:
+            existing_mem = self.records[record.payment_id]
+            return NpdRegistrationResult(
+                status=existing_mem.status,
+                receipt_id=existing_mem.receipt_id,
+                record=existing_mem,
+            )
+
         record.status = 'pending'
         self.records[record.payment_id] = record
 
@@ -428,30 +445,69 @@ class NpdReceiptStrategy:
         return None
 
     def on_payment_succeeded(self, part: Any, *, payment_id: str) -> NpdRegistrationResult:
-        buyer_type = getattr(part, 'buyer_type', BuyerType.INDIVIDUAL.value)
+        parent_order = getattr(part, 'order', None)
+        buyer_type = (
+            getattr(part, 'buyer_type', None)
+            or (getattr(parent_order, 'buyer_type', None) if parent_order is not None else None)
+            or BuyerType.INDIVIDUAL.value
+        )
         validate_buyer_for_tax_regime(buyer_type, TaxRegime.NPD)
-        items = getattr(part, 'items', []) or []
-        names = [getattr(item, 'description', '') for item in items if getattr(item, 'description', '')]
-        service_name = ', '.join(names) if names else f'Заказ #{getattr(part, "order_id", "")}'
-        if getattr(part, 'shipping_amount', Decimal('0.00')) > Decimal('0.00'):
+
+        items_attr = getattr(part, 'items', None)
+        if items_attr is None and parent_order is not None:
+            order_items = getattr(parent_order, 'items', None)
+            if order_items is not None:
+                items = list(order_items.all()) if hasattr(order_items, 'all') else list(order_items)
+            else:
+                items = []
+        else:
+            items = list(items_attr.all()) if hasattr(items_attr, 'all') else list(items_attr or [])
+
+        names: list[str] = []
+        for item in items:
+            desc = getattr(item, 'description', '') or ''
+            if not desc:
+                prod = getattr(item, 'product', None)
+                desc = getattr(prod, 'name', '') if prod is not None else ''
+            if desc:
+                names.append(str(desc))
+
+        order_id = (
+            getattr(part, 'order_id', None)
+            or (getattr(parent_order, 'pk', None) if parent_order is not None else None)
+            or ''
+        )
+        part_id = (
+            getattr(part, 'part_id', None)
+            or getattr(part, 'part_index', None)
+            or getattr(part, 'pk', None)
+            or ''
+        )
+        shipping_amount = getattr(part, 'shipping_amount', Decimal('0.00')) or Decimal('0.00')
+        service_name = ', '.join(names) if names else f'Заказ #{order_id}'
+        if Decimal(str(shipping_amount)) > Decimal('0.00'):
             service_name = f'{service_name} (включая доставку)'
 
-        seller = getattr(part, 'seller', None)
+        seller = getattr(part, 'seller', None) or getattr(part, 'legal_seller', None)
         seller_email = (
             getattr(part, 'seller_email', '')
             or (getattr(seller, 'email', '') if seller is not None else '')
         )
 
+        raw_amount = getattr(part, 'total_amount', None)
+        if raw_amount is None:
+            raw_amount = getattr(part, 'amount', Decimal('0.00'))
+
         record = NpdIncomeRecordData(
-            order_id=str(getattr(part, 'order_id', '')),
-            part_id=str(getattr(part, 'part_id', '')),
+            order_id=str(order_id),
+            part_id=str(part_id),
             payment_id=payment_id,
             seller_id=str(getattr(part, 'seller_id', '')),
             seller_name=str(getattr(part, 'seller_name', '')),
             seller_inn=str(getattr(part, 'seller_inn', '')),
             seller_email=str(seller_email or ''),
             service_name=service_name[:255],
-            amount=_quantize_money(getattr(part, 'total_amount', Decimal('0.00'))),
+            amount=_quantize_money(raw_amount),
             currency=str(getattr(part, 'currency', 'RUB') or 'RUB'),
             buyer_type=str(buyer_type),
         )
