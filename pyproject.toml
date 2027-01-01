@@ -31,7 +31,7 @@ build-backend = "setuptools.build_meta"
 where = ["src"]
 
 [tool.setuptools.package-data]
-market_base = ["messengers/certs/*.cer"]
+market_base = ["messengers/certs/*.cer", "django_app/templates/**/*.html"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
