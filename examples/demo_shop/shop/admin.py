@@ -1,4 +1,8 @@
 from django.contrib import admin
+from django.contrib.admin.models import LogEntry
+from django.contrib.sessions.models import Session
+from django.core.management import call_command
+from django.db import transaction
 
 from market_base.django_app.admin import (
     BaseCategoryAdmin,
@@ -11,6 +15,7 @@ from market_base.django_app.admin import (
     BaseSellerAdmin,
     BaseWarehouseAdmin,
 )
+from market_base.django_app.db_admin import install_db_admin
 from shop.models import (
     Category,
     MessengerCart,
@@ -21,6 +26,29 @@ from shop.models import (
     Product,
     Seller,
     Warehouse,
+)
+
+
+def _seed_demo_callback(*, confirm_overwrite: bool = False) -> None:
+    call_command('seed_demo')
+
+
+def _purge_test_data_callback() -> None:
+    with transaction.atomic():
+        LogEntry.objects.all().delete()
+        NpdIncomeRecord.objects.all().delete()
+        OrderPayment.objects.all().delete()
+        OrderItem.objects.all().delete()
+        Order.objects.all().delete()
+        MessengerCart.objects.all().delete()
+        Session.objects.all().delete()
+
+
+install_db_admin(
+    admin.site,
+    seed_demo_callback=_seed_demo_callback,
+    purge_test_data_callback=_purge_test_data_callback,
+    check_demo_models=['shop.Product', 'shop.Order', 'shop.Seller'],
 )
 
 

@@ -36,9 +36,23 @@
   - `views.py`: маршрутизация `bind_messenger` и `notify_order_paid` по платформе, разрешение провайдера продавца и идемпотентность в `yookassa_webhook_handler`.
 - **Тесты (`tests/test_release_readiness_stage1.py`):** добавлены регрессионные тесты для всех исправленных P0/P1 блокеров.
 
+## Изменения Этапа 2A (`2027-01-01`)
+
+- **Движок и Admin DB UI (`src/market_base/django_app/db_tools.py`, `db_admin.py`, `templates/admin/market_base/`):**
+  - Обзор СУБД, замаскированные URL (без утечки паролей), статус миграций, счётчики моделей, признак демо-режима.
+  - Выгрузка переносимого JSON-снимка (без `contenttypes`, `auth.permission`, `sessions.session`, `admin.logentry`), сохранение копий на сервере, горячая копия SQLite (`sqlite3.Connection.backup`).
+  - Строгая валидация и атомарное восстановление снимка с автоматической страховочной копией до загрузки.
+  - Мастер смены провайдера (SQLite / PostgreSQL / MySQL) с проверкой драйвера/соединения, генерацией безопасного `.env` и переносом данных со сверкой строк.
+  - Защита от перезаписи непустой БД при инициализации демо-режима (`DemoOverwriteProtectionError`).
+  - Подключено в `examples/demo_shop/shop/admin.py`; в `pyproject.toml` добавлен `django_app/templates/**/*.html`.
+- **Документация (`docs/database-management-and-migration-guide.md`, `docs/ux-audit.md`):**
+  - Практическое руководство по управлению БД, бэкапам, миграциям и изолированной демо-БД.
+  - Отчёт по интерактивному UX-аудиту в 5 режимах (`Desktop`, `Tablet`, `Mobile`, `Telegram Mini App`, `MAX Mini App`) с исправленными P1-дефектами.
+- **Тесты (`tests/test_db_tools_and_admin.py`):** юнит- и view-тесты движка БД, безопасности, маскировки паролей, CSRF и прав суперпользователя.
+
 ## Чеклист проверки
 
-- [ ] `pytest -m "not integration"` в `marketbase` (см. вывод Orca-терминала)
-- [ ] `examples/demo_shop/manage.py check`
-- [ ] `ruff check` по изменённым файлам
-- [ ] Миграции БД не требуются (обратная совместимость сохранена)
+- [x] `pytest -m "not integration"` в `marketbase`
+- [x] `examples/demo_shop/manage.py check`
+- [x] `ruff check --select E,F --ignore E501` по изменённым файлам
+- [x] Миграции БД не требуются (обратная совместимость сохранена)

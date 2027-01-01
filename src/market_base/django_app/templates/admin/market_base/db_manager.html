@@ -1,0 +1,471 @@
+{% extends "admin/base_site.html" %}
+
+{% block extrastyle %}
+{{ block.super }}
+<style>
+  .mb-db-wrap {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 8px 0 36px 0;
+    color: var(--body-fg, #0f172a);
+  }
+  .mb-db-lead {
+    margin: 0 0 18px 0;
+    font-size: 14px;
+    opacity: 0.85;
+  }
+  .mb-db-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    gap: 16px;
+    margin-bottom: 16px;
+  }
+  .mb-db-card {
+    background: var(--darkened-bg, #ffffff);
+    border: 1px solid var(--border-color, #cbd5e1);
+    border-radius: 12px;
+    padding: 18px 20px;
+    box-sizing: border-box;
+    min-width: 0;
+  }
+  .mb-db-card h2 {
+    margin: 0 0 10px 0;
+    padding: 0 0 8px 0;
+    font-size: 16px;
+    font-weight: 700;
+    border-bottom: 1px solid var(--hairline-color, #e2e8f0);
+    background: transparent;
+    color: var(--body-fg, #0f172a);
+  }
+  .mb-db-card p {
+    margin: 0 0 12px 0;
+    font-size: 13px;
+    line-height: 1.5;
+  }
+  .mb-db-kv {
+    display: grid;
+    grid-template-columns: minmax(140px, 180px) 1fr;
+    gap: 6px 12px;
+    font-size: 13px;
+    margin-bottom: 14px;
+  }
+  .mb-db-kv dt {
+    font-weight: 700;
+    opacity: 0.8;
+  }
+  .mb-db-kv dd {
+    margin: 0;
+    word-break: break-word;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 12.5px;
+  }
+  .mb-badge {
+    display: inline-block;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+    font-family: inherit;
+  }
+  .mb-badge-demo { background: #fef3c7; color: #92400e; border: 1px solid #f59e0b; }
+  .mb-badge-prod { background: #dcfce7; color: #166534; border: 1px solid #16a34a; }
+  .mb-badge-warn { background: #fee2e2; color: #991b1b; border: 1px solid #dc2626; }
+  .mb-table-scroll {
+    overflow-x: auto;
+    border: 1px solid var(--hairline-color, #e2e8f0);
+    border-radius: 8px;
+  }
+  .mb-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+  .mb-table th, .mb-table td {
+    padding: 8px 10px;
+    text-align: left;
+    border-bottom: 1px solid var(--hairline-color, #e2e8f0);
+  }
+  .mb-table th {
+    font-weight: 700;
+    background: var(--body-bg, #f8fafc);
+  }
+  .mb-table tr:last-child td { border-bottom: none; }
+  .mb-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 10px;
+  }
+  .mb-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 9px 14px;
+    border-radius: 8px;
+    border: 1px solid #0f172a;
+    background: #0f172a;
+    color: #ffffff;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    text-decoration: none;
+  }
+  .mb-btn:hover { background: #1e293b; }
+  .mb-btn-secondary {
+    background: var(--body-bg, #ffffff);
+    color: var(--body-fg, #0f172a);
+    border: 1px solid var(--border-color, #64748b);
+  }
+  .mb-btn-secondary:hover { border-color: #0f172a; }
+  .mb-btn-danger {
+    background: #b91c1c;
+    border-color: #991b1b;
+    color: #ffffff;
+  }
+  .mb-btn-danger:hover { background: #991b1b; }
+  .mb-field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin-bottom: 10px;
+  }
+  .mb-field label {
+    font-size: 12.5px;
+    font-weight: 700;
+  }
+  .mb-field input, .mb-field select {
+    padding: 8px 10px;
+    border: 1px solid var(--border-color, #94a3b8);
+    border-radius: 7px;
+    background: var(--body-bg, #ffffff);
+    color: var(--body-fg, #0f172a);
+    font-size: 13px;
+    line-height: 1.4;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+  .mb-field select {
+    min-height: 38px;
+    padding: 6px 10px;
+  }
+  .mb-form-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 10px 14px;
+  }
+  .mb-check {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    font-size: 13px;
+    margin: 10px 0;
+    cursor: pointer;
+  }
+  .mb-code {
+    background: #0f172a;
+    color: #e2e8f0;
+    padding: 12px 14px;
+    border-radius: 8px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 12px;
+    white-space: pre-wrap;
+    word-break: break-all;
+    overflow-x: auto;
+  }
+  .mb-note {
+    padding: 10px 12px;
+    border-radius: 8px;
+    font-size: 13px;
+    margin-top: 10px;
+    border: 1px solid #cbd5e1;
+    background: var(--body-bg, #f8fafc);
+  }
+  .mb-note-ok { border-color: #16a34a; background: #f0fdf4; color: #166534; }
+  .mb-note-err { border-color: #dc2626; background: #fef2f2; color: #991b1b; }
+  @media (max-width: 640px) {
+    .mb-db-kv { grid-template-columns: 1fr; }
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="mb-db-wrap">
+  <p class="mb-db-lead">
+    Этот раздел доступен только суперпользователю. Пароли баз данных никогда не показываются на экране,
+    не записываются в сообщения и не попадают в скачиваемые шаблоны конфигурации.
+  </p>
+
+  <!-- 1. Обзор текущей базы -->
+  <div class="mb-db-card" style="margin-bottom: 16px;">
+    <h2>1. Обзор текущей базы данных</h2>
+    <dl class="mb-db-kv">
+      <dt>Режим работы</dt>
+      <dd>
+        {% if db_status.is_demo_mode %}
+          <span class="mb-badge mb-badge-demo">Демо / тестовый контур</span>
+        {% else %}
+          <span class="mb-badge mb-badge-prod">Основная база</span>
+        {% endif %}
+        <span style="font-family: inherit; margin-left: 6px; opacity: 0.8;">{{ db_status.demo_reason }}</span>
+      </dd>
+      <dt>Тип СУБД</dt>
+      <dd>{{ db_status.provider|upper }} ({{ db_status.engine }})</dd>
+      <dt>Подключение (маска)</dt>
+      <dd>{{ db_status.masked_target }}</dd>
+      {% if db_status.provider == 'sqlite' %}
+      <dt>Размер файла SQLite</dt>
+      <dd>{{ sqlite_size_human }}</dd>
+      {% endif %}
+      <dt>Миграции</dt>
+      <dd>
+        Применено: {{ db_status.applied_migrations_count }},
+        ожидают применения:
+        {% if db_status.pending_migrations_count %}
+          <span class="mb-badge mb-badge-warn">{{ db_status.pending_migrations_count }}</span>
+        {% else %}
+          0
+        {% endif %}
+      </dd>
+      <dt>Всего записей (бизнес-модели)</dt>
+      <dd>{{ db_status.total_rows }}</dd>
+      <dt>Каталог бэкапов</dt>
+      <dd>{{ backup_dir_display }}</dd>
+    </dl>
+
+    {% if db_status.pending_migrations %}
+      <div class="mb-note mb-note-err" style="margin-bottom: 12px;">
+        <strong>Неприменённые миграции:</strong> {{ db_status.pending_migrations|join:", " }}
+      </div>
+    {% endif %}
+
+    <div class="mb-table-scroll">
+      <table class="mb-table">
+        <thead>
+          <tr>
+            <th>Раздел / модель</th>
+            <th>Метка</th>
+            <th>Записей</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in db_status.model_counts %}
+          <tr>
+            <td>{{ row.verbose_name }}</td>
+            <td><code>{{ row.label }}</code></td>
+            <td><strong>{% if row.count >= 0 %}{{ row.count }}{% else %}н/д{% endif %}</strong></td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="3">Нет зарегистрированных моделей для отображения.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- 2 & 3: Backup + Restore -->
+  <div class="mb-db-grid">
+    <div class="mb-db-card">
+      <h2>2. Резервное копирование и выгрузка</h2>
+      <p>
+        <strong>Переносимый JSON-снимок</strong> не включает временные таблицы (<code>sessions</code>, <code>admin.logentry</code>, <code>contenttypes</code>, <code>auth.permission</code>),
+        поэтому подходит для переноса между SQLite, PostgreSQL и MySQL.
+      </p>
+      <div class="mb-actions">
+        <form method="post">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="download_json">
+          <button type="submit" class="mb-btn">Скачать JSON-снимок</button>
+        </form>
+        <form method="post">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="save_server_backup">
+          <button type="submit" class="mb-btn mb-btn-secondary">Сохранить копию на сервере</button>
+        </form>
+        {% if db_status.provider == 'sqlite' %}
+        <form method="post">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="download_sqlite">
+          <button type="submit" class="mb-btn mb-btn-secondary">Скачать файл SQLite (.sqlite3)</button>
+        </form>
+        {% endif %}
+      </div>
+
+      {% if recent_backups %}
+      <p style="margin: 14px 0 6px 0; font-weight: 700;">Последние копии на сервере:</p>
+      <div class="mb-table-scroll">
+        <table class="mb-table">
+          <thead><tr><th>Файл</th><th>Размер</th><th>Создан</th></tr></thead>
+          <tbody>
+            {% for b in recent_backups %}
+            <tr>
+              <td><code>{{ b.name }}</code></td>
+              <td>{{ b.size }}</td>
+              <td>{{ b.modified }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% endif %}
+    </div>
+
+    <div class="mb-db-card">
+      <h2>3. Восстановление из JSON-снимка</h2>
+      <p>
+        Перед загрузкой снимка система автоматически проверяет формат, допустимые модели и лимит размера
+        (<strong>{{ max_snapshot_mb }} МБ</strong>), а затем <strong>автоматически создаёт страховочную копию текущей БД</strong>.
+      </p>
+      <form method="post" enctype="multipart/form-data">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="restore_json">
+        <div class="mb-field">
+          <label for="snapshot_file">Выберите файл снимка (.json)</label>
+          <input type="file" name="snapshot_file" id="snapshot_file" accept=".json,application/json" required>
+        </div>
+        <button type="submit" class="mb-btn">Проверить и восстановить</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- 4: Demo Data & Purge -->
+  <div class="mb-db-grid">
+    <div class="mb-db-card">
+      <h2>4. Демо-данные для проверок и витрины</h2>
+      <p>
+        Текущее состояние: проверено записей в ключевых таблицах — <strong>{{ demo_status.total_checked_rows }}</strong>.
+        Загрузка демо-данных добавляет реалистичные товары и профиль продавца для проверки сайта и модерации ЮKassa.
+      </p>
+      {% if has_seed_callback %}
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="seed_demo">
+        {% if demo_status.has_existing_data %}
+        <label class="mb-check">
+          <input type="checkbox" name="confirm_overwrite">
+          <span>Я понимаю, что в базе уже есть данные, и подтверждаю обновление/дополнение демо-товарами.</span>
+        </label>
+        {% endif %}
+        <button type="submit" class="mb-btn mb-btn-secondary">Загрузить демо-данные</button>
+      </form>
+      {% else %}
+      <div class="mb-note">Команда загрузки демо-данных не подключена в настройках этого проекта.</div>
+      {% endif %}
+    </div>
+
+    <div class="mb-db-card">
+      <h2>5. Очистка тестовых заказов перед запуском</h2>
+      <p>
+        Удаляет тестовые заказы, позиции, оплаты по продавцам, записи НПД («Мой налог»), корзины мессенджеров, сессии и журнал админки,
+        сбрасывая нумерацию заказов. <strong>Товары, категории, склады и продавцы сохраняются.</strong>
+      </p>
+      {% if has_purge_callback %}
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="purge_test_data">
+        <label class="mb-check">
+          <input type="checkbox" name="confirm_purge" required>
+          <span>Подтверждаю удаление всех тестовых заказов и оплат из текущей базы данных.</span>
+        </label>
+        <button type="submit" class="mb-btn mb-btn-danger">Очистить тестовые заказы</button>
+      </form>
+      {% else %}
+      <div class="mb-note">Команда очистки тестовых данных не подключена в настройках этого проекта.</div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- 6: Provider Switch / Migration Wizard -->
+  <div class="mb-db-card">
+    <h2>6. Мастер смены провайдера и переноса данных (SQLite / PostgreSQL / MySQL)</h2>
+    <p>
+      Введите параметры целевой базы данных, проверьте подключение, скачайте безопасный шаблон <code>.env</code>
+      (пароль в файле нужно вставить вручную) или выполните автоматический перенос данных со сверкой количества строк по каждой таблице.
+    </p>
+    <form method="post" autocomplete="off">
+      {% csrf_token %}
+      <div class="mb-form-grid">
+        <div class="mb-field">
+          <label for="wiz_provider">Тип СУБД</label>
+          <select id="wiz_provider" name="provider">
+            <option value="postgresql" {% if wizard_state.provider == 'postgresql' %}selected{% endif %}>PostgreSQL (рекомендуется для продакшена)</option>
+            <option value="mysql" {% if wizard_state.provider == 'mysql' %}selected{% endif %}>MySQL / MariaDB</option>
+            <option value="sqlite" {% if wizard_state.provider == 'sqlite' %}selected{% endif %}>SQLite (файл)</option>
+          </select>
+        </div>
+        <div class="mb-field">
+          <label for="wiz_host">Хост (для PostgreSQL / MySQL)</label>
+          <input id="wiz_host" type="text" name="host" value="{{ wizard_state.host }}" placeholder="127.0.0.1 или db.example.com">
+        </div>
+        <div class="mb-field">
+          <label for="wiz_port">Порт</label>
+          <input id="wiz_port" type="text" name="port" value="{{ wizard_state.port }}" placeholder="5432 или 3306">
+        </div>
+        <div class="mb-field">
+          <label for="wiz_db_name">Имя базы / путь к файлу SQLite</label>
+          <input id="wiz_db_name" type="text" name="db_name" value="{{ wizard_state.db_name }}" required placeholder="marketbase или /path/to/db.sqlite3">
+        </div>
+        <div class="mb-field">
+          <label for="wiz_db_user">Пользователь</label>
+          <input id="wiz_db_user" type="text" name="db_user" value="{{ wizard_state.db_user }}" placeholder="marketbase_user">
+        </div>
+        <div class="mb-field">
+          <label for="wiz_db_password">Пароль (не сохраняется и не отображается)</label>
+          <input id="wiz_db_password" type="password" name="db_password" value="" placeholder="Введите для проверки подключения" autocomplete="new-password">
+        </div>
+        <div class="mb-field">
+          <label for="wiz_sslmode">SSL-режим (PostgreSQL)</label>
+          <input id="wiz_sslmode" type="text" name="sslmode" value="{{ wizard_state.sslmode }}" placeholder="prefer / require">
+        </div>
+      </div>
+
+      <label class="mb-check">
+        <input type="checkbox" name="confirm_migrate">
+        <span>Подтверждаю перенос данных из текущей базы в указанную целевую базу (перед переносом будет создана страховочная копия текущей БД).</span>
+      </label>
+
+      <div class="mb-actions">
+        <button type="submit" name="action" value="wizard_test" class="mb-btn">Проверить подключение</button>
+        <button type="submit" name="action" value="download_env_snippet" class="mb-btn mb-btn-secondary">Скачать шаблон .env</button>
+        <button type="submit" name="action" value="wizard_migrate" class="mb-btn mb-btn-secondary">Перенести данные и сверить таблицы</button>
+      </div>
+    </form>
+
+    {% if connection_result %}
+    <div class="mb-note {% if connection_result.ok %}mb-note-ok{% else %}mb-note-err{% endif %}">
+      <strong>{% if connection_result.ok %}Подключение успешно{% else %}Ошибка подключения{% endif %}:</strong>
+      {{ connection_result.message }}
+      {% if connection_result.driver %}<br>Драйвер: <code>{{ connection_result.driver }}</code>{% endif %}
+      {% if connection_result.server_version %}<br>Версия сервера: <code>{{ connection_result.server_version }}</code>{% endif %}
+      {% if connection_result.masked_url %}<br>Адрес (маска): <code>{{ connection_result.masked_url }}</code>{% endif %}
+    </div>
+    {% endif %}
+
+    {% if env_snippet %}
+    <p style="margin: 14px 0 6px 0; font-weight: 700;">Готовый фрагмент для файла <code>.env</code> (вставьте пароль вручную):</p>
+    <pre class="mb-code">{{ env_snippet }}</pre>
+    {% endif %}
+
+    {% if migration_report %}
+    <div class="mb-note {% if migration_report.ok %}mb-note-ok{% else %}mb-note-err{% endif %}">
+      <strong>Отчёт о переносе данных:</strong> {{ migration_report.message }}<br>
+      Страховочная копия: <code>{{ migration_report.safety_backup_path }}</code>
+    </div>
+    <div class="mb-table-scroll" style="margin-top: 10px;">
+      <table class="mb-table">
+        <thead><tr><th>Модель</th><th>Источник</th><th>Целевая БД</th><th>Статус</th></tr></thead>
+        <tbody>
+          {% for c in migration_report.comparisons %}
+          <tr>
+            <td><code>{{ c.model_label }}</code></td>
+            <td>{{ c.source_count }}</td>
+            <td>{{ c.target_count }}</td>
+            <td>{% if c.matches %}OK{% else %}<strong>Расхождение</strong>{% endif %}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
