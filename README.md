@@ -186,6 +186,9 @@ marketbase = { path = "../marketbase", editable = true }
 
 ```bash
 uv run pytest -v
+# Launch Tools Hub & Setup Assistant (:8092 -> /admin/seller-wizard/, auto-migrates by default)
+# Windows double-click: setup_assistant.bat | Linux/macOS: ./setup_assistant.sh
+python run_setup_assistant.py --page wizard
 # Run external sandbox tests (requires YOOMONEY_SHOP_ID, YOOMONEY_SECRET_KEY, PAYMENT_RETURN_URL):
 uv run pytest -m integration -v
 ```

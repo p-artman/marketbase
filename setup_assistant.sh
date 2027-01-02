@@ -16,7 +16,7 @@ fi
 
 echo
 echo "========================================"
-echo "  MarketBase Setup & Deploy Assistant"
+echo "  MarketBase Tools Hub & Setup Assistant"
 echo "========================================"
 echo
 

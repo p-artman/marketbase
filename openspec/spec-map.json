@@ -158,11 +158,14 @@
         "src/market_base/django_app/db_tools.py",
         "src/market_base/django_app/db_admin.py",
         "src/market_base/django_app/service_tools.py",
-        "src/market_base/django_app/service_admin.py"
+        "src/market_base/django_app/service_admin.py",
+        "src/market_base/django_app/seller_wizard.py",
+        "src/market_base/django_app/seller_wizard_admin.py"
       ],
       "test_files": [
         "tests/unit/test_db_tools_unit.py",
         "tests/unit/test_service_setup_unit.py",
+        "tests/unit/test_seller_wizard_and_launcher_unit.py",
         "tests/test_db_tools_and_admin.py"
       ]
     },

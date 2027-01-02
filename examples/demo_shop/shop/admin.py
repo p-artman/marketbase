@@ -57,6 +57,8 @@ install_db_admin(
     seed_demo_callback=_seed_demo_callback,
     purge_test_data_callback=_purge_test_data_callback,
     check_demo_models=['shop.Product', 'shop.Order', 'shop.Seller'],
+    service_name='MarketBase Demo Shop',
+    storefront_url='/',
 )
 
 

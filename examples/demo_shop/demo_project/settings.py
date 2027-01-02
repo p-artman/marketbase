@@ -1,8 +1,27 @@
+import os
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-SECRET_KEY = 'demo-secret-key-for-reference-only'
+_local_data_raw = (
+    os.getenv('MARKETBASE_LOCAL_DATA_DIR')
+    or os.getenv('ARTMARKET_LOCAL_DATA_DIR')
+    or ''
+).strip()
+LOCAL_DATA_DIR = Path(_local_data_raw).resolve() if _local_data_raw else None
+_demo_db_raw = os.getenv('MARKETBASE_DEMO_DB_PATH', '').strip()
+
+if _demo_db_raw:
+    _db_path = Path(_demo_db_raw).resolve()
+    MARKETBASE_DEMO_MODE = True
+elif LOCAL_DATA_DIR is not None:
+    _db_path = LOCAL_DATA_DIR / 'db.sqlite3'
+    MARKETBASE_DEMO_MODE = False
+else:
+    _db_path = BASE_DIR / 'db.sqlite3'
+    MARKETBASE_DEMO_MODE = False
+
+SECRET_KEY = os.getenv('DJANGO_SECRET_KEY', 'demo-secret-key-for-reference-only')
 DEBUG = True
 ALLOWED_HOSTS = ['*']
 
@@ -47,13 +66,24 @@ TEMPLATES = [
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
+        'NAME': _db_path,
     }
 }
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 STATIC_URL = '/static/'
+MEDIA_URL = '/media/'
+MEDIA_ROOT = Path(
+    os.getenv(
+        'MEDIA_ROOT',
+        str((LOCAL_DATA_DIR / 'media') if LOCAL_DATA_DIR is not None else (BASE_DIR / 'media')),
+    )
+)
+MARKETBASE_DB_BACKUP_DIR = os.getenv(
+    'MARKETBASE_DB_BACKUP_DIR',
+    str((LOCAL_DATA_DIR / 'db_backups') if LOCAL_DATA_DIR is not None else (BASE_DIR / 'db_backups')),
+)
 
 MAILERS = {
     'default': {

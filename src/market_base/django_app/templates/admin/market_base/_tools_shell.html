@@ -1,0 +1,183 @@
+<style>
+  .mb-hub-shell {
+    max-width: 1220px;
+    margin: 0 auto 16px auto;
+    font-family: "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+    color: #1f2430;
+  }
+  .mb-hub-header {
+    background: #ffffff;
+    border: 1px solid #e2e6f0;
+    border-radius: 12px 12px 0 0;
+    padding: 14px 18px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .mb-hub-title-block h1,
+  .mb-hub-title-block .mb-hub-title {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 700;
+    color: #1e1b4b;
+    line-height: 1.25;
+  }
+  .mb-hub-sub {
+    font-size: 12.5px;
+    color: #64748b;
+    margin-top: 2px;
+  }
+  .mb-hub-badges {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+  .mb-hub-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 11px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .mb-hub-pill-violet {
+    background: #f5f3ff;
+    color: #5b21b6;
+    border: 1px solid #ddd6fe;
+  }
+  .mb-hub-pill-ok {
+    background: #ecfdf5;
+    color: #065f46;
+    border: 1px solid #a7f3d0;
+  }
+  .mb-hub-pill-amber {
+    background: #fffbeb;
+    color: #92400e;
+    border: 1px solid #fcd34d;
+  }
+  .mb-hub-pill-link {
+    background: #f8fafc;
+    color: #334155;
+    border: 1px solid #cbd5e1;
+  }
+  .mb-hub-pill-link:hover {
+    background: #ede9fe;
+    color: #5b21b6;
+    border-color: #a78bfa;
+  }
+  .mb-hub-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    background: #eef0f7;
+    border: 1px solid #e2e6f0;
+    border-top: none;
+    border-radius: 0 0 12px 12px;
+    padding: 6px 8px 0 8px;
+  }
+  .mb-hub-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 9px 15px;
+    border-radius: 8px 8px 0 0;
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+    color: #475569;
+    background: transparent;
+    border: 1px solid transparent;
+    border-bottom: none;
+    transition: background-color 0.15s ease, color 0.15s ease;
+  }
+  .mb-hub-tab:hover {
+    background: #f5f3ff;
+    color: #5b21b6;
+  }
+  .mb-hub-tab.is-active {
+    background: #ffffff;
+    color: #5b21b6;
+    border-color: #e2e6f0;
+    box-shadow: 0 2px 0 #7c3aed inset;
+  }
+  .mb-hub-tab-count {
+    background: #ede9fe;
+    color: #5b21b6;
+    padding: 1px 7px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+  }
+  .mb-hub-tab-demo-on {
+    background: #fef3c7;
+    color: #92400e;
+    border: 1px solid #f59e0b;
+    padding: 1px 7px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+  }
+  .mb-btn-violet {
+    background: #7c3aed !important;
+    border-color: #6d28d9 !important;
+    color: #ffffff !important;
+  }
+  .mb-btn-violet:hover {
+    background: #6d28d9 !important;
+  }
+</style>
+
+<div class="mb-hub-shell" role="navigation" aria-label="Разделы помощника магазина">
+  <div class="mb-hub-header">
+    <div class="mb-hub-title-block">
+      <div class="mb-hub-title">Помощник магазина — {{ tools_service_name|default:'MarketBase' }}</div>
+      <div class="mb-hub-sub">Единая панель запуска, обучения продавца, настройки сервисов и резервных копий</div>
+    </div>
+    <div class="mb-hub-badges">
+      {% if tools_readiness %}
+        <span class="mb-hub-pill {% if tools_readiness.completed_count == tools_readiness.total_count %}mb-hub-pill-ok{% else %}mb-hub-pill-violet{% endif %}">
+          Готовность: {{ tools_readiness.completed_count }} / {{ tools_readiness.total_count }} ({{ tools_readiness.percent }}%)
+        </span>
+      {% endif %}
+      {% if tools_demo_inventory and tools_demo_inventory.is_loaded %}
+        <a href="{{ tools_admin_links.demo_mode }}" class="mb-hub-pill mb-hub-pill-amber">
+          Демо-примеры: {{ tools_demo_inventory.total }}
+        </a>
+      {% endif %}
+      <a href="{{ tools_admin_links.admin_index|default:'/admin/' }}" class="mb-hub-pill mb-hub-pill-link">Вся админка</a>
+      {% if tools_storefront_url %}
+        <a href="{{ tools_storefront_url }}" class="mb-hub-pill mb-hub-pill-link" target="_blank" rel="noopener">Открыть витрину ↗</a>
+      {% endif %}
+    </div>
+  </div>
+  <div class="mb-hub-tabs">
+    <a href="{{ tools_admin_links.seller_wizard|default:'/admin/seller-wizard/' }}"
+       class="mb-hub-tab {% if active_tools_tab == 'wizard' %}is-active{% endif %}">
+      <span>1. Мастер нового продавца</span>
+      {% if tools_readiness %}
+        <span class="mb-hub-tab-count">{{ tools_readiness.percent }}%</span>
+      {% endif %}
+    </a>
+    <a href="{{ tools_admin_links.demo_mode|default:'/admin/seller-wizard/?tab=demo' }}"
+       class="mb-hub-tab {% if active_tools_tab == 'demo' %}is-active{% endif %}">
+      <span>2. Демо-режим (примеры)</span>
+      {% if tools_demo_inventory and tools_demo_inventory.is_loaded %}
+        <span class="mb-hub-tab-demo-on">{{ tools_demo_inventory.total }}</span>
+      {% endif %}
+    </a>
+    <a href="{{ tools_admin_links.service_setup|default:'/admin/service-setup/' }}"
+       class="mb-hub-tab {% if active_tools_tab == 'service-setup' %}is-active{% endif %}">
+      <span>3. Настройка сервисов</span>
+    </a>
+    <a href="{{ tools_admin_links.database_tools|default:'/admin/database-tools/' }}"
+       class="mb-hub-tab {% if active_tools_tab == 'database-tools' %}is-active{% endif %}">
+      <span>4. База данных и перенос</span>
+    </a>
+  </div>
+</div>
