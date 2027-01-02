@@ -45,6 +45,7 @@
 - Маскирование и вырезание секретов в HTML, логах, ошибках проверок и скачиваемом шаблоне `.env`; пустое поле пароля не затирает сохранённый секрет; атомарная запись `.env` с бэкапом и правами `0600` (на POSIX); защита от CRLF/NUL-инъекции; опциональная генерация ключа Fernet и зашифрованный `service-secrets.vault.json`.
 - 11 индивидуальных проверок сервисов + «Проверить все сервисы» (`django_deploy`, `database`, `telegram`, `max`, `yookassa`, `robokassa`, `prodamus`, `cdek`, `russian_post`, `ozon_delivery`, `email`).
 - Действия деплоя (`migrate`, `collectstatic`), генерация URL входящих webhook, регистрация Telegram webhook (строго HTTPS) и безопасный перезапуск через `restart_service_callback`, `MARKETBASE_WSGI_RELOAD_FILE` или белый список `MARKETBASE_SERVICE_RESTART_CMD` (`shell=False`).
+- Корневые скрипты запуска по образцу `wb-sales-helper/run.bat`: `setup_assistant.bat` (Windows), `setup_assistant.sh` (Linux/macOS) и `run_setup_assistant.py` (автопоиск `.venv`, порт `8092`, флаги `--port`, `--page`, `--auto-migrate`, `--no-browser`, `--check-only`).
 
 #### 5. Аудиты, OpenSpec и документация
 - Все аудиты перенесены в `docs/audits/` (EN) и `docs/ru/audits/` (RU) с двуязычными индексами `README.md`; обновлены перекрёстные ссылки.
@@ -54,11 +55,12 @@
 ### Отложено на Фазу 3 (требуется ИП/ООО и B2B-договоры)
 - `TBankKassaProvider`, `YandexDeliveryProvider` (и удаление `BoxberryProvider`), `DpdProvider`, `MonetaSplitProvider`, `TochkaNominalAdapter`, `CloudPaymentsProvider`, `PayKeeperProvider`, прямой банковский `SbpDirectProvider`.
 
-### Результаты проверки (в видимом терминале Orca `Verify marketbase v2`, `2027-01-02`)
+### Результаты проверки (в видимом терминале Orca `Verify marketbase v3`, `2027-01-02`)
 
 - [x] `scripts/verify_sdd_tdd.py --all` — `OpenSpec validation: OK | domains=8 | modules=73/73 | public_funcs=85 | public_classes=117 | public_methods=223 | delta_specs=5`
-- [x] `pytest -m "not integration"` — `167 passed, 2 deselected in 10.72s` (0 ошибок, 0 предупреждений)
+- [x] `pytest -m "not integration"` — `168 passed, 2 deselected in 10.92s` (0 ошибок, 0 предупреждений)
 - [x] `python examples/demo_shop/manage.py check` — `System check identified no issues (0 silenced).`
 - [x] `python examples/demo_shop/manage.py makemigrations --check --dry-run` — `No changes detected`
-- [x] `ruff check --select E,F --ignore E501 src tests examples` — `All checks passed!`
+- [x] `ruff check --select E,F --ignore E501 src tests examples run_setup_assistant.py` — `All checks passed!`
+- [x] `python run_setup_assistant.py --check-only --no-browser` — `Check OK` (`http://127.0.0.1:8092/admin/service-setup/`)
 - [x] Проверка относительных ссылок Markdown — `LINKS OK: 36 files`

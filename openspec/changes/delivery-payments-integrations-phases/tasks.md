@@ -28,6 +28,7 @@
 ## Deploy & Service Setup Assistant
 - [x] Add `service_tools.py` (10 integration sections, masking/redaction, atomic `.env` writer with backup and no-wipe semantics, optional Fernet vault, 11 per-service health checks, webhook URL generator, Telegram HTTPS webhook registration, deploy steps, safe allowlisted restart).
 - [x] Add `service_admin.py` + `service_setup.html` mounted at `/admin/service-setup/` via `install_db_admin()`.
+- [x] Add root launcher scripts `setup_assistant.bat`, `setup_assistant.sh`, and `run_setup_assistant.py`.
 
 ## Phase 3: Deferred (IE/LLC Entity & B2B Contracts Required)
 - [ ] `TBankKassaProvider` (Init, GetState, GetQr SBP, Multi-settlements, 54-FZ agency receipts).

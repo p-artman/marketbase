@@ -476,3 +476,27 @@ def test_service_setup_admin_view_permissions_masking_and_actions(demo_django_en
     csrf_c = Client(enforce_csrf_checks=True)
     csrf_c.force_login(su)
     assert csrf_c.post(url, {'action': 'check_all'}).status_code == 403
+
+
+def test_root_setup_assistant_launcher_check_only(capsys):
+    repo_root = Path(__file__).resolve().parents[2]
+    assert (repo_root / 'setup_assistant.bat').is_file()
+    assert (repo_root / 'setup_assistant.sh').is_file()
+    assert (repo_root / 'run_setup_assistant.py').is_file()
+
+    if str(repo_root) not in sys.path:
+        sys.path.insert(0, str(repo_root))
+    import run_setup_assistant
+
+    assert run_setup_assistant.build_assistant_url('127.0.0.1', 8092, 'service-setup') == (
+        'http://127.0.0.1:8092/admin/service-setup/'
+    )
+    assert run_setup_assistant.build_assistant_url('127.0.0.1', 8092, 'database-tools') == (
+        'http://127.0.0.1:8092/admin/database-tools/'
+    )
+    args = run_setup_assistant.parse_args(['--port', '8095', '--page', 'database-tools', '--check-only'])
+    assert args.port == 8095 and args.page == 'database-tools' and args.check_only is True
+
+    rc = run_setup_assistant.main(['--check-only', '--no-browser'])
+    assert rc == 0
+    assert 'Check OK' in capsys.readouterr().out
