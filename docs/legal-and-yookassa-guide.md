@@ -155,7 +155,7 @@
 
 ## Блок В. Аудит готовности каналов продаж: Сайт (Web), MAX и Telegram
 
-Аудит проведён на основе фактического кода библиотеки `marketbase` (ветка `feat/multi-seller-tax-yookassa`) и проекта `artmarket` (`src/bsl_tbot/`).
+Аудит проведён на основе фактического кода библиотеки `marketbase` (ветка `feat/multi-seller-tax-yookassa`) и проекта `artmarket` (`src/artmarket/`).
 
 ### Сводная таблица по каналам
 
@@ -198,7 +198,7 @@
 - В `artmarket`: `templates/marketplace/max/home.html` и `max_app.py` открывают общую Django-витрину внутри MAX WebApp (сбор реального телефона/email и выбор доставки идут через общую форму чекаута, без фейковых контактов).
 
 **Что ещё требуется до боевого запуска (`artmarket` и ручные настройки):**
-1. **Переход с long-polling на HTTPS webhooks:** `artmarket/src/bsl_tbot/backend/max_app.py` сейчас работает в dev-режиме long-polling; для продакшена переключиться на HTTPS webhook (`POST /subscriptions`) по документации MAX.
+1. **Переход с long-polling на HTTPS webhooks:** `artmarket/src/artmarket/backend/max_app.py` сейчас работает в dev-режиме long-polling; для продакшена переключиться на HTTPS webhook (`POST /subscriptions`) по документации MAX.
 2. **Поддержка последовательных оплат в чате MAX:** после создания заказа в режиме `SeparatePaymentsRouting` отправлять покупателю в чат MAX сообщение со статусом частей и клавиатурой `result.build_messenger_keyboard('max')` + уведомлять по мере оплаты каждой части (`partially_paid` → `paid`).
 3. **Юридические ссылки в боте MAX:** добавить в приветствие `bot_started` ссылки на Публичную оферту и Политику ПДн (152-ФЗ) и реквизиты продавца.
 4. **Все общие доработки чекаута/вебхуков из раздела В.1** (так как MAX WebApp использует общий Django checkout).
@@ -213,7 +213,7 @@
 - В `artmarket`: запуск Mini App через `MenuButtonWebApp` и `/start`, синхронизация корзины `MessengerCart`, общая форма чекаута (сбор реального телефона и email в WebApp) и возврат на страницу статуса заказа.
 
 **Что ещё требуется до боевого запуска (`artmarket` и ручные настройки):**
-1. **Убрать устаревшие команды с фейковым email:** в `artmarket/src/bsl_tbot/backend/payment_handler.py` (`create_test_payment` подставляет `test_{user_id}@example.com` и `https://t.me/{BOT_USERNAME}`) и `request_handlers.py` (`/pay`, `/testpay`) — отключить в продакшене или перевести на `SeparatePaymentsRouting` без фейковых контактов.
+1. **Убрать устаревшие команды с фейковым email:** в `artmarket/src/artmarket/backend/payment_handler.py` (`create_test_payment` подставляет `test_{user_id}@example.com` и `https://t.me/{BOT_USERNAME}`) и `request_handlers.py` (`/pay`, `/testpay`) — отключить в продакшене или перевести на `SeparatePaymentsRouting` без фейковых контактов.
 2. **Последовательная оплата и уведомления по частям:** при мульти-продавцовом заказе отправлять в чат Telegram inline-кнопки из `result.build_messenger_keyboard('telegram')` и уведомления о `partially_paid`, `paid`, отмене с причиной (`cancellation_reason`) и возврате части.
 3. **152-ФЗ и трансграничная передача (специфика Telegram):**
    - Оценить и при необходимости подать уведомление в РКН о трансграничной передаче ПДн (инфраструктура Telegram находится за пределами РФ).

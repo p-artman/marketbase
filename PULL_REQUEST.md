@@ -86,3 +86,7 @@
 - [x] `examples/demo_shop/manage.py makemigrations --check --dry-run`
 - [x] `ruff check --select E,F --ignore E501` по изменённым файлам
 - [x] Миграция `demo_shop/0002` выполнена в 3 безопасных шага с автозаполнением `access_token`
+
+## Документальная синхронизация Этапа 3C (`2027-01-01`)
+
+- Обновлены ссылки на путь пакета `artmarket` (`src/bsl_tbot/` → `src/artmarket/`) в `docs/database-management-and-migration-guide.md`, `docs/legal-and-yookassa-guide.md` и `docs/release-readiness-audit.md`. Совместимые шимы `marketbase/src/bsl_*` не затрагивались.

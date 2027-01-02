@@ -169,7 +169,7 @@ $env:MEDIA_ROOT = "C:\path\to\demo-runtime\media"
 $env:MARKETBASE_DB_BACKUP_DIR = "C:\path\to\demo-runtime\backups"
 $env:DJANGO_LOG_FILE = "C:\path\to\demo-runtime\demo_django.log"
 $env:DEBUG = "True"
-python src\bsl_tbot\frontend\django_project\manage.py runserver 127.0.0.1:8091 --noreload
+python src\artmarket\frontend\django_project\manage.py runserver 127.0.0.1:8091 --noreload
 ```
 
 > В `artmarket` переменная `MARKETBASE_DEMO_DB_PATH` имеет **более высокий приоритет**, чем `DATABASE_URL`, и включает флаг `MARKETBASE_DEMO_MODE=True`. Поэтому в `/admin/database-tools/` сразу отображается жёлтый бейдж **«Демо / тестовый контур»**.
