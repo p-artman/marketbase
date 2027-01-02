@@ -13,11 +13,13 @@ PAYMENT_PROVIDER_LABELS: dict[str, str] = {
     'yookassa': 'ЮKassa (карта / СБП / БЕЛКАРТ-МИР)',
     'robokassa': 'Robokassa (карта / СБП / Робочеки НПД)',
     'prodamus': 'Prodamus (зарубежные карты Visa/MC)',
+    'tbank': 'Т-Касса (ИП/ООО: карты / СБП / Мультирасчёты)',
     'fake': 'Тестовый шлюз',
 }
 
 _ALIASES: dict[str, str] = {
     'yoomoney': 'yookassa',
+    'tinkoff': 'tbank',
 }
 
 
@@ -39,6 +41,12 @@ def _build_prodamus(**config: Any) -> PaymentProvider:
     return ProdamusProvider(**config)
 
 
+def _build_tbank(**config: Any) -> PaymentProvider:
+    from market_base.payments.tbank import TBankKassaProvider
+
+    return TBankKassaProvider(**config)
+
+
 def _build_fake(**config: Any) -> PaymentProvider:
     from market_base.payments.fake import FakePaymentProvider
 
@@ -49,6 +57,7 @@ _PAYMENT_REGISTRY: dict[str, Callable[..., PaymentProvider]] = {
     'yookassa': _build_yookassa,
     'robokassa': _build_robokassa,
     'prodamus': _build_prodamus,
+    'tbank': _build_tbank,
     'fake': _build_fake,
 }
 

@@ -35,7 +35,7 @@ from market_base.payments.protocol import (
     WebhookVerificationError,
     build_idempotency_key,
 )
-from market_base.payments.receipts import ReceiptData, validate_real_customer_contact
+from market_base.payments.receipts import ReceiptData, SupplierInfo, validate_real_customer_contact
 
 logger = logging.getLogger(__name__)
 
@@ -288,12 +288,16 @@ class YooKassaProvider:
             normalized_transfers: list[dict[str, Any]] = []
             for t in transfers:
                 if isinstance(t, SplitTransfer):
-                    normalized_transfers.append(
-                        {
-                            'account_id': t.recipient_account_id,
-                            'amount': {'value': str(_quantize(t.amount)), 'currency': currency},
+                    entry: dict[str, Any] = {
+                        'account_id': t.recipient_account_id,
+                        'amount': {'value': str(_quantize(t.amount)), 'currency': currency},
+                    }
+                    if _quantize(t.platform_fee) > Decimal('0.00'):
+                        entry['platform_fee_amount'] = {
+                            'value': str(_quantize(t.platform_fee)),
+                            'currency': currency,
                         }
-                    )
+                    normalized_transfers.append(entry)
                 else:
                     normalized_transfers.append(dict(t))
             payload['transfers'] = normalized_transfers
@@ -364,18 +368,36 @@ class YooKassaProvider:
         currency: str = 'RUB',
         description: str,
         return_url: str = '',
-        transfers: list[dict[str, Any]],
+        transfers: list[dict[str, Any] | SplitTransfer],
+        receipt: Optional[ReceiptData | Mapping[str, Any]] = None,
         metadata: Optional[Mapping[str, str]] = None,
         idempotency_key: Optional[str] = None,
         order_id: Optional[str] = None,
         attempt: int = 1,
         capture: bool = True,
+        payment_method_hint: Optional[str] = None,
     ) -> PaymentCreateResult:
-        """Create a YooKassa split payment (POST /v3/payments with ``transfers``)."""
+        """Create a YooKassa split payment (POST /v3/payments with ``transfers`` and optional agency receipt)."""
         if not transfers:
             raise ValueError('transfers list must not be empty for a split payment')
+        normalized_transfers: list[dict[str, Any]] = []
+        for t in transfers:
+            if isinstance(t, SplitTransfer):
+                entry: dict[str, Any] = {
+                    'account_id': t.recipient_account_id,
+                    'amount': {'value': str(_quantize(t.amount)), 'currency': currency},
+                }
+                if _quantize(t.platform_fee) > Decimal('0.00'):
+                    entry['platform_fee_amount'] = {
+                        'value': str(_quantize(t.platform_fee)),
+                        'currency': currency,
+                    }
+                normalized_transfers.append(entry)
+            else:
+                normalized_transfers.append(dict(t))
+
         transfers_sum = _quantize(
-            sum((Decimal(str(t['amount']['value'])) for t in transfers), Decimal('0.00'))
+            sum((Decimal(str(t['amount']['value'])) for t in normalized_transfers), Decimal('0.00'))
         )
         expected_amount = _quantize(amount)
         if transfers_sum != expected_amount:
@@ -394,9 +416,11 @@ class YooKassaProvider:
             order_id=order_id,
             part_id='split',
             attempt=attempt,
-            include_receipt=False,  # Receipts are sent separately per recipient via POST /v3/receipts
-            transfers=transfers,
+            receipt=receipt,
+            include_receipt=True if receipt is not None else False,
+            transfers=normalized_transfers,
             capture=capture,
+            payment_method_hint=payment_method_hint,
         )
 
     def create_receipt(
@@ -776,18 +800,26 @@ class YooKassaProvider:
         customer = ReceiptCustomer(dict(data['customer']))
         items = []
         for item in data['items']:
-            items.append(
-                ReceiptItem(
-                    {
-                        'description': str(item['description'])[:128],
-                        'quantity': str(item['quantity']),
-                        'amount': Amount(item['amount']),
-                        'vat_code': int(item['vat_code']),
-                        'payment_subject': item.get('payment_subject', PaymentSubject.COMMODITY),
-                        'payment_mode': item.get('payment_mode', PaymentMode.FULL_PAYMENT),
-                    }
+            item_dict: dict[str, Any] = {
+                'description': str(item['description'])[:128],
+                'quantity': str(item['quantity']),
+                'amount': Amount(item['amount']),
+                'vat_code': int(item['vat_code']),
+                'payment_subject': item.get('payment_subject', PaymentSubject.COMMODITY),
+                'payment_mode': item.get('payment_mode', PaymentMode.FULL_PAYMENT),
+            }
+            raw_supplier = item.get('supplier') if 'supplier' in item else item.get('supplier_info')
+            supplier_obj = SupplierInfo.from_value(raw_supplier)
+            agent_type = str(item.get('agent_type') or '').strip().lower()
+            if supplier_obj is not None and supplier_obj.has_data and not agent_type:
+                raise ReceiptValidationError(
+                    'Для передачи supplier_info в чеке ЮKassa 54-ФЗ обязателен agent_type.'
                 )
-            )
+            if agent_type:
+                item_dict['agent_type'] = agent_type
+            if supplier_obj is not None and supplier_obj.has_data:
+                item_dict['supplier'] = supplier_obj.to_yookassa_dict()
+            items.append(ReceiptItem(item_dict))
         return Receipt(
             {
                 'customer': customer,
@@ -831,18 +863,30 @@ class YooKassaProvider:
                     subj = raw_subj
 
                 vat_code = resolve_yookassa_vat_code(item_data.get('vat_code', 1))
-                items.append(
-                    ReceiptItem(
-                        {
-                            'description': str(item_data.get('description', 'Товар'))[:128],
-                            'quantity': str(item_data.get('quantity', '1')),
-                            'amount': Amount({'value': str(unit_amount), 'currency': currency}),
-                            'vat_code': vat_code,
-                            'payment_subject': subj,
-                            'payment_mode': item_data.get('payment_mode', PaymentMode.FULL_PAYMENT),
-                        }
-                    )
+                item_dict: dict[str, Any] = {
+                    'description': str(item_data.get('description', 'Товар'))[:128],
+                    'quantity': str(item_data.get('quantity', '1')),
+                    'amount': Amount({'value': str(unit_amount), 'currency': currency}),
+                    'vat_code': vat_code,
+                    'payment_subject': subj,
+                    'payment_mode': item_data.get('payment_mode', PaymentMode.FULL_PAYMENT),
+                }
+                raw_supplier = (
+                    item_data.get('supplier')
+                    if 'supplier' in item_data
+                    else item_data.get('supplier_info')
                 )
+                supplier_obj = SupplierInfo.from_value(raw_supplier)
+                agent_type = str(item_data.get('agent_type') or '').strip().lower()
+                if supplier_obj is not None and supplier_obj.has_data and not agent_type:
+                    raise ReceiptValidationError(
+                        'Для передачи supplier_info в чеке ЮKassa 54-ФЗ обязателен agent_type.'
+                    )
+                if agent_type:
+                    item_dict['agent_type'] = agent_type
+                if supplier_obj is not None and supplier_obj.has_data:
+                    item_dict['supplier'] = supplier_obj.to_yookassa_dict()
+                items.append(ReceiptItem(item_dict))
         else:
             unit_amount = _quantize(amount)
             computed_total = unit_amount

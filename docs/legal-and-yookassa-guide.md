@@ -113,7 +113,7 @@
    - Before accepting orders and collecting full names, phone numbers, emails, and addresses, submit a notice of intent to process personal data to RKN (personal data operators registry at `pd.rkn.gov.ru`).
 2. **Public Personal Data Processing Policy across all 3 channels:**
    - A link to the Policy must remain accessible on the website (footer and checkout form), in the Telegram bot (`/start` and bot description), and in the MAX bot (`bot_started` and menu).
-   - The Policy must state: full operator details (full name and INN for self-employed, or IE/LLC details), processing purposes, data categories, retention periods, third parties (YooKassa, delivery providers CDEK/Boxberry/5Post, email/SMTP provider), and a contact for withdrawing consent and requesting deletion.
+   - The Policy must state: full operator details (full name and INN for self-employed, or IE/LLC details), processing purposes, data categories, retention periods, third parties (YooKassa / T-Bank Kassa in IE/LLC mode, delivery providers CDEK / Russian Post / Ozon Delivery / Yandex Delivery for IE/LLC / 5Post — Boxberry retired 2025-10-01, email/SMTP provider), and a contact for withdrawing consent and requesting deletion.
 3. **Separate explicit consent (unchecked checkbox by default!):**
    - Consent to personal data processing must be a **separate action** (checkbox **unchecked by default** — no `checked` attribute, separate from accepting the Public Offer!) with logging of the consent fact, timestamp, and document version.
    - Consent to promotional/marketing mailings must use a **separate independent checkbox**.
@@ -178,7 +178,7 @@ This audit is based on the actual code of `marketbase` (branch `feat/multi-selle
 - Order splitting (`split_order_by_seller`) with exact shipping allocation (`proportional` with zero kopek loss, `warehouse_seller`, separate deliveries across warehouses).
 - `SeparatePaymentsRouting` (default Variant A) and future stub `SplitPaymentsRouting` (Variant B, disabled by default).
 - `YooKassaProvider` with per-shop credential isolation, mandatory `PAYMENT_RETURN_URL`, deterministic idempotency key `order_id:part_id:attempt`, webhook re-verification via `get_status`/`get_refund_status` plus optional YooKassa IP check, and support for `payment.waiting_for_capture`, `payment.canceled` (`cancellation_details`), and `refund.succeeded`.
-- In `artmarket`: catalog, product detail page, cart, shipping calculation (CDEK / Boxberry / 5Post), checkout form collecting full name/phone/email, and `/privacy-policy/`.
+- In `artmarket`: catalog, product detail page, cart, shipping calculation (CDEK / Russian Post / Ozon Delivery / Yandex Delivery for IE/LLC / 5Post; Boxberry retired 2025-10-01), checkout form collecting full name/phone/email, and `/privacy-policy/`.
 
 **Still required before production launch (`artmarket` side and manual setup):**
 1. **Critical pre-launch fix (`artmarket` `views.py:create_order`):** `artmarket` currently always passes `receipt_items` into `create_payment()` (passing `price * quantity` in `amount` instead of unit price, which breaks when `quantity > 1`, and sending a 54-FZ receipt with `tax_system_code=1` for a self-employed NPD seller!). Migrate `artmarket` to `split_order_by_seller` + `SeparatePaymentsRouting` (`receipt=None` + `ManualNpdRegistrar` for NPD), and remove the `return_url or 'https://t.me/'` fallback.

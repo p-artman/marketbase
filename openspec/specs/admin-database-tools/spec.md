@@ -49,3 +49,11 @@ Defines the reusable database inspection, URL masking, connection testing, porta
 - **GIVEN** `MARKETBASE_SERVICE_RESTART_CMD` set to an executable outside `ALLOWED_RESTART_EXECUTABLES`
 - **WHEN** `restart_service()` is invoked
 - **THEN** it MUST refuse execution and return `ok=False` with manual fallback commands.
+
+### Requirement: Phase 3 IE/LLC Sections in Service Setup Assistant
+`SERVICE_SECTIONS` MUST expose 12 sections including `tbank` (T-Bank Kassa + routing flags) and `yandex_delivery` (noting Boxberry closed `2025-10-01` and is superseded), run offline/redacted checks for both keys, and include `/api/webhooks/payment/tbank/` and `/api/webhooks/delivery/yandex_delivery/` in `build_webhook_urls()`.
+
+#### Scenario: T-Bank and Yandex Delivery checks redact secrets and skip when unconfigured
+- **GIVEN** `run_service_check()` called for `'tbank'` and `'yandex_delivery'` with empty vs populated credentials
+- **WHEN** checks execute (including a simulated connection error for Yandex Delivery)
+- **THEN** empty credentials MUST return `status='skipped'`, populated mocked checks MUST return `ok=True`, and error messages MUST redact secret tokens.

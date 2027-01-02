@@ -83,6 +83,10 @@ class OrderSellerPart:
     default_vat_rate: str = VatRate.NONE.value
     seller: Optional[Any] = None
     seller_email: str = ''
+    seller_phone: str = ''
+    agent_type: str = ''
+    supplier_info: Optional[Any] = None
+    tbank_shop_code: str = ''
     items: list[OrderPartItem] = field(default_factory=list)
     items_amount: Decimal = Decimal('0.00')
     shipping_amount: Decimal = Decimal('0.00')
@@ -361,6 +365,8 @@ def split_order_by_seller(
                 default_vat_rate=default_vat,
                 seller=seller,
                 seller_email=str(getattr(seller, 'email', '') or '') if seller is not None else '',
+                seller_phone=str(getattr(seller, 'contact_phone', '') or getattr(seller, 'phone', '') or '') if seller is not None else '',
+                tbank_shop_code=str(getattr(seller, 'tbank_shop_code', '') or '') if seller is not None else '',
                 shipping_description=default_shipping_desc,
                 warehouse=warehouse,
                 warehouse_id=str(getattr(warehouse, 'pk', '') or getattr(warehouse, 'id', '') or '') if warehouse is not None else '',

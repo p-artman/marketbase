@@ -109,7 +109,7 @@
   - Self-employed (NPD): full name, status, TIN (INN, 12 digits), email/phone, address for claims.
   - IE / LLC: legal/full name, TIN (INN), OGRNIP/OGRN, registered address and address for claims, tax regime, contact details.
 - **Payments:** YooKassa (Mir, RF cards, SBP), mandatory statement that payments are secured by YooMoney NBCO LLC, and display of payment-method logos for onboarding review.
-- **Delivery:** CDEK (primary live carrier); Boxberry shut down its standalone pickup-point network on `2025-10-01` (needs replacement with Yandex Delivery); 5Post is currently a stub in code.
+- **Delivery:** CDEK (primary live carrier), Russian Post, Ozon Delivery; Yandex Delivery B2B adapter (`YandexDeliveryProvider`) is implemented for IE/LLC contracts and supersedes retired Boxberry (`2025-10-01`, removed in Phase 3); 5Post is currently a stub in code.
 
 ---
 

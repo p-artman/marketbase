@@ -26,10 +26,15 @@ from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
 
 from market_base.core.secrets import decrypt_secret_fernet, encrypt_secret_fernet
+from market_base.delivery.yandex_delivery import (
+    YANDEX_DELIVERY_PROD_BASE_URL,
+    YANDEX_DELIVERY_TEST_BASE_URL,
+)
 from market_base.django_app.db_tools import inspect_database, parse_and_mask_database_url
 from market_base.messengers.max_ssl import ssl_verify_arg
 from market_base.payments.prodamus import ProdamusProvider
 from market_base.payments.robokassa import RobokassaProvider
+from market_base.payments.tbank import TBankKassaProvider
 
 ALLOWED_RESTART_EXECUTABLES: frozenset[str] = frozenset(
     {
@@ -269,6 +274,7 @@ SERVICE_SECTIONS: tuple[ServiceSectionSpec, ...] = (
                     ('yookassa', 'YooKassa'),
                     ('robokassa', 'Robokassa'),
                     ('prodamus', 'Prodamus'),
+                    ('tbank', 'Т-Касса (ИП/ООО)'),
                     ('fake', 'Fake (только тесты)'),
                 ),
             ),
@@ -399,6 +405,74 @@ SERVICE_SECTIONS: tuple[ServiceSectionSpec, ...] = (
         ),
     ),
     ServiceSectionSpec(
+        key='tbank',
+        title='Оплата: Т-Касса (ИП/ООО, СБП, Мультирасчёты)',
+        description='Для режима ИП/ООО (агентские чеки 54-ФЗ и сплитование Shops). Секреты хранятся только в env/vault, не в БД.',
+        check_key='tbank',
+        fields=(
+            ConfigFieldSpec(key='TBANK_TERMINAL_KEY', label='TBANK_TERMINAL_KEY'),
+            ConfigFieldSpec(key='TBANK_PASSWORD', label='TBANK_PASSWORD', field_type='secret'),
+            ConfigFieldSpec(key='TBANK_IS_TEST', label='TBANK_IS_TEST (тестовый терминал)', field_type='bool', default='true'),
+            ConfigFieldSpec(
+                key='TBANK_MULTICALC_ENABLED',
+                label='TBANK_MULTICALC_ENABLED (Мультирасчёты / сплит)',
+                field_type='bool',
+                default='false',
+            ),
+            ConfigFieldSpec(
+                key='TBANK_TAXATION',
+                label='TBANK_TAXATION (система налогообложения 54-ФЗ)',
+                field_type='select',
+                default='',
+                options=(
+                    ('', 'Авто (из TaxRegime продавца)'),
+                    ('osn', 'ОСН'),
+                    ('usn_income', 'УСН доходы'),
+                    ('usn_income_outcome', 'УСН доходы минус расходы'),
+                    ('esn', 'ЕСХН'),
+                    ('patent', 'ПСН (патент)'),
+                ),
+            ),
+            ConfigFieldSpec(
+                key='PAYMENT_ROUTING_MODE',
+                label='PAYMENT_ROUTING_MODE (маршрутизация оплаты)',
+                field_type='select',
+                default='separate',
+                options=(
+                    ('separate', 'separate — отдельные платежи (НПД по умолчанию)'),
+                    ('split', 'split — единый платёж со сплитованием (ИП/ООО)'),
+                ),
+            ),
+            ConfigFieldSpec(
+                key='YOOKASSA_SPLIT_PAYMENTS_ENABLED',
+                label='YOOKASSA_SPLIT_PAYMENTS_ENABLED (сплит ЮKassa, ИП/ООО)',
+                field_type='bool',
+                default='false',
+            ),
+        ),
+    ),
+    ServiceSectionSpec(
+        key='yandex_delivery',
+        title='Доставка: Яндекс Доставка ПВЗ / NDD (ИП/ООО, замена Boxberry)',
+        description='Сеть ПВЗ Boxberry закрыта 01.10.2025, BoxberryProvider удалён и заменён на Яндекс Доставку B2B API (требуется договор ИП/ООО).',
+        check_key='yandex_delivery',
+        fields=(
+            ConfigFieldSpec(key='YANDEX_DELIVERY_TOKEN', label='YANDEX_DELIVERY_TOKEN (Bearer OAuth)', field_type='secret'),
+            ConfigFieldSpec(key='YANDEX_DELIVERY_SOURCE_STATION_ID', label='YANDEX_DELIVERY_SOURCE_STATION_ID'),
+            ConfigFieldSpec(
+                key='YANDEX_DELIVERY_TEST',
+                label='YANDEX_DELIVERY_TEST (sandbox b2b.taxi.tst.yandex.net)',
+                field_type='bool',
+                default='true',
+            ),
+            ConfigFieldSpec(
+                key='YANDEX_DELIVERY_WEBHOOK_SECRET',
+                label='YANDEX_DELIVERY_WEBHOOK_SECRET (JWT / HMAC)',
+                field_type='secret',
+            ),
+        ),
+    ),
+    ServiceSectionSpec(
         key='email',
         title='Уведомления: Email / SMTP',
         description='Уведомления покупателям и напоминания мастерам об отправке заказов.',
@@ -442,9 +516,11 @@ CHECK_LABELS: dict[str, str] = {
     'yookassa': 'YooKassa API',
     'robokassa': 'Robokassa (подпись и конфиг)',
     'prodamus': 'Prodamus (HMAC-подпись)',
+    'tbank': 'Т-Касса (SHA-256 Token и конфиг, ИП/ООО)',
     'cdek': 'СДЭК OAuth v2',
     'russian_post': 'Почта России',
     'ozon_delivery': 'Ozon Delivery OAuth',
+    'yandex_delivery': 'Яндекс Доставка B2B API (ИП/ООО)',
     'email': 'Email / SMTP',
 }
 
@@ -819,9 +895,11 @@ def build_webhook_urls(webapp_url: str, max_webapp_url: str = '') -> list[dict[s
         {'service': 'YooKassa HTTP Notifications', 'url': f'{origin}{prefix}/api/webhooks/payment/yookassa/'},
         {'service': 'Robokassa ResultURL', 'url': f'{origin}{prefix}/api/webhooks/payment/robokassa/'},
         {'service': 'Prodamus Webhook', 'url': f'{origin}{prefix}/api/webhooks/payment/prodamus/'},
+        {'service': 'Т-Касса NotificationURL (ИП/ООО)', 'url': f'{origin}{prefix}/api/webhooks/payment/tbank/'},
         {'service': 'СДЭК Webhook', 'url': f'{origin}{prefix}/api/webhooks/delivery/cdek/'},
         {'service': 'Почта России Webhook', 'url': f'{origin}{prefix}/api/webhooks/delivery/russian_post/'},
         {'service': 'Ozon Delivery Webhook', 'url': f'{origin}{prefix}/api/webhooks/delivery/ozon_delivery/'},
+        {'service': 'Яндекс Доставка Webhook (ИП/ООО)', 'url': f'{origin}{prefix}/api/webhooks/delivery/yandex_delivery/'},
     ]
 
 
@@ -865,7 +943,7 @@ def build_deploy_checklist(config: Mapping[str, str]) -> list[dict[str, Any]]:
             'hint': 'Заполните токен Telegram или MAX бота.',
         },
         {
-            'label': 'Настроен хотя бы один платёжный провайдер (YooKassa / Robokassa)',
+            'label': 'Настроен хотя бы один платёжный провайдер (YooKassa / Robokassa / Т-Касса)',
             'ok': (
                 (
                     bool(config.get('YOOMONEY_SHOP_ID'))
@@ -877,8 +955,12 @@ def build_deploy_checklist(config: Mapping[str, str]) -> list[dict[str, Any]]:
                     and bool(config.get('ROBOKASSA_PASSWORD_1'))
                     and bool(config.get('ROBOKASSA_PASSWORD_2'))
                 )
+                or (
+                    bool(config.get('TBANK_TERMINAL_KEY'))
+                    and bool(config.get('TBANK_PASSWORD'))
+                )
             ),
-            'hint': 'Заполните ключи YooKassa или Robokassa.',
+            'hint': 'Заполните ключи YooKassa, Robokassa или Т-Кассы.',
         },
     ]
 
@@ -1373,6 +1455,96 @@ def _check_ozon_delivery(config: Mapping[str, str], secrets_list: list[str], tim
         )
 
 
+def _check_tbank(config: Mapping[str, str], secrets_list: list[str]) -> ServiceCheckResult:
+    started = time.monotonic()
+    terminal_key = str(config.get('TBANK_TERMINAL_KEY') or '').strip()
+    password = str(config.get('TBANK_PASSWORD') or '').strip()
+    if not terminal_key or not password:
+        return _make_check_result(
+            'tbank',
+            True,
+            'skipped',
+            'TBANK_TERMINAL_KEY или TBANK_PASSWORD не заданы (режим ИП/ООО).',
+            started,
+            secrets_list,
+        )
+    try:
+        provider = TBankKassaProvider(
+            terminal_key=terminal_key,
+            password=password,
+            is_test=_is_truthy(config.get('TBANK_IS_TEST'), True),
+            multicalc_enabled=_is_truthy(config.get('TBANK_MULTICALC_ENABLED'), False),
+            taxation=str(config.get('TBANK_TAXATION') or ''),
+        )
+        sample = {'TerminalKey': terminal_key, 'Amount': 10000, 'OrderId': '1', 'Success': True}
+        tok = provider.compute_token(sample)
+        if not provider.verify_webhook(payload={**sample, 'Token': tok}):
+            raise ValueError('Самопроверка SHA-256 Token не сошлась.')
+        mode = 'test' if provider.is_test else 'live'
+        return _make_check_result(
+            'tbank',
+            True,
+            'ok',
+            f'Конфигурация Т-Кассы и SHA-256 Token самопроверка пройдены (режим={mode}, multicalc={provider.multicalc_enabled}).',
+            started,
+            secrets_list,
+            {'mode': mode, 'multicalc': provider.multicalc_enabled},
+        )
+    except Exception as exc:
+        return _make_check_result('tbank', False, 'error', f'Ошибка проверки Т-Кассы: {exc}', started, secrets_list)
+
+
+def _check_yandex_delivery(config: Mapping[str, str], secrets_list: list[str], timeout: int) -> ServiceCheckResult:
+    started = time.monotonic()
+    token = str(config.get('YANDEX_DELIVERY_TOKEN') or '').strip()
+    if not token:
+        return _make_check_result(
+            'yandex_delivery',
+            True,
+            'skipped',
+            'YANDEX_DELIVERY_TOKEN не задан (замена Boxberry для ИП/ООО).',
+            started,
+            secrets_list,
+        )
+    is_test = _is_truthy(config.get('YANDEX_DELIVERY_TEST'), True)
+    base = YANDEX_DELIVERY_TEST_BASE_URL if is_test else YANDEX_DELIVERY_PROD_BASE_URL
+    try:
+        resp = requests.post(
+            f'{base.rstrip("/")}/pickup-points/list',
+            headers={'Authorization': f'Bearer {token}'},
+            json={'type': 'pickup_point', 'payment_methods': ['already_paid'], 'location': 'Москва'},
+            timeout=timeout,
+        )
+        if resp.ok:
+            mode = 'sandbox' if is_test else 'production'
+            return _make_check_result(
+                'yandex_delivery',
+                True,
+                'ok',
+                f'Яндекс Доставка B2B API отвечает (режим: {mode}).',
+                started,
+                secrets_list,
+                {'mode': mode},
+            )
+        return _make_check_result(
+            'yandex_delivery',
+            False,
+            'error',
+            f'Яндекс Доставка API вернула HTTP {resp.status_code}.',
+            started,
+            secrets_list,
+        )
+    except Exception as exc:
+        return _make_check_result(
+            'yandex_delivery',
+            False,
+            'error',
+            f'Ошибка связи с Яндекс Доставкой API: {exc}',
+            started,
+            secrets_list,
+        )
+
+
 def _check_email(config: Mapping[str, str], secrets_list: list[str], timeout: int) -> ServiceCheckResult:
     started = time.monotonic()
     provider = str(config.get('EMAIL_PROVIDER') or 'console').strip().lower()
@@ -1438,12 +1610,16 @@ def run_service_check(
         return _check_robokassa(config, secrets_list)
     if check_key == 'prodamus':
         return _check_prodamus(config, secrets_list)
+    if check_key == 'tbank':
+        return _check_tbank(config, secrets_list)
     if check_key == 'cdek':
         return _check_cdek(config, secrets_list, timeout)
     if check_key == 'russian_post':
         return _check_russian_post(config, secrets_list, timeout)
     if check_key == 'ozon_delivery':
         return _check_ozon_delivery(config, secrets_list, timeout)
+    if check_key == 'yandex_delivery':
+        return _check_yandex_delivery(config, secrets_list, timeout)
     if check_key == 'email':
         return _check_email(config, secrets_list, timeout)
     raise ServiceToolsError(f'Неизвестная проверка сервиса: {check_key}')

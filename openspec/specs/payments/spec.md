@@ -1,7 +1,7 @@
 # Payments, Receipts, Splitting & Routing Specification
 
 ## Purpose
-Governs `PaymentProvider` adapters (`YooKassaProvider`, `FakePaymentProvider`), 422-FZ NPD vs 54-FZ 2027 receipt strategies, deterministic idempotency keys, multi-seller order splitting, payment routing (`SeparatePaymentsRouting` default, `SplitPaymentsRouting` opt-in), and the legacy `market_base.backend.payment_handler` shim.
+Governs `PaymentProvider` adapters (`YooKassaProvider`, `RobokassaProvider`, `ProdamusProvider`, `TBankKassaProvider`, `FakePaymentProvider`), 422-FZ NPD vs 54-FZ 2027 receipt strategies (including agency tags `agent_type`/`supplier_info`), deterministic idempotency keys, multi-seller order splitting, payment routing (`SeparatePaymentsRouting` default, `SplitPaymentsRouting` opt-in), and the legacy `market_base.backend.payment_handler` shim.
 
 ## Requirements
 
@@ -83,3 +83,19 @@ The package MUST construct deterministic idempotency keys via `build_idempotency
 - **GIVEN** two seller objects exposing `get_payment_account()` with distinct `env://` references
 - **WHEN** `get_payment_provider(seller=s1)` and `get_payment_provider(seller=s2)` run
 - **THEN** each returned provider MUST carry its own isolated merchant credentials.
+
+### Requirement: T-Bank Kassa Provider with Multi-Settlements and 54-FZ Agency Receipts
+`TBankKassaProvider` (`tbank`, alias `tinkoff`) MUST implement `Init`, `GetState`, `GetQr` (SBP), and `Cancel`/refund with exact SHA-256 `Token` signing/verification over sorted root scalar parameters plus `Password` (lowercased booleans, excluding `Token`, `None`, and nested dicts/lists such as `DATA`, `Receipt`, and `Shops`). It MUST support direct non-agency payments, Multi-settlements `Shops` splits, and 54-FZ agency `Receipt` items (`AgentData`/`SupplierInfo`) with configurable VAT codes including USN 5%/7% and 2026+ 22%/22/122 rates.
+
+#### Scenario: Multi-seller split payment signs Token excluding nested payloads and verifies webhook
+- **GIVEN** `TBankKassaProvider` and `SplitPaymentsRouting(enabled=True, agency_mode=True, agent_type='commissioner')` with two IE/LLC seller parts
+- **WHEN** `create_payments()` invokes `Init` (plus `GetQr` for SBP) and `parse_webhook()` receives a signed `CONFIRMED` notification vs a forged token
+- **THEN** `Init` MUST carry `Shops`, `Receipt.Items` with `AgentData`/`SupplierInfo` and exact VAT codes (`vat5`, `vat22`), valid webhook MUST return `ack_body='OK'` (`text/plain`), and forged token MUST raise `WebhookVerificationError`.
+
+### Requirement: YooKassa Split Transfers and 54-FZ Agency Receipt Fields
+`Fz54ReceiptStrategy` and `YooKassaProvider` MUST support optional `agent_type` and `SupplierInfo` (`supplier`/`supplier_info`, INN-validated, requiring `agent_type` when supplier data is present) and `platform_fee_amount` on `SplitTransfer`, while keeping `SeparatePaymentsRouting` and `NpdReceiptStrategy` (no 54-FZ receipt) as the default for self-employed (NPD) sellers.
+
+#### Scenario: Agency receipt fields pass through SplitPaymentsRouting while NPD stays receipt-free
+- **GIVEN** `YooKassaProvider(tax_mode='fz54', tax_system_code=2)` with `SplitPaymentsRouting(enabled=True, agency_mode=True)` and an NPD order under `SeparatePaymentsRouting`
+- **WHEN** both routing strategies build payment requests
+- **THEN** the YooKassa split request MUST carry `transfers` with `platform_fee_amount` and `receipt.items[].agent_type`/`supplier`, while the NPD request MUST pass `receipt=None` and `include_receipt=False`.

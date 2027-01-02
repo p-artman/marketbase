@@ -17,6 +17,7 @@ from market_base.core.tax import (
     VatRate,
     resolve_yookassa_vat_code,
     validate_buyer_for_tax_regime,
+    validate_inn,
 )
 from market_base.notifications import EmailNotifier, OrderEmailPayload, get_email_notifier
 from market_base.notifications.django_smtp import mask_email
@@ -29,6 +30,86 @@ logger = logging.getLogger(__name__)
 
 _PLACEHOLDER_PHONE_DIGITS = frozenset({'70000000000', '80000000000', '00000000000'})
 _EMAIL_RE = re.compile(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
+
+VALID_AGENT_TYPES: tuple[str, ...] = (
+    'banking_payment_agent',
+    'banking_payment_subagent',
+    'payment_agent',
+    'payment_subagent',
+    'attorney',
+    'commissioner',
+    'agent',
+)
+
+
+@dataclass(frozen=True)
+class SupplierInfo:
+    """54-FZ supplier details (FFD tag 1224) for agency/marketplace receipts."""
+
+    name: str = ''
+    phone: str = ''
+    inn: str = ''
+
+    def __post_init__(self) -> None:
+        clean_name = str(self.name or '').strip()
+        clean_phone = str(self.phone or '').strip()
+        clean_inn = str(self.inn or '').strip()
+        if clean_inn:
+            try:
+                clean_inn = validate_inn(clean_inn)
+            except ValueError as exc:
+                raise ReceiptValidationError(f'Некорректный ИНН поставщика для чека 54-ФЗ: {exc}') from exc
+        object.__setattr__(self, 'name', clean_name)
+        object.__setattr__(self, 'phone', clean_phone)
+        object.__setattr__(self, 'inn', clean_inn)
+
+    @property
+    def has_data(self) -> bool:
+        return bool(self.name or self.phone or self.inn)
+
+    def to_yookassa_dict(self) -> dict[str, str]:
+        out: dict[str, str] = {}
+        if self.name:
+            out['name'] = self.name
+        if self.phone:
+            out['phone'] = self.phone
+        if self.inn:
+            out['inn'] = self.inn
+        return out
+
+    def to_tbank_dict(self) -> dict[str, Any]:
+        out: dict[str, Any] = {}
+        if self.phone:
+            out['Phones'] = [self.phone]
+        if self.name:
+            out['Name'] = self.name
+        if self.inn:
+            out['Inn'] = self.inn
+        return out
+
+    @classmethod
+    def from_value(cls, raw: Any) -> Optional['SupplierInfo']:
+        if raw is None:
+            return None
+        if isinstance(raw, cls):
+            return raw if raw.has_data else None
+        if isinstance(raw, Mapping):
+            raw_phones = raw.get('Phones')
+            phone = str(
+                raw.get('phone')
+                or raw.get('Phone')
+                or (raw_phones[0] if isinstance(raw_phones, (list, tuple)) and raw_phones else '')
+                or ''
+            ).strip()
+            name = str(raw.get('name') or raw.get('Name') or '').strip()
+            inn = str(raw.get('inn') or raw.get('Inn') or '').strip()
+            info = cls(name=name, phone=phone, inn=inn)
+            return info if info.has_data else None
+        name = str(getattr(raw, 'name', '') or '').strip()
+        phone = str(getattr(raw, 'contact_phone', '') or getattr(raw, 'phone', '') or '').strip()
+        inn = str(getattr(raw, 'inn', '') or '').strip()
+        info = cls(name=name, phone=phone, inn=inn)
+        return info if info.has_data else None
 
 
 def _quantize_money(value: Decimal | str | int | float) -> Decimal:
@@ -99,6 +180,8 @@ class ReceiptItemData:
     vat_code: int
     payment_subject: str = PaymentSubjectType.COMMODITY.value
     payment_mode: str = 'full_payment'
+    agent_type: str = ''
+    supplier_info: Optional[SupplierInfo] = None
 
     @property
     def line_total(self) -> Decimal:
@@ -110,7 +193,7 @@ class ReceiptItemData:
             if self.quantity == self.quantity.to_integral_value()
             else str(self.quantity.normalize())
         )
-        return {
+        out: dict[str, Any] = {
             'description': self.description[:128],
             'quantity': qty_str,
             'amount': {
@@ -121,6 +204,22 @@ class ReceiptItemData:
             'payment_subject': self.payment_subject,
             'payment_mode': self.payment_mode,
         }
+        has_supplier = self.supplier_info is not None and self.supplier_info.has_data
+        clean_agent = str(self.agent_type or '').strip().lower()
+        if has_supplier and not clean_agent:
+            raise ReceiptValidationError(
+                'Для передачи supplier_info в чеке 54-ФЗ обязателен agent_type.'
+            )
+        if clean_agent:
+            if clean_agent not in VALID_AGENT_TYPES:
+                raise ReceiptValidationError(
+                    f'Недопустимый agent_type для чека 54-ФЗ: {clean_agent!r}. '
+                    f'Допустимые значения: {", ".join(VALID_AGENT_TYPES)}.'
+                )
+            out['agent_type'] = clean_agent
+        if has_supplier and self.supplier_info is not None:
+            out['supplier'] = self.supplier_info.to_yookassa_dict()
+        return out
 
 
 @dataclass(frozen=True)
@@ -570,7 +669,13 @@ class Fz54ReceiptStrategy:
                 merged[str(key).strip().lower()] = int(code)
         self.vat_code_map = merged
 
-    def build(self, part: Any) -> ReceiptData:
+    def build(
+        self,
+        part: Any,
+        *,
+        agent_type: Optional[str] = None,
+        supplier_info: Optional[SupplierInfo | Mapping[str, Any]] = None,
+    ) -> ReceiptData:
         regime = TaxRegime.from_value(getattr(part, 'tax_regime'))
         tax_system_code = regime.tax_system_code
         if tax_system_code is None:
@@ -585,6 +690,30 @@ class Fz54ReceiptStrategy:
 
         currency = str(getattr(part, 'currency', 'RUB') or 'RUB')
         default_vat = getattr(part, 'default_vat_rate', VatRate.NONE.value) or VatRate.NONE.value
+
+        resolved_agent_type = str(
+            agent_type if agent_type is not None else getattr(part, 'agent_type', '') or ''
+        ).strip().lower()
+        if resolved_agent_type and resolved_agent_type not in VALID_AGENT_TYPES:
+            raise ReceiptValidationError(
+                f'Недопустимый agent_type для чека 54-ФЗ: {resolved_agent_type!r}. '
+                f'Допустимые значения: {", ".join(VALID_AGENT_TYPES)}.'
+            )
+        resolved_supplier = SupplierInfo.from_value(
+            supplier_info if supplier_info is not None else getattr(part, 'supplier_info', None)
+        )
+        seller = getattr(part, 'seller', None)
+        if resolved_agent_type and resolved_supplier is None:
+            s_name = str(getattr(part, 'seller_name', '') or '').strip()
+            s_phone = str(
+                getattr(part, 'seller_phone', '')
+                or (getattr(seller, 'contact_phone', '') if seller is not None else '')
+                or (getattr(seller, 'phone', '') if seller is not None else '')
+                or ''
+            ).strip()
+            s_inn = str(getattr(part, 'seller_inn', '') or '').strip()
+            if s_name or s_phone or s_inn:
+                resolved_supplier = SupplierInfo(name=s_name, phone=s_phone, inn=s_inn)
 
         receipt_items: list[ReceiptItemData] = []
         for item in getattr(part, 'items', []) or []:
@@ -601,6 +730,18 @@ class Fz54ReceiptStrategy:
             ):
                 subject = PaymentSubjectType.COMMODITY.value
 
+            item_agent = str(getattr(item, 'agent_type', '') or resolved_agent_type or '').strip().lower()
+            item_supplier = SupplierInfo.from_value(getattr(item, 'supplier_info', None)) or resolved_supplier
+            if item_supplier is not None and item_supplier.has_data and not item_agent:
+                raise ReceiptValidationError(
+                    'Для передачи supplier_info в чеке 54-ФЗ обязателен agent_type.'
+                )
+            if item_agent and item_agent not in VALID_AGENT_TYPES:
+                raise ReceiptValidationError(
+                    f'Недопустимый agent_type для чека 54-ФЗ: {item_agent!r}. '
+                    f'Допустимые значения: {", ".join(VALID_AGENT_TYPES)}.'
+                )
+
             receipt_items.append(
                 ReceiptItemData(
                     description=str(getattr(item, 'description', 'Товар') or 'Товар')[:128],
@@ -610,6 +751,8 @@ class Fz54ReceiptStrategy:
                     vat_code=vat_code,
                     payment_subject=subject,
                     payment_mode='full_payment',
+                    agent_type=item_agent,
+                    supplier_info=item_supplier if item_agent else None,
                 )
             )
 
@@ -626,6 +769,8 @@ class Fz54ReceiptStrategy:
                     vat_code=shipping_vat_code,
                     payment_subject=PaymentSubjectType.SERVICE.value,
                     payment_mode='full_payment',
+                    agent_type=resolved_agent_type,
+                    supplier_info=resolved_supplier if resolved_agent_type else None,
                 )
             )
 
@@ -640,7 +785,6 @@ class Fz54ReceiptStrategy:
                 f'с суммой платежа ({expected_total} {currency}).'
             )
 
-        seller = getattr(part, 'seller', None)
         on_behalf_of = ''
         if seller is not None and hasattr(seller, 'get_yookassa_account_id'):
             on_behalf_of = seller.get_yookassa_account_id()
