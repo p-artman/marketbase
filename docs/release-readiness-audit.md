@@ -65,7 +65,7 @@
 - **Фиксы Stage 1:**
   - `market_base/messengers/max_platform.py`: удалён двойной `unquote(v)` в `validate_init_data()` (сохраняет литеральный `%` в именах), добавлена строгая проверка `auth_date` и `user`, добавлены `verify_webhook_secret()`, `subscribe_webhook()`, `get_subscriptions()`, `unsubscribe_webhook()`, а также bounded retry (1 попытка) при HTTP `429`/`502`/`503`/`504`.
   - `market_base/messengers/max_ssl.py`: регистрация `atexit` для удаления временного объединённого `.pem`-файла CA.
-  - `artmarket/src/bsl_tbot/backend/max_app.py`: исправлен критический баг вызова `platform._request('POST', '/subscriptions', json_body=payload)` → `json=payload`.
+  - `artmarket/src/artmarket/backend/max_app.py`: исправлен критический баг вызова `platform._request('POST', '/subscriptions', json_body=payload)` → `json=payload`.
   - `artmarket/marketplace/views.py`: `max_webhook` теперь использует `hmac.compare_digest` (`MaxPlatform.verify_webhook_secret`) и возвращает HTTP `503` (fail-closed) при `DEBUG=False` и пустом `MAX_WEBHOOK_SECRET`; `max_marketplace_shell` использует общий `_filter_catalog_products()` (работают поиск и фильтр категорий).
   - `artmarket/lizart/settings.py`: добавлены `MAX_WEBAPP_URL`, `https://web.max.ru` и `https://max.ru` в `ALLOWED_HOSTS`/`CSRF_TRUSTED_ORIGINS`/`CORS_ALLOWED_ORIGINS`.
   - `artmarket/templates/marketplace/marketplace.html`, `cart.html`, `order_status.html`, `base.html`: ссылки категорий остаются внутри `/marketplace/max/`; на `cart.html` для MAX после создания заказа выполняется переход на `/orders/<id>/`, где пользователь нажимает кнопку оплаты синхронно через `BSL.openExternalUrl()`; подключён `BackButton` и сохранён видимый футер с юр. ссылками.
