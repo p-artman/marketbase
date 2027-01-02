@@ -37,6 +37,12 @@ from market_base.django_app.service_tools import (
     run_service_check,
     save_encrypted_secrets_vault,
     save_service_config,
+    validate_theme_config_updates,
+)
+from market_base.django_app.themes import (
+    DEFAULT_THEME_SLUG,
+    default_theme_registry,
+    normalize_theme_slug,
 )
 
 SERVICE_SETUP_URL_NAME = 'market_base_service_setup'
@@ -124,6 +130,31 @@ def make_service_setup_view(
                     resp = HttpResponse(content.encode('utf-8'), content_type='text/plain; charset=utf-8')
                     resp['Content-Disposition'] = 'attachment; filename=".env.service.masked"'
                     return resp
+
+                elif action == 'save_storefront_theme':
+                    raw_web = normalize_theme_slug(request.POST.get('cfg__STOREFRONT_THEME'))
+                    raw_mini = normalize_theme_slug(request.POST.get('cfg__MINIAPP_THEME'))
+                    theme_updates = {
+                        'STOREFRONT_THEME': raw_web or DEFAULT_THEME_SLUG,
+                        'MINIAPP_THEME': raw_mini,
+                    }
+                    validate_theme_config_updates(theme_updates)
+                    save_service_config(
+                        resolved_env_path,
+                        theme_updates,
+                        backup_dir=resolved_backup_dir,
+                    )
+                    config = read_effective_service_config(resolved_env_path)
+                    web_obj = default_theme_registry.get(theme_updates['STOREFRONT_THEME'])
+                    mini_label = (
+                        default_theme_registry.get(theme_updates['MINIAPP_THEME']).name
+                        if theme_updates['MINIAPP_THEME']
+                        else 'как на сайте'
+                    )
+                    messages.success(
+                        request,
+                        f'Тема витрины сохранена: сайт — «{web_obj.name}», Mini App — {mini_label}.',
+                    )
 
                 elif action in ('save_section', 'save_and_check'):
                     sec = SECTION_BY_KEY.get(section_key)
@@ -284,6 +315,15 @@ def make_service_setup_view(
         )
         checklist = build_deploy_checklist(config)
         checklist_ok = sum(1 for item in checklist if item['ok'])
+        active_web_theme = normalize_theme_slug(config.get('STOREFRONT_THEME')) or DEFAULT_THEME_SLUG
+        if not default_theme_registry.has(active_web_theme):
+            active_web_theme = DEFAULT_THEME_SLUG
+        active_miniapp_theme = normalize_theme_slug(config.get('MINIAPP_THEME'))
+        if active_miniapp_theme and not default_theme_registry.has(active_miniapp_theme):
+            active_miniapp_theme = ''
+        storefront_theme_cards = default_theme_registry.build_preview_cards(
+            storefront_url or '/marketplace/'
+        )
         context = {
             **admin_site.each_context(request),
             **shell_ctx,
@@ -296,6 +336,11 @@ def make_service_setup_view(
             'fernet_available': is_fernet_available(),
             'encryption_key_configured': bool(str(config.get('SELLER_CREDENTIALS_ENCRYPTION_KEY') or '').strip()),
             'sections_vm': _build_sections_view_model(config, check_results),
+            'storefront_theme_cards': storefront_theme_cards,
+            'active_web_theme': active_web_theme,
+            'active_miniapp_theme': active_miniapp_theme,
+            'theme_choices': default_theme_registry.choices(),
+            'miniapp_theme_choices': default_theme_registry.choices(include_inherit_option=True),
             'check_results': check_results,
             'database_check': check_results.get('database'),
             'webhook_urls': build_webhook_urls(

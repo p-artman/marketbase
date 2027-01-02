@@ -179,6 +179,7 @@ marketbase = { path = "../marketbase", editable = true }
 - [Правовые пакеты по странам: RU / BY / KZ (`docs/ru/countries/README.md`)](docs/ru/countries/README.md)
 - [Требования к Android-приложению (`docs/ru/android-app-requirements.md`)](docs/ru/android-app-requirements.md)
 - [Руководство по SDD (OpenSpec 1.x) и TDD (`docs/ru/sdd-tdd-guide.md`)](docs/ru/sdd-tdd-guide.md)
+- [Подключаемые темы витрины (`docs/ru/storefront-themes.md`)](docs/ru/storefront-themes.md)
 
 ---
 

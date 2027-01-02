@@ -179,6 +179,7 @@ marketbase = { path = "../marketbase", editable = true }
 - [Country Legal Packages: RU / BY / KZ (`docs/countries/README.md`)](docs/countries/README.md)
 - [Android App Requirements (`docs/android-app-requirements.md`)](docs/android-app-requirements.md)
 - [SDD (OpenSpec 1.x) and TDD Guide (`docs/sdd-tdd-guide.md`)](docs/sdd-tdd-guide.md)
+- [Pluggable Storefront Themes (`docs/storefront-themes.md`)](docs/storefront-themes.md)
 
 ---
 

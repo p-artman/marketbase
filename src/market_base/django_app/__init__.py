@@ -23,7 +23,25 @@ _MODEL_EXPORTS = frozenset(
 
 _CART_EXPORTS = frozenset({'BaseCart', 'session_cart_count'})
 
-__all__ = sorted(_MODEL_EXPORTS | _CART_EXPORTS)
+_THEME_EXPORTS = frozenset(
+    {
+        'CLASSIC_THEME',
+        'DEFAULT_THEME_SLUG',
+        'SOUL_EDITORIAL_SLUG',
+        'SOUL_EDITORIAL_THEME',
+        'ResolvedStorefrontTheme',
+        'ThemeDefinition',
+        'ThemeRegistry',
+        'default_theme_registry',
+        'detect_storefront_channel',
+        'get_available_themes',
+        'resolve_storefront_theme',
+        'resolve_theme_template',
+        'storefront_theme',
+    }
+)
+
+__all__ = sorted(_MODEL_EXPORTS | _CART_EXPORTS | _THEME_EXPORTS)
 
 
 def __getattr__(name: str) -> Any:
@@ -35,4 +53,8 @@ def __getattr__(name: str) -> Any:
         from market_base.django_app import cart as _cart
 
         return getattr(_cart, name)
+    if name in _THEME_EXPORTS:
+        from market_base.django_app import themes as _themes
+
+        return getattr(_themes, name)
     raise AttributeError(f'module {__name__!r} has no attribute {name!r}')
