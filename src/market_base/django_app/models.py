@@ -246,7 +246,9 @@ class AbstractWarehouse(models.Model):
     def get_supported_providers(self) -> list[str]:
         if self.supported_providers:
             return list(self.supported_providers)
-        return ['cdek', 'boxberry', 'fivepost']
+        from market_base.delivery.factory import get_enabled_delivery_providers
+
+        return get_enabled_delivery_providers()
 
 
 class AbstractProduct(models.Model):
@@ -281,6 +283,26 @@ class AbstractProduct(models.Model):
         default=500,
         verbose_name='Вес (г)',
         help_text='Вес посылки для расчёта доставки',
+    )
+    length_mm = models.PositiveIntegerField(
+        default=200,
+        verbose_name='Длина упаковки (мм)',
+        help_text='Габарит длины для Ozon Доставки / Почты России / СДЭК',
+    )
+    width_mm = models.PositiveIntegerField(
+        default=150,
+        verbose_name='Ширина упаковки (мм)',
+        help_text='Габарит ширины для Ozon Доставки / Почты России / СДЭК',
+    )
+    height_mm = models.PositiveIntegerField(
+        default=100,
+        verbose_name='Высота упаковки (мм)',
+        help_text='Габарит высоты для Ozon Доставки / Почты России / СДЭК',
+    )
+    is_fragile = models.BooleanField(
+        default=False,
+        verbose_name='Хрупкий товар',
+        help_text='Передаёт отметку «Осторожно / Хрупкое» службам доставки',
     )
     disabled_delivery_providers = models.JSONField(
         default=list,
@@ -401,7 +423,9 @@ class AbstractProduct(models.Model):
         if warehouse and hasattr(warehouse, 'get_supported_providers'):
             base = warehouse.get_supported_providers()
         else:
-            base = ['cdek', 'boxberry', 'fivepost']
+            from market_base.delivery.factory import get_enabled_delivery_providers
+
+            base = get_enabled_delivery_providers()
         disabled = set(self.disabled_delivery_providers or [])
         return [p for p in base if p not in disabled]
 
@@ -494,6 +518,12 @@ class AbstractOrder(models.Model):
         default=generate_order_access_token,
         editable=False,
         verbose_name='Токен доступа к заказу',
+    )
+    payment_provider = models.CharField(
+        max_length=32,
+        blank=True,
+        default='yookassa',
+        verbose_name='Платёжный провайдер',
     )
     payment_id = models.CharField(max_length=100, blank=True, db_index=True, verbose_name='ID платежа')
     payment_status = models.CharField(max_length=20, default='pending', verbose_name='Статус оплаты')
@@ -684,6 +714,12 @@ class AbstractOrderPayment(models.Model):
     )
     currency = models.CharField(max_length=8, default='RUB', verbose_name='Валюта')
 
+    payment_provider = models.CharField(
+        max_length=32,
+        blank=True,
+        default='yookassa',
+        verbose_name='Платёжный провайдер',
+    )
     payment_id = models.CharField(max_length=100, blank=True, default='', db_index=True, verbose_name='ID платежа')
     payment_status = models.CharField(
         max_length=32,
@@ -803,3 +839,48 @@ class AbstractNpdIncomeRecord(models.Model):
 
     def __str__(self) -> str:
         return f'НПД {self.payment_id}: {self.amount} {self.currency} ({self.get_status_display()})'
+
+
+class AbstractWebhookEventLog(models.Model):
+    """Idempotency and audit log for incoming payment and delivery webhooks."""
+
+    DIRECTION_CHOICES = [
+        ('payment', 'Платёж'),
+        ('delivery', 'Доставка'),
+    ]
+
+    PROCESSING_STATUS_CHOICES = [
+        ('received', 'Получено'),
+        ('processing', 'В обработке'),
+        ('processed', 'Обработано'),
+        ('rejected', 'Отклонено'),
+        ('failed', 'Ошибка'),
+    ]
+
+    direction = models.CharField(
+        max_length=16,
+        choices=DIRECTION_CHOICES,
+        default='payment',
+        verbose_name='Направление',
+    )
+    provider = models.CharField(max_length=32, verbose_name='Провайдер')
+    external_event_id = models.CharField(max_length=191, verbose_name='Внешний ID события')
+    payload_hash = models.CharField(max_length=64, blank=True, default='', verbose_name='SHA-256 тела запроса')
+    signature_valid = models.BooleanField(default=False, verbose_name='Подпись/источник проверены')
+    processing_status = models.CharField(
+        max_length=20,
+        choices=PROCESSING_STATUS_CHOICES,
+        default='received',
+        verbose_name='Статус обработки',
+    )
+    processed_at = models.DateTimeField(null=True, blank=True, verbose_name='Время обработки')
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name='Создано')
+
+    class Meta:
+        abstract = True
+        verbose_name = 'Событие вебхука'
+        verbose_name_plural = 'События вебхуков'
+        ordering = ['-created_at']
+
+    def __str__(self) -> str:
+        return f'{self.direction}:{self.provider}:{self.external_event_id} ({self.processing_status})'

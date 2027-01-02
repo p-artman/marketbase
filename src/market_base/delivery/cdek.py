@@ -6,7 +6,7 @@ import logging
 import os
 import threading
 import time
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from decimal import Decimal
 from typing import Any
 from urllib.parse import urljoin
@@ -15,7 +15,12 @@ import requests
 from requests.adapters import HTTPAdapter
 
 from market_base.core.types import Address, Parcel
-from market_base.delivery.protocol import DeliveryRate, Shipment, TrackingInfo
+from market_base.delivery.protocol import (
+    DeliveryRate,
+    DeliveryWebhookEvent,
+    Shipment,
+    TrackingInfo,
+)
 from market_base.delivery.schedule import DispatchSchedule
 
 logger = logging.getLogger(__name__)
@@ -30,12 +35,37 @@ _CITY_CACHE_TTL_SECONDS = 3600
 _PVZ_CACHE_TTL_SECONDS = 600
 
 
+_CDEK_STATUS_MAP: dict[str, str] = {
+    'CREATED': 'created',
+    'ACCEPTED': 'accepted',
+    'RECEIVED_AT_SHIPMENT_WAREHOUSE': 'accepted',
+    'READY_FOR_SHIPMENT_IN_SENDER_CITY': 'accepted',
+    'SENT_TO_TRANSIT_CITY': 'in_transit',
+    'ACCEPTED_IN_TRANSIT_CITY': 'in_transit',
+    'ACCEPTED_AT_TRANSIT_WAREHOUSE': 'in_transit',
+    'SENT_TO_RECIPIENT_CITY': 'in_transit',
+    'ACCEPTED_IN_RECIPIENT_CITY': 'in_transit',
+    'ACCEPTED_AT_RECIPIENT_CITY_WAREHOUSE': 'in_transit',
+    'IN_CUSTOMS_INTERNATIONAL': 'in_transit',
+    'SHIPPED_TO_DESTINATION': 'in_transit',
+    'TAKEN_BY_COURIER': 'in_transit',
+    'ACCEPTED_AT_PICK_UP_POINT': 'ready_for_pickup',
+    'READY_AT_POSTAMAT': 'ready_for_pickup',
+    'DELIVERED': 'delivered',
+    'NOT_DELIVERED': 'returning',
+    'RETURNED': 'returning',
+    'INVALID': 'cancelled',
+    'REMOVED': 'cancelled',
+}
+
+
 class CdekError(RuntimeError):
     """Raised when CDEK API returns an error."""
 
 
 class CdekProvider:
     name = 'cdek'
+    supported_countries: tuple[str, ...] = ('RU', 'BY')
 
     def __init__(
         self,
@@ -184,6 +214,7 @@ class CdekProvider:
                         'full_name': full,
                         'postal_code': c.get('postal_code', ''),
                         'fias_guid': c.get('city_uuid', ''),
+                        'country_code': cc,
                     })
                 with self._cache_lock:
                     self._city_cache[cache_key] = (now + _CITY_CACHE_TTL_SECONDS, list(cities))
@@ -202,6 +233,7 @@ class CdekProvider:
                         'region': c.get('region', ''),
                         'postal_code': c.get('postal_code', ''),
                         'fias_guid': c.get('fias_guid', ''),
+                        'country_code': cc,
                     }
                     for c in res
                 ]
@@ -212,7 +244,7 @@ class CdekProvider:
             logger.warning('CDEK location/cities failed: %s', e)
         # Fallback to predefined cities (do not cache fallback values)
         from market_base.delivery.fake import FakeDeliveryProvider
-        return FakeDeliveryProvider().autocomplete_cities(q)
+        return FakeDeliveryProvider().autocomplete_cities(q, country_code=cc)
 
     def find_city_code(self, city_name: str, *, country_code: str = 'RU') -> int | None:
         q = (city_name or '').strip()
@@ -271,6 +303,8 @@ class CdekProvider:
                             'phone': p.get('phone') or '',
                             'work_time': p.get('workTime') or '',
                             'note': p.get('note') or p.get('addressComment') or '',
+                            'country_code': cc,
+                            'provider': self.name,
                         })
             except Exception as exc:
                 logger.debug('CDEK live pvzlist failed: %s', exc)
@@ -298,6 +332,8 @@ class CdekProvider:
                         'phone': p.get('phones', [{}])[0].get('number', '') if p.get('phones') else '',
                         'work_time': p.get('work_time', ''),
                         'note': p.get('note', ''),
+                        'country_code': cc,
+                        'provider': self.name,
                     })
         except Exception as e:
             logger.warning('CDEK get_pickup_points failed: %s', e)
@@ -316,7 +352,11 @@ class CdekProvider:
         **kwargs: Any,
     ) -> list[DeliveryRate]:
         del kwargs
+        from_cc = (from_address.country_code or 'RU').strip().upper()
+        to_cc = (to_address.country_code or 'RU').strip().upper()
         packages = []
+        total_declared = Decimal('0.00')
+        has_fragile = False
         for parcel in parcels:
             pkg: dict[str, Any] = {'weight': max(parcel.weight_grams, 1)}
             if parcel.length_cm:
@@ -326,26 +366,32 @@ class CdekProvider:
             if parcel.height_cm:
                 pkg['height'] = parcel.height_cm
             packages.append(pkg)
+            if parcel.declared_value is not None:
+                total_declared += Decimal(str(parcel.declared_value))
+            if parcel.is_fragile:
+                has_fragile = True
 
         to_loc: dict[str, Any] = {
+            'country_code': to_cc,
             'address': to_address.as_single_line() or to_address.city,
             'city': to_address.city,
             'postal_code': to_address.postal_code or None,
         }
         if to_address.city:
-            code = self.find_city_code(to_address.city)
+            code = self.find_city_code(to_address.city, country_code=to_cc)
             if code:
                 to_loc['code'] = code
 
         from_code = self.from_city_code
         if from_address.city:
-            resolved_from = self.find_city_code(from_address.city)
+            resolved_from = self.find_city_code(from_address.city, country_code=from_cc)
             if resolved_from:
                 from_code = resolved_from
 
         payload: dict[str, Any] = {
             'type': 1,
             'from_location': {
+                'country_code': from_cc,
                 'code': from_code,
                 'address': from_address.address_line or from_address.city,
             },
@@ -354,6 +400,13 @@ class CdekProvider:
             },
             'packages': packages or [{'weight': 500}],
         }
+        services: list[dict[str, Any]] = []
+        if total_declared > Decimal('0.00'):
+            services.append({'code': 'INSURANCE', 'parameter': str(total_declared.quantize(Decimal('0.01')))})
+        if has_fragile:
+            services.append({'code': 'FRAGILE_CARGO'})
+        if services:
+            payload['services'] = services
 
         data = self._request('POST', 'calculator/tarifflist', json=payload)
         tariffs = data.get('tariff_codes') or data.get('tariffs') or []
@@ -362,6 +415,7 @@ class CdekProvider:
         addr_line = (to_address.address_line or '').strip()
         is_pvz = bool(
             getattr(to_address, 'is_pvz', False)
+            or bool(getattr(to_address, 'pvz_code', ''))
             or addr_line.upper().startswith('ПВЗ')
             or 'пвз' in addr_line.lower()
         )
@@ -418,9 +472,43 @@ class CdekProvider:
         recipient: Address,
         parcels: Sequence[Parcel],
         sender: Address | None = None,
+        items: Sequence[dict[str, Any]] | None = None,
     ) -> Shipment:
+        to_cc = (recipient.country_code or 'RU').strip().upper()
+        from_cc = ((sender.country_code if sender else 'RU') or 'RU').strip().upper()
         packages = []
+        total_declared = Decimal('0.00')
+        has_fragile = False
+        manifest_items = list(items) if items else None
         for idx, parcel in enumerate(parcels, start=1):
+            cost_val = float(parcel.declared_value) if parcel.declared_value is not None else 0.0
+            if parcel.declared_value is not None:
+                total_declared += Decimal(str(parcel.declared_value))
+            if parcel.is_fragile:
+                has_fragile = True
+            if manifest_items and idx == 1:
+                pkg_items = [
+                    {
+                        'name': str(it.get('name') or f'Order {order_ref}')[:255],
+                        'ware_key': str(it.get('ware_key') or it.get('sku') or f'{order_ref}-{i}'),
+                        'payment': {'value': float(it.get('payment_value', 0))},
+                        'cost': float(it.get('cost', cost_val)),
+                        'amount': int(it.get('amount') or it.get('quantity') or 1),
+                        'weight': max(int(it.get('weight_grams') or parcel.weight_grams), 1),
+                    }
+                    for i, it in enumerate(manifest_items, start=1)
+                ]
+            else:
+                pkg_items = [
+                    {
+                        'name': f'Order {order_ref}',
+                        'ware_key': order_ref,
+                        'payment': {'value': 0},
+                        'cost': cost_val,
+                        'amount': 1,
+                        'weight': max(parcel.weight_grams, 1),
+                    }
+                ]
             packages.append(
                 {
                     'number': str(idx),
@@ -428,16 +516,7 @@ class CdekProvider:
                     'length': parcel.length_cm or 10,
                     'width': parcel.width_cm or 10,
                     'height': parcel.height_cm or 10,
-                    'items': [
-                        {
-                            'name': f'Order {order_ref}',
-                            'ware_key': order_ref,
-                            'payment': {'value': 0},
-                            'cost': 0,
-                            'amount': 1,
-                            'weight': max(parcel.weight_grams, 1),
-                        }
-                    ],
+                    'items': pkg_items,
                 }
             )
 
@@ -450,6 +529,7 @@ class CdekProvider:
                 'phones': [{'number': recipient.phone or '+70000000000'}],
             },
             'to_location': {
+                'country_code': to_cc,
                 'address': recipient.as_single_line(),
                 'city': recipient.city,
                 'postal_code': recipient.postal_code or None,
@@ -477,26 +557,65 @@ class CdekProvider:
         payload['to_location'] = {
             k: v for k, v in payload['to_location'].items() if v is not None
         }
+        if recipient.pvz_code:
+            payload['delivery_point'] = recipient.pvz_code
+        services: list[dict[str, Any]] = []
+        if total_declared > Decimal('0.00'):
+            services.append({'code': 'INSURANCE', 'parameter': str(total_declared.quantize(Decimal('0.01')))})
+        if has_fragile:
+            services.append({'code': 'FRAGILE_CARGO'})
+        if services:
+            payload['services'] = services
         if sender:
             payload['from_location'] = {
+                'country_code': from_cc,
                 'address': sender.as_single_line(),
                 'city': sender.city,
             }
         else:
-            payload['from_location'] = {'code': self.from_city_code}
+            payload['from_location'] = {'country_code': from_cc, 'code': self.from_city_code}
 
         data = self._request('POST', 'orders', json=payload)
         entity = data.get('entity') or data
         requests_info = data.get('requests') or []
-        uuid = entity.get('uuid') or (requests_info[0].get('request_uuid') if requests_info else '')
-        tracking = entity.get('cdek_number') or entity.get('number') or str(uuid)
+        uuid_val = entity.get('uuid') or (requests_info[0].get('request_uuid') if requests_info else '')
+        tracking = entity.get('cdek_number') or entity.get('number') or str(uuid_val)
         return Shipment(
-            shipment_id=str(uuid),
+            shipment_id=str(uuid_val),
             tracking_number=str(tracking),
             provider=self.name,
             status='created',
             meta=data,
         )
+
+    def get_label(self, shipment_id: str) -> bytes:
+        """Create a CDEK print form for ``shipment_id`` and download PDF bytes."""
+        created = self._request(
+            'POST',
+            'print/orders',
+            json={'orders': [{'order_uuid': shipment_id}], 'copy_count': 1},
+        )
+        entity = created.get('entity') or {}
+        print_uuid = entity.get('uuid')
+        if not print_uuid:
+            raise CdekError(f'CDEK print/orders did not return form UUID for {shipment_id}')
+        info = self._request('GET', f'print/orders/{print_uuid}')
+        pdf_url = (info.get('entity') or {}).get('url') or ''
+        if not pdf_url:
+            raise CdekError(f'CDEK print form {print_uuid} has no download URL yet')
+        token = self._authenticate()
+        resp = self._http_get(pdf_url, headers={'Authorization': f'Bearer {token}'}, timeout=30)
+        if not resp.ok:
+            raise CdekError(f'CDEK label download failed: {resp.status_code}')
+        return resp.content
+
+    def cancel_shipment(self, shipment_id: str) -> bool:
+        """Cancel a CDEK order by UUID."""
+        data = self._request('DELETE', f'orders/{shipment_id}')
+        requests_info = data.get('requests') or []
+        if requests_info:
+            return str(requests_info[0].get('state', '')).upper() not in ('INVALID', 'ERROR')
+        return True
 
     def track(self, tracking_number: str) -> TrackingInfo:
         data = self._request('GET', f'orders/{tracking_number}')
@@ -508,4 +627,29 @@ class CdekProvider:
             status=str(latest.get('code') or entity.get('status') or 'unknown'),
             description=str(latest.get('name') or latest.get('date_time') or ''),
             events=list(statuses),
+        )
+
+    def parse_webhook(
+        self,
+        payload: Mapping[str, Any],
+        headers: Mapping[str, str] | None = None,
+        raw_body: bytes | None = None,
+    ) -> DeliveryWebhookEvent:
+        del headers, raw_body
+        attrs = payload.get('attributes') if isinstance(payload.get('attributes'), Mapping) else {}
+        raw_status = str(attrs.get('code') or payload.get('status') or 'UNKNOWN').strip().upper()
+        normalized = _CDEK_STATUS_MAP.get(raw_status, 'in_transit')
+        event_uuid = str(payload.get('uuid') or '')
+        tracking = str(attrs.get('cdek_number') or attrs.get('number') or payload.get('cdek_number') or '')
+        order_ref = str(attrs.get('number') or attrs.get('order_id') or '')
+        occurred = str(payload.get('date_time') or attrs.get('status_date_time') or '')
+        return DeliveryWebhookEvent(
+            provider=self.name,
+            event_id=f'cdek:{event_uuid or tracking}:{raw_status}',
+            tracking_number=tracking,
+            external_order_id=order_ref,
+            normalized_status=normalized,
+            raw_status=raw_status,
+            occurred_at=occurred,
+            raw=dict(payload),
         )

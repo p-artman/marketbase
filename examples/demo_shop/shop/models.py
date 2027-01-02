@@ -12,6 +12,7 @@ from market_base.django_app.models import (
     AbstractProduct,
     AbstractSeller,
     AbstractWarehouse,
+    AbstractWebhookEventLog,
 )
 
 
@@ -92,3 +93,15 @@ class OrderPayment(AbstractOrderPayment):
 
 class NpdIncomeRecord(AbstractNpdIncomeRecord):
     """Admin task queue for self-employed (NPD) income registration and annulment."""
+
+
+class WebhookEventLog(AbstractWebhookEventLog):
+    """Concrete webhook idempotency log for the demo shop."""
+
+    class Meta(AbstractWebhookEventLog.Meta):
+        constraints = [
+            models.UniqueConstraint(
+                fields=['direction', 'provider', 'external_event_id'],
+                name='demo_uniq_webhook_event',
+            )
+        ]

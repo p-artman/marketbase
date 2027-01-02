@@ -1,18 +1,76 @@
-"""Factory for PaymentProvider instances supporting per-seller shop caching and env fallback."""
+"""Registry and factory for PaymentProvider instances supporting simultaneous gateways and per-seller isolation."""
 
 from __future__ import annotations
 
 import os
 import threading
-from functools import lru_cache
-from typing import Any, Callable, Optional
+from collections.abc import Callable, Mapping
+from typing import Any, Optional
 
 from market_base.payments.protocol import PaymentProvider
 
+PAYMENT_PROVIDER_LABELS: dict[str, str] = {
+    'yookassa': 'ЮKassa (карта / СБП / БЕЛКАРТ-МИР)',
+    'robokassa': 'Robokassa (карта / СБП / Робочеки НПД)',
+    'fake': 'Тестовый шлюз',
+}
+
+_ALIASES: dict[str, str] = {
+    'yoomoney': 'yookassa',
+}
+
+
+def _build_yookassa(**config: Any) -> PaymentProvider:
+    from market_base.payments.yookassa import YooKassaProvider
+
+    return YooKassaProvider(**config)
+
+
+def _build_robokassa(**config: Any) -> PaymentProvider:
+    from market_base.payments.robokassa import RobokassaProvider
+
+    return RobokassaProvider(**config)
+
+
+def _build_fake(**config: Any) -> PaymentProvider:
+    from market_base.payments.fake import FakePaymentProvider
+
+    return FakePaymentProvider(**config)
+
+
+_PAYMENT_REGISTRY: dict[str, Callable[..., PaymentProvider]] = {
+    'yookassa': _build_yookassa,
+    'robokassa': _build_robokassa,
+    'fake': _build_fake,
+}
+
 _override: Optional[PaymentProvider] = None
+_provider_overrides: dict[str, PaymentProvider] = {}
+_provider_cache: dict[str, PaymentProvider] = {}
 _seller_overrides: dict[str, PaymentProvider] = {}
 _seller_cache: dict[str, PaymentProvider] = {}
 _cache_lock = threading.RLock()
+
+
+def _normalize_name(name: str) -> str:
+    clean = (name or '').strip().lower()
+    return _ALIASES.get(clean, clean)
+
+
+def register_payment_provider(
+    name: str,
+    builder: Callable[..., PaymentProvider],
+    *,
+    label: Optional[str] = None,
+) -> None:
+    """Register or replace a PaymentProvider builder in the runtime registry."""
+    canonical = _normalize_name(name)
+    if not canonical:
+        raise ValueError('Payment provider name must not be empty.')
+    with _cache_lock:
+        _PAYMENT_REGISTRY[canonical] = builder
+        PAYMENT_PROVIDER_LABELS[canonical] = label or canonical
+        _provider_cache.pop(canonical, None)
 
 
 def _extract_shop_id(seller: Any) -> str:
@@ -50,15 +108,70 @@ def _extract_secret_key(
     raise ValueError(f'Seller {seller!r} does not define YooKassa secret credentials reference.')
 
 
+def get_default_payment_provider_name() -> str:
+    """Return configured default payment provider name from Django settings or env."""
+    try:
+        from django.conf import settings
+
+        if settings.configured:
+            val = getattr(settings, 'DEFAULT_PAYMENT_PROVIDER', None)
+            if val:
+                return _normalize_name(str(val))
+    except Exception:
+        pass
+    raw = os.getenv('DEFAULT_PAYMENT_PROVIDER') or os.getenv('PAYMENT_PROVIDER', 'yookassa')
+    return _normalize_name(raw)
+
+
+def get_enabled_payment_providers(env_value: Optional[str] = None) -> list[str]:
+    """Return ordered list of active payment provider identifiers."""
+    raw: Any = env_value
+    if raw is None:
+        try:
+            from django.conf import settings
+
+            if settings.configured and hasattr(settings, 'ENABLED_PAYMENT_PROVIDERS'):
+                configured = getattr(settings, 'ENABLED_PAYMENT_PROVIDERS')
+                if configured:
+                    raw = configured
+        except Exception:
+            pass
+    if raw is None:
+        env_raw = os.getenv('ENABLED_PAYMENT_PROVIDERS', '').strip()
+        if env_raw:
+            raw = env_raw
+
+    if raw is None:
+        default_name = get_default_payment_provider_name()
+        return [default_name] if default_name in _PAYMENT_REGISTRY else ['yookassa']
+
+    if isinstance(raw, str):
+        items = [_normalize_name(p) for p in raw.split(',') if p.strip()]
+    else:
+        items = [_normalize_name(str(p)) for p in raw if str(p).strip()]
+    deduped = [p for p in dict.fromkeys(items) if p in _PAYMENT_REGISTRY]
+    return deduped or [get_default_payment_provider_name()]
+
+
 def set_payment_provider(
     provider: Optional[PaymentProvider],
     *,
+    name: Optional[str] = None,
     seller: Optional[Any] = None,
     shop_id: Optional[str] = None,
 ) -> None:
-    """Override the global provider or a specific seller/shop_id provider (tests). Pass None to clear."""
+    """Override the global provider, a named provider, or a seller/shop_id provider (tests)."""
     global _override
     with _cache_lock:
+        if name:
+            canonical = _normalize_name(name)
+            if provider is None:
+                _provider_overrides.pop(canonical, None)
+            else:
+                _provider_overrides[canonical] = provider
+            _provider_cache.pop(canonical, None)
+            return
+
         target_shop_id = shop_id or (_extract_shop_id(seller) if seller is not None else '')
         if target_shop_id:
             if provider is None:
@@ -71,76 +184,107 @@ def set_payment_provider(
         _override = provider
         if provider is None:
             _seller_overrides.clear()
+            _provider_overrides.clear()
         _seller_cache.clear()
-        _build_payment_provider.cache_clear()
+        _provider_cache.clear()
 
 
 def clear_payment_provider_cache() -> None:
-    """Clear all cached per-seller and default PaymentProvider instances."""
+    """Clear all cached per-seller and named PaymentProvider instances."""
     with _cache_lock:
         _seller_cache.clear()
-        _build_payment_provider.cache_clear()
+        _provider_cache.clear()
 
 
 def get_payment_provider(
-    seller: Optional[Any] = None,
+    name_or_seller: Optional[Any] = None,
     *,
+    name: Optional[str] = None,
+    seller: Optional[Any] = None,
+    config: Optional[Mapping[str, Any]] = None,
     default_return_url: Optional[str] = None,
     secret_resolver: Optional[Callable[[str], str]] = None,
 ) -> PaymentProvider:
-    """Return a PaymentProvider cached by ``shop_id`` (or legacy global provider when ``seller=None``).
+    """Return a PaymentProvider from the multi-gateway registry.
 
-    Backwards compatibility:
-    Calling ``get_payment_provider()`` with no arguments preserves existing behavior using
-    ``PAYMENT_PROVIDER`` and ``YOOMONEY_SHOP_ID`` / ``YOOMONEY_SECRET_KEY`` env vars.
+    Supports:
+    - ``get_payment_provider()`` -> active default provider (or global override).
+    - ``get_payment_provider('robokassa', config={...})`` -> isolated instance without global state.
+    - ``get_payment_provider(seller=seller)`` -> cached per-seller YooKassa shop instance.
     """
-    if seller is None:
-        if _override is not None:
-            return _override
-        return _build_payment_provider()
+    if isinstance(name_or_seller, str):
+        resolved_name: Optional[str] = name or name_or_seller
+        resolved_seller: Optional[Any] = seller
+    else:
+        resolved_name = name
+        resolved_seller = seller if seller is not None else name_or_seller
 
-    shop_id = _extract_shop_id(seller)
+    # Explicit config dict always constructs an isolated, uncached provider instance.
+    if config is not None:
+        canonical = _normalize_name(resolved_name or get_default_payment_provider_name())
+        builder = _PAYMENT_REGISTRY.get(canonical)
+        if builder is None:
+            raise ValueError(f'Unknown PAYMENT_PROVIDER: {canonical}')
+        return builder(**dict(config))
+
+    if resolved_seller is not None:
+        shop_id = _extract_shop_id(resolved_seller)
+        with _cache_lock:
+            if shop_id and shop_id in _seller_overrides:
+                return _seller_overrides[shop_id]
+            if _override is not None and resolved_name is None:
+                return _override
+            if shop_id and shop_id in _seller_cache and resolved_name is None:
+                return _seller_cache[shop_id]
+
+            target = _normalize_name(resolved_name or os.getenv('PAYMENT_PROVIDER', 'yookassa'))
+            if target == 'fake':
+                provider = _build_fake(shop_id=shop_id or 'fake-shop')
+            elif target == 'yookassa':
+                if not shop_id:
+                    raise ValueError(f'Seller {resolved_seller!r} has no yookassa_shop_id configured.')
+                secret_key = _extract_secret_key(resolved_seller, secret_resolver=secret_resolver)
+                provider = _build_yookassa(
+                    shop_id=shop_id,
+                    secret_key=secret_key,
+                    default_return_url=default_return_url,
+                )
+            elif target in _PAYMENT_REGISTRY:
+                if target in _provider_overrides:
+                    return _provider_overrides[target]
+                provider = _PAYMENT_REGISTRY[target]()
+            else:
+                raise ValueError(f'Unknown PAYMENT_PROVIDER: {target}')
+
+            if shop_id and resolved_name is None:
+                _seller_cache[shop_id] = provider
+            return provider
+
+    if resolved_name is not None:
+        canonical = _normalize_name(resolved_name)
+        with _cache_lock:
+            if canonical in _provider_overrides:
+                return _provider_overrides[canonical]
+            if canonical in _provider_cache:
+                return _provider_cache[canonical]
+            builder = _PAYMENT_REGISTRY.get(canonical)
+            if builder is None:
+                raise ValueError(f'Unknown PAYMENT_PROVIDER: {canonical}')
+            provider = builder()
+            _provider_cache[canonical] = provider
+            return provider
+
+    if _override is not None:
+        return _override
+    default_name = _normalize_name(os.getenv('PAYMENT_PROVIDER', 'yookassa'))
     with _cache_lock:
-        if shop_id and shop_id in _seller_overrides:
-            return _seller_overrides[shop_id]
-        if _override is not None:
-            return _override
-        if shop_id and shop_id in _seller_cache:
-            return _seller_cache[shop_id]
-
-        name = os.getenv('PAYMENT_PROVIDER', 'yookassa').lower()
-        if name == 'fake':
-            from market_base.payments.fake import FakePaymentProvider
-
-            provider: PaymentProvider = FakePaymentProvider(shop_id=shop_id or 'fake-shop')
-        elif name in ('yookassa', 'yoomoney'):
-            if not shop_id:
-                raise ValueError(f'Seller {seller!r} has no yookassa_shop_id configured.')
-            secret_key = _extract_secret_key(seller, secret_resolver=secret_resolver)
-            from market_base.payments.yookassa import YooKassaProvider
-
-            provider = YooKassaProvider(
-                shop_id=shop_id,
-                secret_key=secret_key,
-                default_return_url=default_return_url,
-            )
-        else:
-            raise ValueError(f'Unknown PAYMENT_PROVIDER: {name}')
-
-        if shop_id:
-            _seller_cache[shop_id] = provider
+        if default_name in _provider_overrides:
+            return _provider_overrides[default_name]
+        if default_name in _provider_cache:
+            return _provider_cache[default_name]
+        builder = _PAYMENT_REGISTRY.get(default_name)
+        if builder is None:
+            raise ValueError(f'Unknown PAYMENT_PROVIDER: {default_name}')
+        provider = builder()
+        _provider_cache[default_name] = provider
         return provider
-
-
-@lru_cache(maxsize=1)
-def _build_payment_provider() -> PaymentProvider:
-    name = os.getenv('PAYMENT_PROVIDER', 'yookassa').lower()
-    if name in ('yookassa', 'yoomoney'):
-        from market_base.payments.yookassa import YooKassaProvider
-
-        return YooKassaProvider()
-    if name == 'fake':
-        from market_base.payments.fake import FakePaymentProvider
-
-        return FakePaymentProvider()
-    raise ValueError(f'Unknown PAYMENT_PROVIDER: {name}')

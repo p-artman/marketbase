@@ -37,10 +37,25 @@ def build_idempotency_key(
 
 
 @dataclass(frozen=True)
+class SplitTransfer:
+    """Split payout transfer target (Phase 3 multi-settlement / Safe Deal contract)."""
+
+    recipient_account_id: str
+    amount: Decimal
+    platform_fee: Decimal = Decimal('0.00')
+    supplier_inn: str = ''
+    supplier_name: str = ''
+    supplier_phone: str = ''
+
+
+@dataclass(frozen=True)
 class PaymentCreateResult:
     payment_id: str
     confirmation_url: str
     idempotency_key: str = ''
+    provider: str = ''
+    qr_payload: str = ''
+    expires_at: str = ''
 
 
 @dataclass(frozen=True)
@@ -89,10 +104,17 @@ class WebhookEvent:
     part_id: str = ''
     cancellation_party: str = ''
     cancellation_reason: str = ''
+    provider: str = ''
+    event_id: str = ''
+    signature_verified: bool = False
+    ack_body: str = '{"status": "ok"}'
+    ack_content_type: str = 'application/json'
 
 
 @runtime_checkable
 class PaymentProvider(Protocol):
+    name: str
+
     def create_payment(
         self,
         *,
@@ -105,12 +127,33 @@ class PaymentProvider(Protocol):
         customer_phone: Optional[str] = None,
         receipt_items: Optional[list[dict[str, Any]]] = None,
         idempotency_key: Optional[str] = None,
+        transfers: Optional[list[SplitTransfer]] = None,
+        payment_method_hint: Optional[str] = None,
     ) -> PaymentCreateResult: ...
 
     def get_status(self, payment_id: str) -> PaymentStatus: ...
+
+    def verify_webhook(
+        self,
+        *,
+        payload: Mapping[str, Any],
+        headers: Optional[Mapping[str, str]] = None,
+        raw_body: Optional[bytes] = None,
+        remote_ip: Optional[str] = None,
+    ) -> bool: ...
 
     def parse_webhook(
         self,
         payload: Mapping[str, Any],
         headers: Optional[Mapping[str, str]] = None,
+        raw_body: Optional[bytes] = None,
+        remote_ip: Optional[str] = None,
     ) -> WebhookEvent: ...
+
+    def refund(
+        self,
+        payment_id: str,
+        *,
+        amount: Optional[Decimal] = None,
+        reason: str = '',
+    ) -> dict[str, Any]: ...

@@ -43,3 +43,11 @@ Defines reusable Django abstract models (including `AbstractOrder.access_token` 
 - **GIVEN** a POST request to `quote_delivery` with `weight_grams` set to `0`, `-5`, `'abc'`, or `500001`
 - **WHEN** the view validates input
 - **THEN** it MUST return HTTP `400`.
+
+### Requirement: Abstract Packaging Dimensions and Webhook Event Log
+`AbstractProduct` MUST define `length_mm`, `width_mm`, `height_mm`, and `is_fragile`. `AbstractOrder` and `AbstractOrderPayment` MUST store `payment_provider`. `AbstractWebhookEventLog` MUST capture `(direction, provider, external_event_id, payload_hash, signature_valid, processing_status, processed_at)` for idempotent webhook processing.
+
+#### Scenario: Product defaults use dynamic delivery registry
+- **GIVEN** an `AbstractProduct` subclass without a warehouse override
+- **WHEN** `get_effective_delivery_providers()` is called
+- **THEN** it MUST return `get_enabled_delivery_providers()` minus `disabled_delivery_providers` (excluding deprecated `boxberry` by default).

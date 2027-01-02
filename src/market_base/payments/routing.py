@@ -93,6 +93,7 @@ class PaymentLinkStep:
     tax_regime: str
     receipt_required: bool
     button_text: str
+    provider: str = ''
 
 
 @dataclass(frozen=True)
@@ -229,6 +230,40 @@ class SeparatePaymentsRouting:
                     f'{part.seller_name} ({part.total_amount} ₽)'
                 )
 
+            part_receipt_items: list[dict[str, Any]] = []
+            for it in getattr(part, 'items', []) or []:
+                unit_amt = _quantize(getattr(it, 'unit_price', Decimal('0.00')))
+                qty_val = getattr(it, 'quantity', 1)
+                part_receipt_items.append(
+                    {
+                        'name': str(getattr(it, 'description', 'Товар'))[:128],
+                        'quantity': qty_val,
+                        'amount': str(unit_amt),
+                        'sum': str(_quantize(unit_amt * Decimal(str(qty_val)))),
+                        'payment_method': 'full_payment',
+                        'payment_object': 'commodity',
+                        'tax': 'none',
+                    }
+                )
+            ship_amt = _quantize(getattr(part, 'shipping_amount', Decimal('0.00')))
+            if ship_amt > Decimal('0.00'):
+                part_receipt_items.append(
+                    {
+                        'name': 'Доставка',
+                        'quantity': 1,
+                        'amount': str(ship_amt),
+                        'sum': str(ship_amt),
+                        'payment_method': 'full_payment',
+                        'payment_object': 'service',
+                        'tax': 'none',
+                    }
+                )
+
+            resolved_include_receipt = (
+                True
+                if receipt_data is not None
+                else (None if getattr(provider, 'name', '') == 'robokassa' else False)
+            )
             created = provider.create_payment(
                 amount=part.total_amount,
                 currency=part.currency,
@@ -237,9 +272,10 @@ class SeparatePaymentsRouting:
                 metadata=part_meta,
                 customer_email=part.customer_email or None,
                 customer_phone=part.customer_phone or None,
+                receipt_items=part_receipt_items or None,
                 idempotency_key=idem_key,
                 receipt=receipt_data,
-                include_receipt=receipt_data is not None,
+                include_receipt=resolved_include_receipt,
             )
 
             part.payment_id = created.payment_id
@@ -247,6 +283,7 @@ class SeparatePaymentsRouting:
             part.idempotency_key = created.idempotency_key or idem_key
             part.attempt = attempt
             part.receipt_status = 'pending' if receipt_data is not None else 'not_required'
+            resolved_provider = str(getattr(created, 'provider', '') or getattr(provider, 'name', '') or '')
 
             links.append(
                 PaymentLinkStep(
@@ -263,6 +300,7 @@ class SeparatePaymentsRouting:
                     tax_regime=part.tax_regime.value,
                     receipt_required=receipt_data is not None,
                     button_text=button_text,
+                    provider=resolved_provider,
                 )
             )
 

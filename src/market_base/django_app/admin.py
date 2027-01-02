@@ -89,6 +89,7 @@ class BaseOrderPaymentInline(admin.TabularInline):
         'items_amount',
         'shipping_amount',
         'amount',
+        'payment_provider',
         'payment_id',
         'payment_status',
         'payment_url',
@@ -97,6 +98,30 @@ class BaseOrderPaymentInline(admin.TabularInline):
         'receipt_id',
         'refund_id',
         'refunded_amount',
+    ]
+
+
+class BaseWebhookEventLogAdmin(admin.ModelAdmin):
+    list_display = [
+        'direction',
+        'provider',
+        'external_event_id',
+        'signature_valid',
+        'processing_status',
+        'processed_at',
+        'created_at',
+    ]
+    list_filter = ['direction', 'provider', 'signature_valid', 'processing_status']
+    search_fields = ['external_event_id', 'payload_hash']
+    readonly_fields = [
+        'direction',
+        'provider',
+        'external_event_id',
+        'payload_hash',
+        'signature_valid',
+        'processing_status',
+        'processed_at',
+        'created_at',
     ]
 
 

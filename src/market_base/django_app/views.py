@@ -52,6 +52,9 @@ def quote_delivery(request: HttpRequest) -> JsonResponse:
     city = (data.get('city') or '').strip()
     address_line = (data.get('address') or '').strip()
     postal_code = (data.get('postal_code') or '').strip()
+    country_code = (data.get('country_code') or data.get('country') or 'RU').strip().upper()
+    pvz_code = (data.get('pvz_code') or '').strip()
+    is_pvz = bool(data.get('is_pvz') or pvz_code)
     if not city and not address_line:
         return JsonResponse({'error': 'city or address is required'}, status=400)
 
@@ -62,17 +65,33 @@ def quote_delivery(request: HttpRequest) -> JsonResponse:
         return JsonResponse({'error': 'weight_grams must be an integer'}, status=400)
     if not (1 <= weight_grams <= 500_000):
         return JsonResponse({'error': 'weight_grams must be between 1 and 500000'}, status=400)
+    declared_value = None
+    if data.get('declared_value') not in (None, ''):
+        try:
+            declared_value = Decimal(str(data.get('declared_value')))
+        except Exception:
+            return JsonResponse({'error': 'declared_value must be numeric'}, status=400)
+    is_fragile = bool(data.get('is_fragile'))
     to_addr = Address(
         city=city,
         address_line=address_line,
         postal_code=postal_code,
+        country_code=country_code,
+        pvz_code=pvz_code,
+        is_pvz=is_pvz,
     )
     provider = get_delivery_provider()
     try:
         rates = provider.calculate_rates(
             from_address=sender_address(),
             to_address=to_addr,
-            parcels=[Parcel(weight_grams=weight_grams)],
+            parcels=[
+                Parcel(
+                    weight_grams=weight_grams,
+                    declared_value=declared_value,
+                    is_fragile=is_fragile,
+                )
+            ],
         )
     except Exception:
         logger.exception('Delivery calculation failed')
@@ -98,10 +117,11 @@ def quote_delivery(request: HttpRequest) -> JsonResponse:
 
 @require_GET
 def autocomplete_delivery_city(request: HttpRequest) -> JsonResponse:
-    """Autocomplete Russian cities via the active DeliveryProvider."""
+    """Autocomplete cities via the active DeliveryProvider."""
     q = (request.GET.get('q') or '').strip()
+    country_code = (request.GET.get('country_code') or request.GET.get('country') or 'RU').strip().upper()
     provider = get_delivery_provider()
-    cities = provider.autocomplete_cities(q)
+    cities = provider.autocomplete_cities(q, country_code=country_code)
     return JsonResponse({'cities': cities})
 
 
@@ -109,8 +129,9 @@ def autocomplete_delivery_city(request: HttpRequest) -> JsonResponse:
 def delivery_pickup_points(request: HttpRequest) -> JsonResponse:
     """Return pickup points (ПВЗ) for a city via active DeliveryProvider."""
     city = (request.GET.get('city') or '').strip()
+    country_code = (request.GET.get('country_code') or request.GET.get('country') or 'RU').strip().upper()
     provider = get_delivery_provider()
-    points = provider.get_pickup_points(city)
+    points = provider.get_pickup_points(city, country_code=country_code)
     return JsonResponse({'pickup_points': points})
 
 

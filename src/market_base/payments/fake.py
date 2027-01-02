@@ -30,6 +30,8 @@ class FakePaymentProvider:
     cancellations, and webhook verification.
     """
 
+    name = 'fake'
+
     def __init__(self, *, shop_id: str = 'fake-shop') -> None:
         self.shop_id = shop_id
         self.payments: dict[str, PaymentStatus] = {}
@@ -114,6 +116,7 @@ class FakePaymentProvider:
             payment_id=payment_id,
             confirmation_url=f'{return_url}?payment_id={payment_id}',
             idempotency_key=resolved_key,
+            provider=self.name,
         )
         if resolved_key:
             self._idempotency_results[resolved_key] = result
@@ -223,12 +226,28 @@ class FakePaymentProvider:
             raise KeyError(f'Unknown refund: {refund_id}')
         return self.refunds[refund_id]
 
+    def verify_webhook(
+        self,
+        *,
+        payload: Mapping[str, Any],
+        headers: Optional[Mapping[str, str]] = None,
+        raw_body: Optional[bytes] = None,
+        remote_ip: Optional[str] = None,
+    ) -> bool:
+        try:
+            self.parse_webhook(payload, headers=headers, raw_body=raw_body, remote_ip=remote_ip)
+            return True
+        except WebhookVerificationError:
+            return False
+
     def parse_webhook(
         self,
         payload: Mapping[str, Any],
         headers: Optional[Mapping[str, str]] = None,
+        raw_body: Optional[bytes] = None,
+        remote_ip: Optional[str] = None,
     ) -> WebhookEvent:
-        del headers
+        del headers, raw_body, remote_ip
         event = str(payload.get('event', '') or '')
         obj = payload.get('object') or {}
         meta = obj.get('metadata') or {}
@@ -251,6 +270,9 @@ class FakePaymentProvider:
                 amount=str(amount.get('value', '')),
                 currency=str(amount.get('currency', payment.currency)),
                 raw=dict(payload),
+                provider=self.name,
+                event_id=f'{self.name}:{event}:{refund_id or payment_id}',
+                signature_verified=True,
             )
 
         payment_id = str(obj.get('id', '') or '')
@@ -299,7 +321,32 @@ class FakePaymentProvider:
             raw=dict(payload),
             cancellation_party=cancellation_party,
             cancellation_reason=cancellation_reason,
+            provider=self.name,
+            event_id=f'{self.name}:{event}:{payment_id}',
+            signature_verified=True,
         )
+
+    def refund(
+        self,
+        payment_id: str,
+        *,
+        amount: Optional[Decimal] = None,
+        reason: str = '',
+    ) -> dict[str, Any]:
+        payment = self.get_status(payment_id)
+        res = self.create_refund(
+            payment_id=payment_id,
+            amount=amount if amount is not None else payment.amount,
+            currency=payment.currency,
+            description=reason,
+        )
+        return {
+            'refund_id': res.refund_id,
+            'payment_id': res.payment_id,
+            'status': res.status,
+            'amount': str(res.amount),
+            'currency': res.currency,
+        }
 
     def mark_succeeded(self, payment_id: str) -> None:
         prev = self.get_status(payment_id)

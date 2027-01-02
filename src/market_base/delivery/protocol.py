@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import Any, Protocol, runtime_checkable
@@ -40,9 +40,24 @@ class TrackingInfo:
     events: list[dict[str, Any]] = field(default_factory=list)
 
 
+@dataclass(frozen=True)
+class DeliveryWebhookEvent:
+    """Normalized incoming carrier status webhook event."""
+
+    provider: str
+    event_id: str
+    tracking_number: str
+    external_order_id: str
+    normalized_status: str  # created | accepted | in_transit | ready_for_pickup | delivered | returning | cancelled
+    raw_status: str
+    occurred_at: str = ''
+    raw: dict[str, Any] = field(default_factory=dict)
+
+
 @runtime_checkable
 class DeliveryProvider(Protocol):
     name: str
+    supported_countries: tuple[str, ...]
 
     def calculate_rates(
         self,
@@ -62,10 +77,32 @@ class DeliveryProvider(Protocol):
         recipient: Address,
         parcels: Sequence[Parcel],
         sender: Address | None = None,
+        items: Sequence[dict[str, Any]] | None = None,
     ) -> Shipment: ...
+
+    def get_label(self, shipment_id: str) -> bytes: ...
+
+    def cancel_shipment(self, shipment_id: str) -> bool: ...
 
     def track(self, tracking_number: str) -> TrackingInfo: ...
 
-    def autocomplete_cities(self, query: str) -> list[dict[str, Any]]: ...
+    def autocomplete_cities(
+        self,
+        query: str = '',
+        *,
+        country_code: str = 'RU',
+    ) -> list[dict[str, Any]]: ...
 
-    def get_pickup_points(self, city_code_or_name: str) -> list[dict[str, Any]]: ...
+    def get_pickup_points(
+        self,
+        city_code_or_name: str = '',
+        *,
+        country_code: str = 'RU',
+    ) -> list[dict[str, Any]]: ...
+
+    def parse_webhook(
+        self,
+        payload: Mapping[str, Any],
+        headers: Mapping[str, str] | None = None,
+        raw_body: bytes | None = None,
+    ) -> DeliveryWebhookEvent: ...

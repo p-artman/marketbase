@@ -28,7 +28,9 @@ from market_base.payments.protocol import (
     PaymentStatus,
     ReceiptAmountMismatchError,
     ReceiptCreateResult,
+    ReceiptValidationError,
     RefundResult,
+    SplitTransfer,
     WebhookEvent,
     WebhookVerificationError,
     build_idempotency_key,
@@ -36,6 +38,8 @@ from market_base.payments.protocol import (
 from market_base.payments.receipts import ReceiptData, validate_real_customer_contact
 
 logger = logging.getLogger(__name__)
+
+VALID_TAX_MODES: tuple[str, ...] = ('npd_manual', 'yookassa_checks', 'fz54')
 
 # Official YooKassa webhook sender IP networks (verified against yookassa.ru documentation)
 YOOKASSA_WEBHOOK_IP_NETWORKS: tuple[str, ...] = (
@@ -132,6 +136,8 @@ class YooKassaProvider:
     not leak or overwrite credentials between shops.
     """
 
+    name = 'yookassa'
+
     def __init__(
         self,
         shop_id: Optional[str] = None,
@@ -140,6 +146,8 @@ class YooKassaProvider:
         *,
         verify_webhook_ip: Optional[bool] = None,
         webhook_allowed_ips: Optional[Sequence[str] | str] = None,
+        tax_mode: Optional[str] = None,
+        tax_system_code: Optional[int] = None,
     ) -> None:
         self.shop_id = (shop_id if shop_id is not None else os.getenv('YOOMONEY_SHOP_ID', '')).strip()
         self.secret_key = (
@@ -158,12 +166,39 @@ class YooKassaProvider:
                 'PAYMENT_RETURN_URL (default_return_url) is required for YooKassaProvider initialization'
             )
 
+        if tax_mode is None:
+            resolved_mode = (
+                _load_django_setting('YOOKASSA_TAX_MODE', None)
+                or os.getenv('YOOKASSA_TAX_MODE')
+                or os.getenv('PAYMENT_TAX_MODE')
+                or 'npd_manual'
+            )
+        else:
+            resolved_mode = tax_mode
+        resolved_mode = str(resolved_mode).strip().lower()
+        if resolved_mode not in VALID_TAX_MODES:
+            raise ValueError(
+                f'Unsupported payment tax_mode: {resolved_mode!r}. '
+                f'Expected one of: {", ".join(VALID_TAX_MODES)}'
+            )
+        self.tax_mode = resolved_mode
+
+        if tax_system_code is None:
+            raw_tsc = os.getenv('YOOKASSA_TAX_SYSTEM_CODE', '').strip()
+            self.tax_system_code: Optional[int] = int(raw_tsc) if raw_tsc.isdigit() else None
+        else:
+            self.tax_system_code = int(tax_system_code)
+
         if verify_webhook_ip is None:
             django_verify = _load_django_setting('YOOKASSA_VERIFY_WEBHOOK_IP', None)
+            if django_verify is None:
+                django_verify = _load_django_setting('YOOKASSA_WEBHOOK_CHECK_IP', None)
             if django_verify is not None:
                 self.verify_webhook_ip = bool(django_verify)
             elif os.getenv('YOOKASSA_VERIFY_WEBHOOK_IP') is not None:
                 self.verify_webhook_ip = _env_bool('YOOKASSA_VERIFY_WEBHOOK_IP', False)
+            elif os.getenv('YOOKASSA_WEBHOOK_CHECK_IP') is not None:
+                self.verify_webhook_ip = _env_bool('YOOKASSA_WEBHOOK_CHECK_IP', False)
             else:
                 django_debug = _load_django_setting('DEBUG', True)
                 self.verify_webhook_ip = not bool(django_debug)
@@ -210,7 +245,8 @@ class YooKassaProvider:
         receipt: Optional[ReceiptData | Mapping[str, Any]] = None,
         include_receipt: Optional[bool] = None,
         tax_system_code: Optional[int] = None,
-        transfers: Optional[list[dict[str, Any]]] = None,
+        transfers: Optional[list[dict[str, Any] | SplitTransfer]] = None,
+        payment_method_hint: Optional[str] = None,
         capture: bool = True,
         **kwargs: Any,
     ) -> PaymentCreateResult:
@@ -249,13 +285,26 @@ class YooKassaProvider:
         }
 
         if transfers:
-            payload['transfers'] = transfers
+            normalized_transfers: list[dict[str, Any]] = []
+            for t in transfers:
+                if isinstance(t, SplitTransfer):
+                    normalized_transfers.append(
+                        {
+                            'account_id': t.recipient_account_id,
+                            'amount': {'value': str(_quantize(t.amount)), 'currency': currency},
+                        }
+                    )
+                else:
+                    normalized_transfers.append(dict(t))
+            payload['transfers'] = normalized_transfers
 
-        # Receipt handling:
-        # - For NPD (include_receipt=False or receipt=None without receipt_items/tax_system_code),
-        #   no 54-FZ receipt block is sent to YooKassa.
-        # - For 54-FZ (ReceiptData, receipt_items, or include_receipt=True), strictly validate
-        #   real customer contact and exact amount equality BEFORE calling YooKassa API.
+        if payment_method_hint == 'sbp':
+            payload['payment_method_data'] = {'type': 'sbp'}
+
+        # Receipt handling parameterized by ``self.tax_mode`` (no hardcoded OSNO tax_system_code=1):
+        # - npd_manual: omit 54-FZ receipt unless explicit ReceiptData/Mapping or include_receipt=True.
+        # - yookassa_checks: include receipt items without forcing OSNO=1.
+        # - fz54: require an explicit tax_system_code (argument or YOOKASSA_TAX_SYSTEM_CODE).
         if include_receipt is not False:
             if isinstance(receipt, ReceiptData):
                 if _quantize(receipt.total_amount) != quantized_amount:
@@ -266,7 +315,9 @@ class YooKassaProvider:
                 payload['receipt'] = self._receipt_from_dict(receipt.to_payment_receipt_dict())
             elif isinstance(receipt, Mapping):
                 payload['receipt'] = self._receipt_from_dict(receipt)
-            elif receipt_items or include_receipt is True or tax_system_code is not None:
+            elif self.tax_mode == 'npd_manual' and include_receipt is not True and tax_system_code is None:
+                pass
+            elif self.tax_mode == 'yookassa_checks' and (receipt_items or include_receipt is True):
                 payload['receipt'] = self._build_receipt(
                     amount=quantized_amount,
                     currency=currency,
@@ -274,7 +325,23 @@ class YooKassaProvider:
                     customer_email=customer_email or meta.get('customer_email'),
                     customer_phone=customer_phone or meta.get('customer_phone'),
                     receipt_items=receipt_items,
-                    tax_system_code=tax_system_code if tax_system_code is not None else 1,
+                    tax_system_code=tax_system_code if tax_system_code is not None else self.tax_system_code,
+                )
+            elif self.tax_mode == 'fz54' or include_receipt is True or tax_system_code is not None:
+                resolved_tsc = tax_system_code if tax_system_code is not None else self.tax_system_code
+                if resolved_tsc is None:
+                    raise ReceiptValidationError(
+                        'Для режима фискализации ЮKassa 54-ФЗ требуется явно задать tax_system_code '
+                        '(YOOKASSA_TAX_SYSTEM_CODE).'
+                    )
+                payload['receipt'] = self._build_receipt(
+                    amount=quantized_amount,
+                    currency=currency,
+                    description=description,
+                    customer_email=customer_email or meta.get('customer_email'),
+                    customer_phone=customer_phone or meta.get('customer_phone'),
+                    receipt_items=receipt_items,
+                    tax_system_code=resolved_tsc,
                 )
 
         payment_request = PaymentRequest(payload)
@@ -287,6 +354,7 @@ class YooKassaProvider:
             payment_id=response.id,
             confirmation_url=response.confirmation.confirmation_url,
             idempotency_key=resolved_idempotency_key,
+            provider=self.name,
         )
 
     def create_split_payment(
@@ -481,10 +549,32 @@ class YooKassaProvider:
                 f'IP-адрес {client_ip} не входит в разрешённый список адресов ЮKassa.'
             )
 
+    def verify_webhook(
+        self,
+        *,
+        payload: Mapping[str, Any],
+        headers: Optional[Mapping[str, str]] = None,
+        raw_body: Optional[bytes] = None,
+        remote_ip: Optional[str] = None,
+    ) -> bool:
+        """Verify sender IP and authoritative payment status via YooKassa API."""
+        try:
+            self.parse_webhook(
+                payload,
+                headers=headers,
+                raw_body=raw_body,
+                remote_ip=remote_ip,
+            )
+            return True
+        except WebhookVerificationError:
+            return False
+
     def parse_webhook(
         self,
         payload: Mapping[str, Any],
         headers: Optional[Mapping[str, str]] = None,
+        raw_body: Optional[bytes] = None,
+        remote_ip: Optional[str] = None,
         *,
         remote_addr: Optional[str] = None,
     ) -> WebhookEvent:
@@ -497,7 +587,8 @@ class YooKassaProvider:
         4. Supports ``payment.succeeded``, ``payment.waiting_for_capture``, ``payment.canceled``
            (including ``cancellation_details``), and ``refund.succeeded``.
         """
-        self.verify_sender_ip(headers=headers, remote_addr=remote_addr)
+        del raw_body
+        self.verify_sender_ip(headers=headers, remote_addr=remote_ip or remote_addr)
 
         event = str(payload.get('event', '') or '').strip()
         obj = payload.get('object')
@@ -587,7 +678,37 @@ class YooKassaProvider:
             raw=dict(payload),
             cancellation_party=cancellation_party,
             cancellation_reason=cancellation_reason,
+            provider=self.name,
+            event_id=f'{self.name}:{event}:{remote.payment_id}:{remote.status}',
+            signature_verified=True,
         )
+
+    def refund(
+        self,
+        payment_id: str,
+        *,
+        amount: Optional[Decimal] = None,
+        reason: str = '',
+    ) -> dict[str, Any]:
+        target_amount = amount
+        currency = 'RUB'
+        if target_amount is None:
+            status = self.get_status(payment_id)
+            target_amount = status.amount
+            currency = status.currency
+        res = self.create_refund(
+            payment_id=payment_id,
+            amount=target_amount,
+            currency=currency,
+            description=reason,
+        )
+        return {
+            'refund_id': res.refund_id,
+            'payment_id': res.payment_id,
+            'status': res.status,
+            'amount': str(res.amount),
+            'currency': res.currency,
+        }
 
     def _verify_refund_webhook(
         self,
@@ -645,6 +766,9 @@ class YooKassaProvider:
             amount=str(_quantize(remote_refund.amount)),
             currency=remote_refund.currency,
             raw=dict(payload),
+            provider=self.name,
+            event_id=f'{self.name}:{event}:{remote_refund.refund_id}',
+            signature_verified=True,
         )
 
     @staticmethod
@@ -681,7 +805,7 @@ class YooKassaProvider:
         customer_email: Optional[str],
         customer_phone: Optional[str],
         receipt_items: Optional[list[dict[str, Any]]] = None,
-        tax_system_code: int = 1,
+        tax_system_code: Optional[int] = None,
     ) -> Receipt:
         customer_dict = validate_real_customer_contact(customer_email, customer_phone)
 
@@ -741,10 +865,10 @@ class YooKassaProvider:
                 f'с суммой платежа ({_quantize(amount)} {currency}).'
             )
 
-        return Receipt(
-            {
-                'customer': ReceiptCustomer(customer_dict),
-                'items': items,
-                'tax_system_code': int(tax_system_code),
-            }
-        )
+        receipt_payload: dict[str, Any] = {
+            'customer': ReceiptCustomer(customer_dict),
+            'items': items,
+        }
+        if tax_system_code is not None:
+            receipt_payload['tax_system_code'] = int(tax_system_code)
+        return Receipt(receipt_payload)
