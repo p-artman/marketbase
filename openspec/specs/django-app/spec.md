@@ -1,0 +1,45 @@
+# Django App Core, Cart, Middleware & Views Specification
+
+## Purpose
+Defines reusable Django abstract models (including `AbstractOrder.access_token` and unique `AbstractNpdIncomeRecord.payment_id`), `BaseCart` session management, `AdaptiveCookieMiddleware`, `MiniAppSecurityHeadersMiddleware`, base `ModelAdmin` classes, URLs, and generic endpoints.
+
+## Requirements
+
+### Requirement: Abstract Order Access Token and Payment Uniqueness
+`AbstractOrder` MUST assign a URL-safe `access_token` via `generate_order_access_token()` (`unique=True`, `db_index=True`, `editable=False`) and expose constant-time `verify_access_token()`. `AbstractOrder.payment_id` and `AbstractOrderPayment.payment_id` MUST be indexed, and `AbstractNpdIncomeRecord.payment_id` MUST be unique.
+
+#### Scenario: Constant-time token verification
+- **GIVEN** an `AbstractOrder` instance with a generated `access_token`
+- **WHEN** `verify_access_token()` is tested with exact, mutated, empty, and `None` values
+- **THEN** only the exact token MUST return `True`.
+
+### Requirement: BaseCart Zero-Write Read-Only Initialization
+`BaseCart.__init__()` MUST NOT mark `request.session` as modified or rewrite `settings.CART_SESSION_ID` when the session cart is absent or already normalized and no messenger cart merge occurred.
+
+#### Scenario: Read-only GET avoids session UPDATE
+- **GIVEN** an empty session or an already-normalized cart dict
+- **WHEN** `BaseCart(request)` is constructed
+- **THEN** `session.modified` MUST remain `False`
+- **AND** `add()`, `remove()`, and `clear()` MUST persist changes and keep `session_cart_count()` accurate.
+
+### Requirement: Security Headers and Adaptive Cookie Middleware
+`MiniAppSecurityHeadersMiddleware` MUST enforce `X-Frame-Options: DENY` and `frame-ancestors 'none'` only on exact `/admin` or `/admin/...` paths, emit `object-src 'none'; base-uri 'self'` on all responses, and allow Telegram/MAX `frame-ancestors` on storefront paths. `AdaptiveCookieMiddleware` MUST downgrade `Secure`/`SameSite=None` to non-secure `Lax` over plain HTTP.
+
+#### Scenario: Non-admin path starting with /admin is not misclassified
+- **GIVEN** a request to `/administrator-help/`
+- **WHEN** `MiniAppSecurityHeadersMiddleware` processes it
+- **THEN** `X-Frame-Options` MUST NOT be forced to `DENY`
+- **AND** CSP MUST still include `object-src 'none'` and `base-uri 'self'`.
+
+### Requirement: Atomic Webhooks, Session Rotation and PD-Minimized Alerts
+`bind_messenger` MUST call `session.cycle_key()` and pop `bsl_messenger_cart_loaded` on identity change. `yookassa_webhook_handler` MUST wrap state transitions in `transaction.atomic()` with `select_for_update()` and omit raw verification exceptions in HTTP `403`. `notify_order_paid` MUST omit `shipping_address` from chat text. `quote_delivery` MUST validate `weight_grams` in `1..500000` and hide `str(e)` on HTTP `502`.
+
+#### Scenario: Duplicate webhook notifies once without shipping address
+- **GIVEN** a pending `Order` with `payment_id` and `shipping_address`
+- **WHEN** `yookassa_webhook_handler` receives `payment.succeeded` twice
+- **THEN** messenger notification MUST fire once and MUST NOT include `shipping_address`.
+
+#### Scenario: Out-of-range weight rejected in quote_delivery
+- **GIVEN** a POST request to `quote_delivery` with `weight_grams` set to `0`, `-5`, `'abc'`, or `500001`
+- **WHEN** the view validates input
+- **THEN** it MUST return HTTP `400`.

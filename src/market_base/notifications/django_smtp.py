@@ -1,4 +1,4 @@
-"""Django email backend adapter (SMTP / console / any EMAIL_BACKEND)."""
+"""Django email backend adapter (SMTP / console / any MAILERS backend)."""
 
 from __future__ import annotations
 
@@ -20,7 +20,10 @@ def mask_email(email: str) -> str:
 
 
 class DjangoEmailNotifier:
-    """Uses django.core.mail — configure EMAIL_* (or MAILERS on Django 6.1+) in settings."""
+    """Uses django.core.mail — configure MAILERS (Django 6.1+) or legacy EMAIL_* in settings."""
+
+    def __init__(self, using: str = 'default') -> None:
+        self.using = using
 
     def send_order_confirmation(self, payload: OrderEmailPayload) -> None:
         subject = f'Заказ #{payload.order_id} принят'
@@ -35,7 +38,7 @@ class DjangoEmailNotifier:
         if payload.order_url:
             body += f'\nДетали и статус заказа: {payload.order_url}\n'
         body += '\nСпасибо за покупку!'
-        self._send(payload.to_email, subject, body)
+        self._send(payload.to_email, subject, body, using=self.using)
 
     def send_payment_receipt(
         self,
@@ -56,10 +59,10 @@ class DjangoEmailNotifier:
         if payload.order_url:
             body += f'Детали и статус заказа: {payload.order_url}\n'
         body += '\nФискальный чек (если требуется) также формирует YooKassa на указанный email.\n'
-        self._send(payload.to_email, subject, body)
+        self._send(payload.to_email, subject, body, using=self.using)
 
     @staticmethod
-    def _send(to_email: str, subject: str, body: str) -> None:
+    def _send(to_email: str, subject: str, body: str, *, using: str = 'default') -> None:
         recipient = (to_email or '').strip()
         if not recipient:
             logger.warning('Skipping email %r: empty recipient address', subject)
@@ -70,8 +73,11 @@ class DjangoEmailNotifier:
 
         from_email = getattr(settings, 'DEFAULT_FROM_EMAIL', 'noreply@market.local')
         masked = mask_email(recipient)
+        send_kwargs: dict[str, object] = (
+            {'using': using} if hasattr(settings, 'MAILERS') else {'fail_silently': False}
+        )
         try:
-            send_mail(subject, body, from_email, [recipient], fail_silently=False)
+            send_mail(subject, body, from_email, [recipient], **send_kwargs)
             logger.info('Email sent to %s: %s', masked, subject)
         except Exception:
             logger.exception('Failed to send email to %s: %s', masked, subject)
