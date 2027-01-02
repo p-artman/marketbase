@@ -169,12 +169,13 @@ marketbase = { path = "../marketbase", editable = true }
 
 ## 📚 Документация
 
+- [Индекс всех аудитов (`docs/ru/audits/README.md`)](docs/ru/audits/README.md)
 - [Руководство по боевой ЮKassa, чекам НПД и требованиям РФ (`docs/ru/legal-and-yookassa-guide.md`)](docs/ru/legal-and-yookassa-guide.md)
-- [Аудит готовности к релизу (`docs/ru/release-readiness-audit.md`)](docs/ru/release-readiness-audit.md)
+- [Аудит готовности к релизу (`docs/ru/audits/release-readiness-audit.md`)](docs/ru/audits/release-readiness-audit.md)
 - [Руководство по управлению БД и миграциям (`docs/ru/database-management-and-migration-guide.md`)](docs/ru/database-management-and-migration-guide.md)
-- [Отчёт по UX-аудиту (`docs/ru/ux-audit.md`)](docs/ru/ux-audit.md)
-- [Аудит безопасности (`docs/ru/security-audit.md`)](docs/ru/security-audit.md)
-- [Аудит производительности (`docs/ru/performance-audit.md`)](docs/ru/performance-audit.md)
+- [Отчёт по UX-аудиту (`docs/ru/audits/ux-audit.md`)](docs/ru/audits/ux-audit.md)
+- [Аудит безопасности (`docs/ru/audits/security-audit.md`)](docs/ru/audits/security-audit.md)
+- [Аудит производительности (`docs/ru/audits/performance-audit.md`)](docs/ru/audits/performance-audit.md)
 - [Правовые пакеты по странам: RU / BY / KZ (`docs/ru/countries/README.md`)](docs/ru/countries/README.md)
 - [Требования к Android-приложению (`docs/ru/android-app-requirements.md`)](docs/ru/android-app-requirements.md)
 - [Руководство по SDD (OpenSpec 1.x) и TDD (`docs/ru/sdd-tdd-guide.md`)](docs/ru/sdd-tdd-guide.md)

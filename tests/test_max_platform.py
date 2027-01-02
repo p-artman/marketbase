@@ -8,9 +8,7 @@ import json
 import time
 from urllib.parse import quote, urlencode
 
-import pytest
-
-from market_base.messengers.max_platform import MaxAuthError, MaxPlatform
+from market_base.messengers.max_platform import MaxPlatform
 
 FAKE_MAX_TOKEN = 'test_max_token_12345'
 

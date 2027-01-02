@@ -13,12 +13,14 @@
       "source_modules": [
         "src/market_base/__init__.py",
         "src/market_base/core/__init__.py",
+        "src/market_base/core/secrets.py",
         "src/market_base/core/tax.py",
         "src/market_base/core/types.py"
       ],
       "test_files": [
         "tests/unit/test_core_types.py",
         "tests/unit/test_core_tax.py",
+        "tests/unit/test_secrets_unit.py",
         "tests/test_multi_seller_tax_yookassa.py"
       ]
     },
@@ -76,6 +78,7 @@
         "src/market_base/payments/__init__.py",
         "src/market_base/payments/factory.py",
         "src/market_base/payments/fake.py",
+        "src/market_base/payments/prodamus.py",
         "src/market_base/payments/protocol.py",
         "src/market_base/payments/receipts.py",
         "src/market_base/payments/robokassa.py",
@@ -88,6 +91,7 @@
       "test_files": [
         "tests/unit/test_payments_unit.py",
         "tests/unit/test_robokassa_unit.py",
+        "tests/unit/test_prodamus_unit.py",
         "tests/unit/test_backend_payment_handler.py",
         "tests/test_payments.py",
         "tests/test_multi_seller_tax_yookassa.py"
@@ -109,6 +113,7 @@
       ],
       "test_files": [
         "tests/unit/test_messengers_unit.py",
+        "tests/unit/test_phase2_models_and_tg_payments_unit.py",
         "tests/test_messengers.py",
         "tests/test_max_platform.py"
       ]
@@ -135,6 +140,7 @@
       ],
       "test_files": [
         "tests/unit/test_django_app_unit.py",
+        "tests/unit/test_phase2_models_and_tg_payments_unit.py",
         "tests/test_release_readiness_stage1.py",
         "tests/test_security_and_perf_stage3a.py"
       ]
@@ -147,10 +153,13 @@
       ],
       "source_modules": [
         "src/market_base/django_app/db_tools.py",
-        "src/market_base/django_app/db_admin.py"
+        "src/market_base/django_app/db_admin.py",
+        "src/market_base/django_app/service_tools.py",
+        "src/market_base/django_app/service_admin.py"
       ],
       "test_files": [
         "tests/unit/test_db_tools_unit.py",
+        "tests/unit/test_service_setup_unit.py",
         "tests/test_db_tools_and_admin.py"
       ]
     },

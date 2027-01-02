@@ -56,6 +56,8 @@ _FALLBACK_POINTS: dict[str, list[dict[str, Any]]] = {
             'address_full': 'г. Нальчик, пр-т Ленина, 34',
             'postal_code': '360000',
             'work_time': 'пн-вс: 09:00-21:00',
+            'lat': 43.4861,
+            'lon': 43.6114,
             'country_code': 'RU',
             'provider': 'ozon_delivery',
         },
@@ -66,6 +68,8 @@ _FALLBACK_POINTS: dict[str, list[dict[str, Any]]] = {
             'address_full': 'г. Нальчик, пр-т Кулиева, 12',
             'postal_code': '360051',
             'work_time': 'пн-вс: 09:00-21:00',
+            'lat': 43.4739,
+            'lon': 43.5898,
             'country_code': 'RU',
             'provider': 'ozon_delivery',
         },
@@ -78,6 +82,8 @@ _FALLBACK_POINTS: dict[str, list[dict[str, Any]]] = {
             'address_full': 'г. Москва, ул. Тверская, 12',
             'postal_code': '125009',
             'work_time': 'пн-вс: 09:00-21:00',
+            'lat': 55.7640,
+            'lon': 37.6061,
             'country_code': 'RU',
             'provider': 'ozon_delivery',
         },
@@ -328,8 +334,14 @@ class OzonDeliveryProvider:
                 )
                 raw_pts = data.get('delivery_points') or data.get('items') or []
                 if isinstance(raw_pts, list) and raw_pts:
-                    return [
-                        {
+                    points: list[dict[str, Any]] = []
+                    for p in raw_pts:
+                        if not (p.get('id') or p.get('code')):
+                            continue
+                        coords = p.get('coordinates') if isinstance(p.get('coordinates'), Mapping) else {}
+                        raw_lat = p.get('latitude') if p.get('latitude') is not None else (p.get('lat') if p.get('lat') is not None else coords.get('latitude'))
+                        raw_lon = p.get('longitude') if p.get('longitude') is not None else (p.get('lon') if p.get('lon') is not None else coords.get('longitude'))
+                        pt_dict: dict[str, Any] = {
                             'code': str(p.get('id') or p.get('code') or ''),
                             'name': str(p.get('name') or f"Ozon ПВЗ {p.get('id', '')}"),
                             'address': str(p.get('address') or ''),
@@ -339,9 +351,14 @@ class OzonDeliveryProvider:
                             'country_code': 'RU',
                             'provider': self.name,
                         }
-                        for p in raw_pts
-                        if p.get('id') or p.get('code')
-                    ]
+                        try:
+                            if raw_lat not in (None, '') and raw_lon not in (None, ''):
+                                pt_dict['lat'] = float(raw_lat)
+                                pt_dict['lon'] = float(raw_lon)
+                        except (TypeError, ValueError):
+                            pass
+                        points.append(pt_dict)
+                    return points
             except Exception as exc:
                 logger.debug('Ozon Delivery point list failed: %s', exc)
         target_low = target.lower()

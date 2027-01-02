@@ -1,10 +1,10 @@
 # Performance Audit — `marketbase` (Shared Core, Providers, ORM & Runtime)
 
-> 🌐 **Languages:** **English** | [Русский](ru/performance-audit.md)
+> 🌐 **Languages:** **English** | [Русский](../ru/audits/performance-audit.md)
 
 > **Audit date:** `2027-01-01`  
 > **Scope:** `p-artman/marketbase` (`435ad6d`) + measured profiling of the reference storefront `p-artman/artmarket` (`c95670a`, Django `6.1.4`, Python `3.12.10`).  
-> **Related documents:** [`docs/security-audit.md`](./security-audit.md), [`docs/release-readiness-audit.md`](./release-readiness-audit.md), `artmarket/docs/security-and-performance-audit.md`.
+> **Related documents:** [`docs/audits/security-audit.md`](./security-audit.md), [`docs/audits/release-readiness-audit.md`](./release-readiness-audit.md), `artmarket/docs/audits/security-and-performance-audit.md`.
 
 ---
 

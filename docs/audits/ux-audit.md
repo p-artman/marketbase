@@ -1,6 +1,6 @@
 # Interactive UX Audit Report (`Part 3c`)
 
-> 🌐 **Languages:** **English** | [Русский](ru/ux-audit.md)
+> 🌐 **Languages:** **English** | [Русский](../ru/audits/ux-audit.md)
 
 > **Audit date:** 2027-01-01 (2027)  
 > **Test environment:** isolated demo server `http://127.0.0.1:8091/marketplace/` (`demo_yoomoney.sqlite3`, `MEDIA_ROOT=demo-runtime\media`, 7 demo products with local images, 1 paid demo order `#1`, superuser `demo_admin`). The live local server `:8080` and directory `C:\Code\artmarket-local-data` **were not modified**.  

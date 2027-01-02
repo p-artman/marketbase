@@ -295,7 +295,12 @@ class CdekProvider:
                         if not code or code in seen_codes:
                             continue
                         seen_codes.add(code)
-                        points.append({
+                        try:
+                            lat_val = float(p.get('coordY')) if p.get('coordY') not in (None, '') else None
+                            lon_val = float(p.get('coordX')) if p.get('coordX') not in (None, '') else None
+                        except (TypeError, ValueError):
+                            lat_val, lon_val = None, None
+                        pt_dict = {
                             'code': code,
                             'name': p.get('name') or code,
                             'address': p.get('address') or '',
@@ -305,7 +310,11 @@ class CdekProvider:
                             'note': p.get('note') or p.get('addressComment') or '',
                             'country_code': cc,
                             'provider': self.name,
-                        })
+                        }
+                        if lat_val is not None and lon_val is not None:
+                            pt_dict['lat'] = lat_val
+                            pt_dict['lon'] = lon_val
+                        points.append(pt_dict)
             except Exception as exc:
                 logger.debug('CDEK live pvzlist failed: %s', exc)
 
@@ -324,17 +333,27 @@ class CdekProvider:
                     if not code or code in seen_codes:
                         continue
                     seen_codes.add(code)
-                    points.append({
+                    loc = p.get('location') or {}
+                    try:
+                        lat_val = float(loc.get('latitude')) if loc.get('latitude') not in (None, '') else None
+                        lon_val = float(loc.get('longitude')) if loc.get('longitude') not in (None, '') else None
+                    except (TypeError, ValueError):
+                        lat_val, lon_val = None, None
+                    pt_dict = {
                         'code': code,
                         'name': p.get('name') or code,
-                        'address': p.get('location', {}).get('address'),
-                        'address_full': p.get('location', {}).get('address_full'),
+                        'address': loc.get('address'),
+                        'address_full': loc.get('address_full'),
                         'phone': p.get('phones', [{}])[0].get('number', '') if p.get('phones') else '',
                         'work_time': p.get('work_time', ''),
                         'note': p.get('note', ''),
                         'country_code': cc,
                         'provider': self.name,
-                    })
+                    }
+                    if lat_val is not None and lon_val is not None:
+                        pt_dict['lat'] = lat_val
+                        pt_dict['lon'] = lon_val
+                    points.append(pt_dict)
         except Exception as e:
             logger.warning('CDEK get_pickup_points failed: %s', e)
         if points:

@@ -66,3 +66,20 @@ The package MUST construct deterministic idempotency keys via `build_idempotency
 - **WHEN** `parse_webhook()` receives a valid `SignatureValue` vs a tampered one
 - **THEN** the valid callback MUST return `WebhookEvent(status='success', ack_body='OK{InvId}', ack_content_type='text/plain')`
 - **AND** the tampered callback MUST raise `WebhookVerificationError`.
+
+### Requirement: Optional Prodamus Adapter Behind Feature Flag
+`ProdamusProvider` MUST remain disabled by default (`PRODAMUS_ENABLED=false`, excluded from `get_enabled_payment_providers()`), generate canonical HMAC-SHA256 signed payment links when enabled, and verify incoming `Sign` headers via `hmac.compare_digest` returning `OK` (`text/plain`) ack.
+
+#### Scenario: Disabled Prodamus rejects checkout while valid Sign webhook verifies
+- **GIVEN** `ProdamusProvider(enabled=False)` and `ProdamusProvider(shop_url='https://demo.payform.ru', secret_key='sec', enabled=True)`
+- **WHEN** `create_payment()` is called while disabled and `parse_webhook()` is called with valid vs invalid `Sign` header
+- **THEN** disabled `create_payment()` MUST raise `PaymentError`
+- **AND** valid webhook MUST return `WebhookEvent(status='success', ack_body='OK')` while invalid `Sign` MUST raise `WebhookVerificationError`.
+
+### Requirement: Per-Seller Payment Account Factory Resolution
+`market_base.payments.factory.get_payment_provider(seller=...)` MUST support sellers exposing `get_payment_account(provider)` returning an account with `build_provider_config()`, instantiating isolated provider objects without mutating global `.env` or `Configuration`.
+
+#### Scenario: Two sellers receive isolated provider credentials
+- **GIVEN** two seller objects exposing `get_payment_account()` with distinct `env://` references
+- **WHEN** `get_payment_provider(seller=s1)` and `get_payment_provider(seller=s2)` run
+- **THEN** each returned provider MUST carry its own isolated merchant credentials.

@@ -12,6 +12,7 @@ from market_base.payments.protocol import PaymentProvider
 PAYMENT_PROVIDER_LABELS: dict[str, str] = {
     'yookassa': 'ЮKassa (карта / СБП / БЕЛКАРТ-МИР)',
     'robokassa': 'Robokassa (карта / СБП / Робочеки НПД)',
+    'prodamus': 'Prodamus (зарубежные карты Visa/MC)',
     'fake': 'Тестовый шлюз',
 }
 
@@ -32,6 +33,12 @@ def _build_robokassa(**config: Any) -> PaymentProvider:
     return RobokassaProvider(**config)
 
 
+def _build_prodamus(**config: Any) -> PaymentProvider:
+    from market_base.payments.prodamus import ProdamusProvider
+
+    return ProdamusProvider(**config)
+
+
 def _build_fake(**config: Any) -> PaymentProvider:
     from market_base.payments.fake import FakePaymentProvider
 
@@ -41,6 +48,7 @@ def _build_fake(**config: Any) -> PaymentProvider:
 _PAYMENT_REGISTRY: dict[str, Callable[..., PaymentProvider]] = {
     'yookassa': _build_yookassa,
     'robokassa': _build_robokassa,
+    'prodamus': _build_prodamus,
     'fake': _build_fake,
 }
 
@@ -96,14 +104,15 @@ def _extract_secret_key(
         raise ValueError(f'Environment variable {env_var!r} for seller secret key is empty.')
 
     ref = str(getattr(seller, 'yookassa_secret_ref', '') or '').strip()
-    if ref and ref.startswith('env://'):
-        val = os.getenv(ref[len('env://'):].strip(), '').strip()
-        if val:
-            return val
-    if ref and secret_resolver is not None:
-        val = (secret_resolver(ref) or '').strip()
-        if val:
-            return val
+    if ref:
+        from market_base.core.secrets import resolve_secret_ref
+
+        if ref.startswith(('env://', 'fernet://')):
+            return resolve_secret_ref(ref, secret_resolver=secret_resolver)
+        if secret_resolver is not None:
+            val = (secret_resolver(ref) or '').strip()
+            if val:
+                return val
 
     raise ValueError(f'Seller {seller!r} does not define YooKassa secret credentials reference.')
 
@@ -149,7 +158,14 @@ def get_enabled_payment_providers(env_value: Optional[str] = None) -> list[str]:
         items = [_normalize_name(p) for p in raw.split(',') if p.strip()]
     else:
         items = [_normalize_name(str(p)) for p in raw if str(p).strip()]
-    deduped = [p for p in dict.fromkeys(items) if p in _PAYMENT_REGISTRY]
+    from market_base.payments.prodamus import is_prodamus_enabled
+
+    prodamus_active = is_prodamus_enabled()
+    deduped = [
+        p
+        for p in dict.fromkeys(items)
+        if p in _PAYMENT_REGISTRY and (p != 'prodamus' or prodamus_active)
+    ]
     return deduped or [get_default_payment_provider_name()]
 
 
@@ -229,13 +245,26 @@ def get_payment_provider(
 
     if resolved_seller is not None:
         shop_id = _extract_shop_id(resolved_seller)
+        target_hint = _normalize_name(resolved_name) if resolved_name else ''
         with _cache_lock:
-            if shop_id and shop_id in _seller_overrides:
+            if shop_id and shop_id in _seller_overrides and target_hint in ('', 'yookassa'):
                 return _seller_overrides[shop_id]
             if _override is not None and resolved_name is None:
                 return _override
             if shop_id and shop_id in _seller_cache and resolved_name is None:
                 return _seller_cache[shop_id]
+
+            # Support sellers with isolated SellerPaymentAccount records
+            if hasattr(resolved_seller, 'get_payment_account'):
+                account = resolved_seller.get_payment_account(target_hint or None)
+                if account is not None and hasattr(account, 'build_provider_config'):
+                    acct_prov = _normalize_name(getattr(account, 'provider', '') or target_hint or 'yookassa')
+                    if acct_prov in _PAYMENT_REGISTRY:
+                        acct_cfg = account.build_provider_config(
+                            secret_resolver=secret_resolver,
+                            default_return_url=default_return_url,
+                        )
+                        return _PAYMENT_REGISTRY[acct_prov](**acct_cfg)
 
             target = _normalize_name(resolved_name or os.getenv('PAYMENT_PROVIDER', 'yookassa'))
             if target == 'fake':

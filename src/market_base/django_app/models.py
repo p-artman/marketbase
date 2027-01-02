@@ -35,6 +35,16 @@ def validate_inn_field(value: str) -> None:
         raise ValidationError(str(exc)) from exc
 
 
+def validate_secret_ref_field(value: str) -> None:
+    """Django field validator ensuring secret references never hold plaintext secrets."""
+    from market_base.core.secrets import validate_secret_ref
+
+    try:
+        validate_secret_ref(value, allow_empty=True)
+    except ValueError as exc:
+        raise ValidationError(str(exc)) from exc
+
+
 class AbstractCategory(models.Model):
     """Abstract category model for organizing items."""
 
@@ -144,14 +154,13 @@ class AbstractSeller(models.Model):
         self,
         secret_resolver: Optional[Callable[[str], str]] = None,
     ) -> str:
-        """Resolve YooKassa secret key from env var or external secret store reference."""
+        """Resolve YooKassa secret key from env var, Fernet ref, or external secret store."""
         ref = (self.yookassa_secret_ref or '').strip()
         if ref:
-            if ref.startswith('env://'):
-                env_name = ref[len('env://'):].strip()
-                secret = os.getenv(env_name, '').strip()
-                if secret:
-                    return secret
+            if ref.startswith(('env://', 'fernet://')):
+                from market_base.core.secrets import resolve_secret_ref
+
+                return resolve_secret_ref(ref, secret_resolver=secret_resolver)
             elif secret_resolver is not None:
                 secret = (secret_resolver(ref) or '').strip()
                 if secret:
@@ -159,7 +168,7 @@ class AbstractSeller(models.Model):
             else:
                 raise ValueError(
                     f'Для разрешения ссылки секрета {ref!r} требуется secret_resolver '
-                    '(или используйте префикс env://).'
+                    '(или используйте префикс env:// / fernet://).'
                 )
 
         env_var = (self.yookassa_secret_env_var or '').strip()
@@ -884,3 +893,347 @@ class AbstractWebhookEventLog(models.Model):
 
     def __str__(self) -> str:
         return f'{self.direction}:{self.provider}:{self.external_event_id} ({self.processing_status})'
+
+
+_FORBIDDEN_EXTRA_CONFIG_KEYS: frozenset[str] = frozenset(
+    {
+        'password',
+        'password_1',
+        'password_2',
+        'secret',
+        'secret_key',
+        'token',
+        'api_key',
+    }
+)
+
+
+class AbstractSellerPaymentAccount(models.Model):
+    """Per-seller payment gateway credentials reference (never stores plaintext secrets)."""
+
+    PROVIDER_CHOICES = [
+        ('yookassa', 'ЮKassa'),
+        ('robokassa', 'Robokassa'),
+        ('prodamus', 'Prodamus'),
+        ('tbank', 'Т-Касса'),
+        ('fake', 'Тестовый шлюз'),
+    ]
+
+    provider = models.CharField(
+        max_length=32,
+        choices=PROVIDER_CHOICES,
+        verbose_name='Платёжный провайдер',
+    )
+    merchant_id = models.CharField(
+        max_length=128,
+        verbose_name='ID магазина / MerchantLogin',
+    )
+    secret_ref = models.CharField(
+        max_length=512,
+        validators=[validate_secret_ref_field],
+        verbose_name='Ссылка на основной секрет',
+        help_text='Только ссылка: env://VAR, vault://path или fernet://<token>',
+    )
+    secondary_secret_ref = models.CharField(
+        max_length=512,
+        blank=True,
+        default='',
+        validators=[validate_secret_ref_field],
+        verbose_name='Ссылка на дополнительный секрет',
+        help_text='Например, Password#2 для Robokassa (env://, vault:// или fernet://)',
+    )
+    tax_regime = models.CharField(
+        max_length=32,
+        choices=TaxRegime.choices(),
+        default=TaxRegime.NPD.value,
+        verbose_name='Налоговый режим',
+    )
+    inn = models.CharField(
+        max_length=12,
+        blank=True,
+        default='',
+        verbose_name='ИНН продавца',
+    )
+    extra_config = models.JSONField(
+        default=dict,
+        blank=True,
+        verbose_name='Доп. параметры (без секретов)',
+    )
+    is_default = models.BooleanField(default=False, verbose_name='Основной аккаунт')
+    is_active = models.BooleanField(default=True, verbose_name='Активен')
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name='Создан')
+    updated_at = models.DateTimeField(auto_now=True, verbose_name='Обновлён')
+
+    class Meta:
+        abstract = True
+        verbose_name = 'Платёжный аккаунт продавца'
+        verbose_name_plural = 'Платёжные аккаунты продавцов'
+        ordering = ['-is_default', 'provider', 'id']
+
+    def __str__(self) -> str:
+        return f'{self.provider}:{self.merchant_id}'
+
+    def clean(self) -> None:
+        super().clean()
+        from market_base.core.secrets import validate_secret_ref
+
+        errors: dict[str, list[str]] = {}
+        try:
+            self.secret_ref = validate_secret_ref(self.secret_ref, allow_empty=False)
+        except ValueError as exc:
+            errors.setdefault('secret_ref', []).append(str(exc))
+
+        if (self.secondary_secret_ref or '').strip():
+            try:
+                self.secondary_secret_ref = validate_secret_ref(
+                    self.secondary_secret_ref,
+                    allow_empty=True,
+                )
+            except ValueError as exc:
+                errors.setdefault('secondary_secret_ref', []).append(str(exc))
+
+        if (self.inn or '').strip():
+            try:
+                self.inn = validate_inn(self.inn)
+            except ValueError as exc:
+                errors.setdefault('inn', []).append(str(exc))
+
+        if isinstance(self.extra_config, dict):
+            bad_keys = sorted(
+                k
+                for k in self.extra_config
+                if str(k).strip().lower() in _FORBIDDEN_EXTRA_CONFIG_KEYS
+            )
+            if bad_keys:
+                errors.setdefault('extra_config', []).append(
+                    f'Хранение секретов в extra_config запрещено: {", ".join(bad_keys)}.'
+                )
+
+        if errors:
+            raise ValidationError(errors)
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        self.clean()
+        super().save(*args, **kwargs)
+
+    def build_provider_config(
+        self,
+        *,
+        secret_resolver: Optional[Callable[[str], str]] = None,
+        encryption_key: Optional[str] = None,
+        fernet_cls: Optional[Any] = None,
+        default_return_url: Optional[str] = None,
+    ) -> dict[str, Any]:
+        """Build an isolated ``config`` dict for ``get_payment_provider(provider, config=...)``."""
+        from market_base.core.secrets import resolve_secret_payload, resolve_secret_ref
+
+        extra = dict(self.extra_config or {})
+        prov = (self.provider or '').strip().lower()
+        if prov == 'fake':
+            return {'shop_id': self.merchant_id or 'fake-shop'}
+
+        primary = resolve_secret_payload(
+            self.secret_ref,
+            secret_resolver=secret_resolver,
+            encryption_key=encryption_key,
+            fernet_cls=fernet_cls,
+        )
+
+        if prov == 'yookassa':
+            secret_key = (
+                str(primary.get('secret_key') or primary.get('password') or '')
+                if isinstance(primary, dict)
+                else str(primary)
+            )
+            cfg: dict[str, Any] = {
+                'shop_id': self.merchant_id,
+                'secret_key': secret_key,
+                **extra,
+            }
+            if default_return_url and not cfg.get('default_return_url'):
+                cfg['default_return_url'] = default_return_url
+            return cfg
+
+        if prov == 'robokassa':
+            if isinstance(primary, dict):
+                pw1 = str(primary.get('password_1') or '')
+                pw2 = str(primary.get('password_2') or '')
+            else:
+                pw1 = str(primary)
+                pw2 = ''
+            if (self.secondary_secret_ref or '').strip():
+                pw2 = resolve_secret_ref(
+                    self.secondary_secret_ref,
+                    secret_resolver=secret_resolver,
+                    encryption_key=encryption_key,
+                    fernet_cls=fernet_cls,
+                )
+            if not pw1 or not pw2:
+                raise ValueError(
+                    'Для Robokassa требуются password_1 и password_2 (через secondary_secret_ref или JSON).'
+                )
+            return {
+                'merchant_login': self.merchant_id,
+                'password_1': pw1,
+                'password_2': pw2,
+                **extra,
+            }
+
+        if prov == 'prodamus':
+            secret_key = (
+                str(primary.get('secret_key') or '')
+                if isinstance(primary, dict)
+                else str(primary)
+            )
+            shop_url = str(extra.pop('shop_url', '') or self.merchant_id)
+            return {
+                'shop_url': shop_url,
+                'secret_key': secret_key,
+                **extra,
+            }
+
+        return {'merchant_id': self.merchant_id, **extra}
+
+
+class AbstractSubOrder(models.Model):
+    """Explicit per-seller sub-order bound to a master Order and seller origin warehouse."""
+
+    STATUS_CHOICES = [
+        ('pending', 'Ожидает оплаты'),
+        ('paid', 'Оплачен, ожидает сборки'),
+        ('packing', 'В сборке'),
+        ('shipped', 'Передан в доставку'),
+        ('ready_for_pickup', 'Готов к выдаче в ПВЗ'),
+        ('delivered', 'Доставлен'),
+        ('cancelled', 'Отменён'),
+    ]
+
+    part_index = models.PositiveIntegerField(default=1, verbose_name='Номер подзаказа')
+    seller_name = models.CharField(max_length=200, blank=True, default='', verbose_name='Продавец')
+    seller_inn = models.CharField(max_length=12, blank=True, default='', verbose_name='ИНН продавца')
+    tax_regime = models.CharField(
+        max_length=32,
+        choices=TaxRegime.choices(),
+        default=TaxRegime.NPD.value,
+        verbose_name='Налоговый режим',
+    )
+    items_amount = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        default=Decimal('0.00'),
+        verbose_name='Сумма товаров',
+    )
+    shipping_amount = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        default=Decimal('0.00'),
+        verbose_name='Стоимость доставки',
+    )
+    total_amount = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        default=Decimal('0.00'),
+        verbose_name='Итого по подзаказу',
+    )
+    currency = models.CharField(max_length=8, default='RUB', verbose_name='Валюта')
+    delivery_provider = models.CharField(max_length=32, blank=True, default='', verbose_name='Служба доставки')
+    delivery_mode = models.CharField(max_length=32, blank=True, default='', verbose_name='Режим доставки')
+    delivery_pvz_code = models.CharField(max_length=64, blank=True, default='', verbose_name='Код ПВЗ / ОПС')
+    delivery_pvz_address = models.TextField(blank=True, default='', verbose_name='Адрес ПВЗ / ОПС')
+    delivery_rate_id = models.CharField(max_length=64, blank=True, default='', verbose_name='Код тарифа')
+    delivery_service_name = models.CharField(max_length=200, blank=True, default='', verbose_name='Тариф доставки')
+    tracking_number = models.CharField(
+        max_length=100,
+        blank=True,
+        default='',
+        db_index=True,
+        verbose_name='Трек-номер',
+    )
+    status = models.CharField(
+        max_length=30,
+        choices=STATUS_CHOICES,
+        default='pending',
+        db_index=True,
+        verbose_name='Статус подзаказа',
+    )
+    dispatch_notified_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        verbose_name='Уведомление мастеру отправлено',
+    )
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name='Создан')
+    updated_at = models.DateTimeField(auto_now=True, verbose_name='Обновлён')
+
+    class Meta:
+        abstract = True
+        verbose_name = 'Подзаказ (по продавцу)'
+        verbose_name_plural = 'Подзаказы (по продавцам)'
+        ordering = ['part_index', 'id']
+
+    def __str__(self) -> str:
+        return f'SubOrder #{self.part_index} ({self.seller_name or "seller"}): {self.total_amount} {self.currency}'
+
+
+class AbstractShipmentRecord(models.Model):
+    """Persistent delivery shipment tracking record synchronized via webhooks or polling."""
+
+    NORMALIZED_STATUS_CHOICES = [
+        ('created', 'Создано'),
+        ('accepted', 'Принято перевозчиком'),
+        ('in_transit', 'В пути'),
+        ('ready_for_pickup', 'Готово к выдаче в ПВЗ'),
+        ('delivered', 'Доставлено'),
+        ('returning', 'Возвращается'),
+        ('cancelled', 'Отменено'),
+    ]
+
+    provider = models.CharField(max_length=32, db_index=True, verbose_name='Служба доставки')
+    external_shipment_id = models.CharField(
+        max_length=128,
+        blank=True,
+        default='',
+        db_index=True,
+        verbose_name='Внешний ID отправления',
+    )
+    tracking_number = models.CharField(
+        max_length=100,
+        blank=True,
+        default='',
+        db_index=True,
+        verbose_name='Трек-номер',
+    )
+    status = models.CharField(
+        max_length=32,
+        choices=NORMALIZED_STATUS_CHOICES,
+        default='created',
+        db_index=True,
+        verbose_name='Нормализованный статус',
+    )
+    raw_status = models.CharField(max_length=128, blank=True, default='', verbose_name='Статус провайдера')
+    label_file_path = models.CharField(max_length=500, blank=True, default='', verbose_name='Путь к ярлыку PDF')
+    label_url = models.URLField(blank=True, default='', verbose_name='Ссылка на ярлык')
+    declared_value = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        null=True,
+        blank=True,
+        verbose_name='Объявленная ценность',
+    )
+    is_fragile = models.BooleanField(default=False, verbose_name='Хрупкое')
+    events_json = models.JSONField(default=list, blank=True, verbose_name='История событий')
+    last_synced_at = models.DateTimeField(null=True, blank=True, verbose_name='Последняя синхронизация')
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name='Создано')
+    updated_at = models.DateTimeField(auto_now=True, verbose_name='Обновлено')
+
+    class Meta:
+        abstract = True
+        verbose_name = 'Отправление'
+        verbose_name_plural = 'Отправления'
+        ordering = ['-created_at']
+
+    def __str__(self) -> str:
+        return f'{self.provider}:{self.tracking_number or self.external_shipment_id or self.pk} ({self.status})'
+
+    @property
+    def is_terminal(self) -> bool:
+        return self.status in ('delivered', 'cancelled')

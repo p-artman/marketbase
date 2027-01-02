@@ -35,3 +35,12 @@ When `settings.MAILERS` is configured, `DjangoEmailNotifier` MUST dispatch via `
 - **WHEN** `DjangoEmailNotifier(using='default').send_order_confirmation()` runs
 - **THEN** `send_mail` MUST be called with `using='default'` and without `fail_silently`
 - **AND** zero `RemovedInDjango2028Warning` warnings MUST be emitted.
+
+### Requirement: Delivery Status and Seller Dispatch Reminder Helpers
+`ConsoleEmailNotifier` and `DjangoEmailNotifier` MUST implement `send_delivery_status()` and `send_seller_dispatch_reminder()` while preserving the existing `EmailNotifier` protocol for backwards compatibility.
+
+#### Scenario: Delivery status and seller dispatch reminder emails format cleanly
+- **GIVEN** `ConsoleEmailNotifier` and `DjangoEmailNotifier` with mocked `send_mail`
+- **WHEN** `send_delivery_status()` and `send_seller_dispatch_reminder()` run
+- **THEN** buyer email MUST include tracking number and masked log output
+- **AND** seller email MUST include sub-order reference and dispatch deadline.

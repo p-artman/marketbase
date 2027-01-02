@@ -1,11 +1,11 @@
 # Аудит готовности к релизу (этап 1) — `marketbase` и `artmarket`
 
-> 🌐 **Языки:** [English](../release-readiness-audit.md) | **Русский**
+> 🌐 **Языки:** [English](../../audits/release-readiness-audit.md) | **Русский**
 
 > **Дата аудита:** `2027-01-01` (2027 год)  
 > **Ветка:** `feat/release-readiness-admin-db-audits-sdd-tdd` (от `origin/main`)  
 > **Базовые коммиты:** `marketbase` `b95fdb1` (включает PR #3), `artmarket` `900fe9d` (включает PR #6 и PR #7)  
-> **Связанные документы:** [`docs/ru/legal-and-yookassa-guide.md`](./legal-and-yookassa-guide.md), `artmarket/docs/integrations-audit-delivery-and-payments.md`, `artmarket/docs/DEMO_STORE_PREPARATION.md`
+> **Связанные документы:** [`docs/ru/legal-and-yookassa-guide.md`](../legal-and-yookassa-guide.md), `artmarket/docs/audits/integrations-audit-delivery-and-payments.md`, `artmarket/docs/DEMO_STORE_PREPARATION.md`
 
 ---
 

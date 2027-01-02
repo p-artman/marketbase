@@ -9,7 +9,11 @@ from market_base.messengers.max_platform import (
 )
 from market_base.messengers.max_ssl import ssl_verify_arg
 from market_base.messengers.protocol import MessengerPlatform, MessengerUser
-from market_base.messengers.telegram import TelegramAuthError, TelegramPlatform
+from market_base.messengers.telegram import (
+    TelegramAuthError,
+    TelegramPlatform,
+    is_telegram_native_payments_enabled,
+)
 
 __all__ = [
     'MaxApiError',
@@ -20,6 +24,7 @@ __all__ = [
     'TelegramAuthError',
     'TelegramPlatform',
     'get_messenger_platform',
+    'is_telegram_native_payments_enabled',
     'set_messenger_platform',
     'ssl_verify_arg',
 ]

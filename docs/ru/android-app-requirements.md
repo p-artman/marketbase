@@ -5,7 +5,7 @@
 > **Дата последней актуализации:** `2027-01-01`  
 > **Базовая ветка анализа:** `feat/release-readiness-admin-db-audits-sdd-tdd` (`marketbase` `435ad6d`, `artmarket` `c95670a`)  
 > **Статус документа:** Исследование и спецификация (Этап 2C, часть 5/5)  
-> **Связанные документы:** [`./release-readiness-audit.md`](./release-readiness-audit.md), [`./legal-and-yookassa-guide.md`](./legal-and-yookassa-guide.md), `artmarket/docs/android-app-requirements.md`
+> **Связанные документы:** [`./audits/release-readiness-audit.md`](./audits/release-readiness-audit.md), [`./legal-and-yookassa-guide.md`](./legal-and-yookassa-guide.md), `artmarket/docs/android-app-requirements.md`
 
 ---
 

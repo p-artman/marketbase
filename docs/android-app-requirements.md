@@ -5,7 +5,7 @@
 > **Last updated:** `2027-01-01`  
 > **Baseline analysis branch:** `feat/release-readiness-admin-db-audits-sdd-tdd` (`marketbase` `435ad6d`, `artmarket` `c95670a`)  
 > **Document status:** Research and specification (Stage 2C, Part 5/5)  
-> **Related documents:** [`./release-readiness-audit.md`](./release-readiness-audit.md), [`./legal-and-yookassa-guide.md`](./legal-and-yookassa-guide.md), `artmarket/docs/android-app-requirements.md`
+> **Related documents:** [`./audits/release-readiness-audit.md`](./audits/release-readiness-audit.md), [`./legal-and-yookassa-guide.md`](./legal-and-yookassa-guide.md), `artmarket/docs/android-app-requirements.md`
 
 ---
 

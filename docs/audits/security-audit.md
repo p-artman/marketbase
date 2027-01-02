@@ -1,11 +1,11 @@
 # Security Audit — `marketbase` (and Shared Integration Contracts)
 
-> 🌐 **Languages:** **English** | [Русский](ru/security-audit.md)
+> 🌐 **Languages:** **English** | [Русский](../ru/audits/security-audit.md)
 
 > **Audit date:** `2027-01-01`  
 > **Scope:** `p-artman/marketbase` (branch `feat/release-readiness-admin-db-audits-sdd-tdd`, commit `435ad6d`) interacting with the reference consumer `p-artman/artmarket` (`c95670a`).  
 > **Document nature:** Strictly defensive source-code audit, architectural risk assessment, and remediation specifications for Stage 3. No exploits or weaponized payloads are included.  
-> **Related documents:** [`docs/release-readiness-audit.md`](./release-readiness-audit.md), [`docs/performance-audit.md`](./performance-audit.md), `artmarket/docs/security-and-performance-audit.md`.
+> **Related documents:** [`docs/audits/release-readiness-audit.md`](./release-readiness-audit.md), [`docs/audits/performance-audit.md`](./performance-audit.md), `artmarket/docs/audits/security-and-performance-audit.md`.
 
 ---
 
@@ -79,7 +79,7 @@ class AbstractOrder(models.Model):
         )
 ```
 
-The complete ownership check design and backwards compatibility with YooKassa return URLs, Telegram/MAX links, and emails are documented in `artmarket/docs/security-and-performance-audit.md` (Section 2.1).
+The complete ownership check design and backwards compatibility with YooKassa return URLs, Telegram/MAX links, and emails are documented in `artmarket/docs/audits/security-and-performance-audit.md` (Section 2.1).
 
 ### 3.2. Authentication, Sessions, CSRF, CORS, CSP, and Clickjacking (`MB-SEC-04`, `MB-SEC-05`, `MB-SEC-10`, `MB-SEC-14`)
 

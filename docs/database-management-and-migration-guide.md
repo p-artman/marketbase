@@ -188,3 +188,18 @@ To completely reset the demo instance, stop the process on `:8091`, delete the `
 - **"Snapshot rejected during validation"** → check UTF-8 encoding, file size (< 25 MB), and confirm the file excludes `contenttypes`, `auth.permission`, `sessions.session`, and `admin.logentry`.
 - **"Target database already contains records"** → you are trying to initialize a demo DB over a non-empty database; specify a new path or explicitly pass `--confirm-overwrite`.
 - **Row-count mismatches after migration** → do not switch production `DATABASE_URL`; inspect `mismatches` in the report. The source database and its safety backup remain intact.
+
+---
+
+## 8. Deploy and Service Setup Assistant (`/admin/service-setup/`)
+
+In addition to `/admin/database-tools/`, `install_db_admin()` mounts the superuser-only **Deploy and Service Setup Assistant** at `/admin/service-setup/` (linked from both `/admin/` and `/admin/database-tools/`):
+
+- **10 grouped integration sections:** General/Domain/Security/DB, Telegram, MAX, YooKassa, Robokassa, Prodamus, CDEK + PVZ Map, Russian Post, Ozon Delivery + Delivery Webhook Secret, and Email/SMTP.
+- **Strict secret masking & safety:**
+  - Secret fields always render masked (`••••last4`, `env://...`, `vault://...`, `fernet://••••...`, or masked `DATABASE_URL`).
+  - Leaving a password input blank keeps the existing saved value (explicit clearing requires the **Clear** checkbox).
+  - Updates are written atomically to `.env` (with a timestamped backup and `0600` permissions on POSIX); newline/NUL injection is rejected.
+  - Optional Fernet key generation and encrypted `service-secrets.vault.json` backup are available when `marketbase[crypto]` (`cryptography`) is installed.
+- **Per-service "Check" buttons & "Check all":** probes Django system checks & pending migrations, DB `SELECT 1`, Telegram `getMe`, MAX `/me`, YooKassa `/v3/me`, Robokassa signature self-test, Prodamus HMAC self-test, CDEK OAuth, Russian Post (Otpravka API or public tariff fallback), Ozon Delivery OAuth, and SMTP socket/login. All errors redact secrets.
+- **Deploy & lifecycle actions:** run `migrate` / `collectstatic`, copy canonical webhook URLs, register Telegram webhook (HTTPS only), download a masked `.env` template (no plaintext secrets), and trigger a safe service restart via `restart_service_callback`, `MARKETBASE_WSGI_RELOAD_FILE`, or allowlisted server-side `MARKETBASE_SERVICE_RESTART_CMD` (`shell=False`). Arbitrary shell commands from the browser are forbidden.

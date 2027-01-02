@@ -169,12 +169,13 @@ marketbase = { path = "../marketbase", editable = true }
 
 ## 📚 Documentation
 
+- [All Audits Index (`docs/audits/README.md`)](docs/audits/README.md)
 - [Production YooKassa, NPD Receipts, and Russian Legal Requirements (`docs/legal-and-yookassa-guide.md`)](docs/legal-and-yookassa-guide.md)
-- [Release Readiness Audit (`docs/release-readiness-audit.md`)](docs/release-readiness-audit.md)
+- [Release Readiness Audit (`docs/audits/release-readiness-audit.md`)](docs/audits/release-readiness-audit.md)
 - [Database Management and Migration Guide (`docs/database-management-and-migration-guide.md`)](docs/database-management-and-migration-guide.md)
-- [UX Audit Report (`docs/ux-audit.md`)](docs/ux-audit.md)
-- [Security Audit (`docs/security-audit.md`)](docs/security-audit.md)
-- [Performance Audit (`docs/performance-audit.md`)](docs/performance-audit.md)
+- [UX Audit Report (`docs/audits/ux-audit.md`)](docs/audits/ux-audit.md)
+- [Security Audit (`docs/audits/security-audit.md`)](docs/audits/security-audit.md)
+- [Performance Audit (`docs/audits/performance-audit.md`)](docs/audits/performance-audit.md)
 - [Country Legal Packages: RU / BY / KZ (`docs/countries/README.md`)](docs/countries/README.md)
 - [Android App Requirements (`docs/android-app-requirements.md`)](docs/android-app-requirements.md)
 - [SDD (OpenSpec 1.x) and TDD Guide (`docs/sdd-tdd-guide.md`)](docs/sdd-tdd-guide.md)

@@ -1,0 +1,435 @@
+{% extends "admin/base_site.html" %}
+
+{% block extrastyle %}
+{{ block.super }}
+<style>
+  .mb-svc-wrap {
+    max-width: 1220px;
+    margin: 0 auto;
+    padding: 8px 0 40px 0;
+    color: var(--body-fg, #0f172a);
+  }
+  .mb-svc-nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+  .mb-svc-lead {
+    margin: 0 0 18px 0;
+    font-size: 14px;
+    opacity: 0.86;
+    line-height: 1.5;
+  }
+  .mb-svc-card {
+    background: var(--darkened-bg, #ffffff);
+    border: 1px solid var(--border-color, #cbd5e1);
+    border-radius: 12px;
+    padding: 18px 20px;
+    margin-bottom: 16px;
+    box-sizing: border-box;
+  }
+  .mb-svc-card h2 {
+    margin: 0 0 8px 0;
+    padding: 0 0 8px 0;
+    font-size: 16px;
+    font-weight: 700;
+    border-bottom: 1px solid var(--hairline-color, #e2e8f0);
+    background: transparent;
+    color: var(--body-fg, #0f172a);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .mb-svc-desc {
+    margin: 0 0 12px 0;
+    font-size: 13px;
+    opacity: 0.82;
+  }
+  .mb-svc-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+    gap: 12px 16px;
+  }
+  .mb-svc-field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .mb-svc-field label {
+    font-size: 12.5px;
+    font-weight: 700;
+  }
+  .mb-svc-field input[type="text"],
+  .mb-svc-field input[type="password"],
+  .mb-svc-field input[type="url"],
+  .mb-svc-field input[type="number"],
+  .mb-svc-field select {
+    padding: 8px 10px;
+    border: 1px solid var(--border-color, #94a3b8);
+    border-radius: 7px;
+    background: var(--body-bg, #ffffff);
+    color: var(--body-fg, #0f172a);
+    font-size: 13px;
+    box-sizing: border-box;
+    max-width: 100%;
+  }
+  .mb-svc-help {
+    font-size: 11.5px;
+    opacity: 0.78;
+    line-height: 1.35;
+  }
+  .mb-svc-secret-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    font-size: 11.5px;
+  }
+  .mb-badge {
+    display: inline-block;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 700;
+  }
+  .mb-badge-ok { background: #dcfce7; color: #166534; border: 1px solid #16a34a; }
+  .mb-badge-warn { background: #fef3c7; color: #92400e; border: 1px solid #f59e0b; }
+  .mb-badge-err { background: #fee2e2; color: #991b1b; border: 1px solid #dc2626; }
+  .mb-badge-muted { background: #e2e8f0; color: #334155; border: 1px solid #94a3b8; }
+  .mb-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 8px 14px;
+    border-radius: 8px;
+    border: 1px solid #0f172a;
+    background: #0f172a;
+    color: #ffffff;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    text-decoration: none;
+  }
+  .mb-btn:hover { background: #1e293b; }
+  .mb-btn-secondary {
+    background: var(--body-bg, #ffffff);
+    color: var(--body-fg, #0f172a);
+    border: 1px solid var(--border-color, #64748b);
+  }
+  .mb-btn-danger {
+    background: #b91c1c;
+    border-color: #991b1b;
+    color: #ffffff;
+  }
+  .mb-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 12px;
+  }
+  .mb-note {
+    padding: 10px 12px;
+    border-radius: 8px;
+    font-size: 13px;
+    margin-top: 10px;
+    border: 1px solid #cbd5e1;
+    background: var(--body-bg, #f8fafc);
+  }
+  .mb-note-ok { border-color: #16a34a; background: #f0fdf4; color: #166534; }
+  .mb-note-warn { border-color: #f59e0b; background: #fffbeb; color: #92400e; }
+  .mb-note-err { border-color: #dc2626; background: #fef2f2; color: #991b1b; }
+  .mb-code {
+    background: #0f172a;
+    color: #e2e8f0;
+    padding: 12px 14px;
+    border-radius: 8px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 12px;
+    white-space: pre-wrap;
+    word-break: break-all;
+    overflow-x: auto;
+    margin-top: 8px;
+  }
+  .mb-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+  .mb-table th, .mb-table td {
+    padding: 7px 10px;
+    text-align: left;
+    border-bottom: 1px solid var(--hairline-color, #e2e8f0);
+    word-break: break-word;
+  }
+  .mb-check-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    padding: 4px 0;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="mb-svc-wrap">
+  <div class="mb-svc-nav">
+    <a href="{% url 'admin:market_base_db_manager' %}" class="mb-btn mb-btn-secondary">← База данных и миграции</a>
+    <a href="{% url 'admin:market_base_service_setup' %}" class="mb-btn">Настройка сервисов и деплой</a>
+  </div>
+
+  <p class="mb-svc-lead">
+    Панель доступна только суперпользователю. Все токены, пароли и ключи сохраняются атомарно в
+    <code>{{ env_file_name }}</code> (с резервной копией перед изменением и правами <code>0600</code> на Linux).
+    Секретные поля <strong>никогда</strong> не возвращаются в открытом виде в HTML или логи: пустое поле пароля при
+    сохранении оставляет прежнее значение нетронутым.
+  </p>
+
+  <!-- 1. Готовность к запуску и быстрые действия -->
+  <div class="mb-svc-card">
+    <h2>
+      <span>1. Готовность сервиса и быстрые действия</span>
+      <span class="mb-badge {% if checklist_ok == checklist_total %}mb-badge-ok{% else %}mb-badge-warn{% endif %}">
+        Готово: {{ checklist_ok }} / {{ checklist_total }}
+      </span>
+    </h2>
+
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 10px; margin-bottom: 12px;">
+      {% for item in checklist %}
+      <div class="mb-check-row">
+        {% if item.ok %}
+          <span class="mb-badge mb-badge-ok">OK</span>
+        {% else %}
+          <span class="mb-badge mb-badge-warn">Нужно</span>
+        {% endif %}
+        <span>
+          <strong>{{ item.label }}</strong>
+          {% if not item.ok %}<br><small style="opacity: 0.8;">{{ item.hint }}</small>{% endif %}
+        </span>
+      </div>
+      {% endfor %}
+    </div>
+
+    <div class="mb-actions">
+      <form method="post" style="display: inline;">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="check_all">
+        <button type="submit" class="mb-btn">Проверить все сервисы</button>
+      </form>
+      <form method="post" style="display: inline;">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="check_single">
+        <input type="hidden" name="check_key" value="database">
+        <button type="submit" class="mb-btn mb-btn-secondary">Проверить БД</button>
+      </form>
+      <form method="post" style="display: inline;">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="run_migrate">
+        <button type="submit" class="mb-btn mb-btn-secondary">Применить миграции</button>
+      </form>
+      <form method="post" style="display: inline;">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="run_collectstatic">
+        <button type="submit" class="mb-btn mb-btn-secondary">Собрать статику (collectstatic)</button>
+      </form>
+      <form method="post" style="display: inline;">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="register_telegram_webhook">
+        <button type="submit" class="mb-btn mb-btn-secondary">Зарегистрировать Telegram webhook</button>
+      </form>
+      <form method="post" style="display: inline;">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="download_masked_env">
+        <button type="submit" class="mb-btn mb-btn-secondary">Скачать .env шаблон (без секретов)</button>
+      </form>
+    </div>
+
+    {% if database_check %}
+    <div class="mb-note {% if database_check.status == 'ok' %}mb-note-ok{% elif database_check.status == 'error' %}mb-note-err{% else %}mb-note-warn{% endif %}">
+      <strong>{{ database_check.label }}:</strong> {{ database_check.message }} ({{ database_check.duration_ms }} мс)
+    </div>
+    {% endif %}
+
+    {% if action_result %}
+    <div class="mb-note {% if action_result.status == 'ok' %}mb-note-ok{% elif action_result.status == 'error' %}mb-note-err{% else %}mb-note-warn{% endif %}">
+      <strong>{{ action_result.message }}</strong>
+      {% if action_result.output %}
+        <pre class="mb-code">{{ action_result.output }}</pre>
+      {% endif %}
+      {% if action_result.commands %}
+        <div style="margin-top: 8px; font-size: 12.5px;">Команды для ручного запуска / перезапуска:</div>
+        <pre class="mb-code">{% for cmd in action_result.commands %}{{ cmd }}
+{% endfor %}</pre>
+      {% endif %}
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- 2. Шифрование секретов (Fernet vault) -->
+  <div class="mb-svc-card">
+    <h2>
+      <span>2. Шифрование секретов (Fernet)</span>
+      {% if encryption_key_configured %}
+        <span class="mb-badge mb-badge-ok">Ключ настроен</span>
+      {% else %}
+        <span class="mb-badge mb-badge-muted">Не настроен</span>
+      {% endif %}
+    </h2>
+    <p class="mb-svc-desc">
+      Для симметричного шифрования учётных данных продавцов (<code>fernet://</code>) и создания зашифрованной резервной копии
+      секретов (<code>service-secrets.vault.json</code> в <code>{{ backup_dir_display }}</code>) требуется пакет
+      <code>marketbase[crypto]</code> (<code>cryptography</code>).
+      Статус пакета: <strong>{% if fernet_available %}установлен{% else %}не установлен{% endif %}</strong>.
+    </p>
+    <div class="mb-actions">
+      <form method="post" style="display: inline;">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="generate_encryption_key">
+        <button type="submit" class="mb-btn mb-btn-secondary">Сгенерировать новый Fernet-ключ</button>
+      </form>
+      <form method="post" style="display: inline;">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="save_encrypted_vault">
+        <button type="submit" class="mb-btn mb-btn-secondary" {% if not fernet_available or not encryption_key_configured %}disabled{% endif %}>
+          Сохранить зашифрованный vault секретов
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- 3. Секции настроек с индивидуальными проверками -->
+  {% for sec in sections_vm %}
+  <div class="mb-svc-card" id="section-{{ sec.spec.key }}">
+    <h2>
+      <span>{{ sec.spec.title }}</span>
+      {% if sec.check_result %}
+        {% if sec.check_result.status == 'ok' %}
+          <span class="mb-badge mb-badge-ok">OK · {{ sec.check_result.duration_ms }} мс</span>
+        {% elif sec.check_result.status == 'error' %}
+          <span class="mb-badge mb-badge-err">Ошибка · {{ sec.check_result.duration_ms }} мс</span>
+        {% elif sec.check_result.status == 'warning' %}
+          <span class="mb-badge mb-badge-warn">Внимание · {{ sec.check_result.duration_ms }} мс</span>
+        {% else %}
+          <span class="mb-badge mb-badge-muted">Пропущено</span>
+        {% endif %}
+      {% endif %}
+    </h2>
+    <p class="mb-svc-desc">{{ sec.spec.description }}</p>
+
+    {% if sec.check_result %}
+    <div class="mb-note {% if sec.check_result.status == 'ok' %}mb-note-ok{% elif sec.check_result.status == 'error' %}mb-note-err{% else %}mb-note-warn{% endif %}" style="margin-bottom: 12px;">
+      {{ sec.check_result.message }}
+    </div>
+    {% endif %}
+
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="section_key" value="{{ sec.spec.key }}">
+      {% if sec.spec.check_key %}
+        <input type="hidden" name="check_key" value="{{ sec.spec.check_key }}">
+      {% endif %}
+      <div class="mb-svc-grid">
+        {% for f in sec.fields %}
+        <div class="mb-svc-field">
+          {% if f.spec.field_type == 'bool' %}
+            <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; padding-top: 18px;">
+              <input type="checkbox" name="cfg__{{ f.spec.key }}" {% if f.bool_checked %}checked{% endif %}>
+              <span>{{ f.spec.label }}</span>
+            </label>
+          {% elif f.spec.field_type == 'select' %}
+            <label for="id_cfg_{{ f.spec.key }}">{{ f.spec.label }}</label>
+            <select id="id_cfg_{{ f.spec.key }}" name="cfg__{{ f.spec.key }}">
+              {% for opt_val, opt_label in f.spec.options %}
+                <option value="{{ opt_val }}" {% if f.display_value == opt_val %}selected{% endif %}>{{ opt_label }}</option>
+              {% endfor %}
+            </select>
+          {% elif f.is_secret %}
+            <label for="id_cfg_{{ f.spec.key }}">{{ f.spec.label }}</label>
+            <input id="id_cfg_{{ f.spec.key }}"
+                   type="password"
+                   name="cfg__{{ f.spec.key }}"
+                   value=""
+                   autocomplete="new-password"
+                   placeholder="{% if f.is_set %}Задано ({{ f.masked_hint }}) — оставьте пустым, чтобы сохранить{% else %}{{ f.spec.placeholder|default:'Введите новое значение' }}{% endif %}">
+            <div class="mb-svc-secret-meta">
+              {% if f.is_set %}
+                <span class="mb-badge mb-badge-ok">Задано: {{ f.masked_hint }}</span>
+                <label style="font-weight: 400; display: inline-flex; align-items: center; gap: 4px; cursor: pointer;">
+                  <input type="checkbox" name="clear__{{ f.spec.key }}"> Очистить
+                </label>
+              {% else %}
+                <span class="mb-badge mb-badge-muted">Не задано</span>
+              {% endif %}
+            </div>
+          {% else %}
+            <label for="id_cfg_{{ f.spec.key }}">{{ f.spec.label }}</label>
+            <input id="id_cfg_{{ f.spec.key }}"
+                   type="{% if f.spec.field_type == 'number' %}number{% elif f.spec.field_type == 'url' %}url{% else %}text{% endif %}"
+                   name="cfg__{{ f.spec.key }}"
+                   value="{{ f.display_value }}"
+                   placeholder="{{ f.spec.placeholder }}">
+          {% endif %}
+          {% if f.spec.help_text %}
+            <span class="mb-svc-help">{{ f.spec.help_text }}</span>
+          {% endif %}
+        </div>
+        {% endfor %}
+      </div>
+
+      <div class="mb-actions">
+        <button type="submit" name="action" value="save_section" class="mb-btn">Сохранить секцию</button>
+        {% if sec.spec.check_key %}
+          <button type="submit" name="action" value="save_and_check" class="mb-btn mb-btn-secondary">Сохранить и проверить</button>
+          <button type="submit" name="action" value="check_single" class="mb-btn mb-btn-secondary">Только проверить</button>
+        {% endif %}
+      </div>
+    </form>
+  </div>
+  {% endfor %}
+
+  <!-- 4. URL для внешних webhooks -->
+  <div class="mb-svc-card">
+    <h2><span>4. URL входящих webhook</span></h2>
+    {% if webhook_urls %}
+      <table class="mb-table">
+        <thead>
+          <tr><th>Интеграция</th><th>Публичный URL</th></tr>
+        </thead>
+        <tbody>
+          {% for wh in webhook_urls %}
+          <tr>
+            <td>{{ wh.service }}</td>
+            <td><code>{{ wh.url }}</code></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <p class="mb-svc-desc">Укажите публичный <code>WEBAPP_URL</code> (или <code>MAX_WEBAPP_URL</code>), чтобы сформировать список webhook URL.</p>
+    {% endif %}
+  </div>
+
+  <!-- 5. Перезапуск сервиса -->
+  <div class="mb-svc-card">
+    <h2><span>5. Перезапуск сервиса</span></h2>
+    <p class="mb-svc-desc">
+      После изменения <code>.env</code> или применения миграций перезапустите сервис.
+      Произвольные команды из браузера запрещены: используется только серверный хук
+      (<code>restart_service_callback</code>, <code>MARKETBASE_WSGI_RELOAD_FILE</code> или белый список
+      <code>MARKETBASE_SERVICE_RESTART_CMD</code>).
+    </p>
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="restart_service">
+      <label style="display: flex; align-items: center; gap: 8px; font-size: 13px; margin-bottom: 10px; cursor: pointer;">
+        <input type="checkbox" name="confirm_restart">
+        <span>Подтверждаю перезапуск сервиса {{ service_name }}</span>
+      </label>
+      <button type="submit" class="mb-btn mb-btn-danger">Перезапустить сервис</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

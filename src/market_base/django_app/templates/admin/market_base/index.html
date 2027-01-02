@@ -4,15 +4,21 @@
 {% if request.user.is_active and request.user.is_superuser %}
 <div style="margin: 0 0 20px 0; padding: 16px 20px; border: 1px solid #cbd5e1; border-left: 5px solid #0f172a; border-radius: 10px; background: var(--darkened-bg, #f8fafc); color: var(--body-fg, #0f172a); display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between;">
   <div style="min-width: 220px; flex: 1 1 360px;">
-    <strong style="display: block; font-size: 15px; margin-bottom: 4px;">Управление базой данных</strong>
+    <strong style="display: block; font-size: 15px; margin-bottom: 4px;">Управление базой данных, настройка и деплой</strong>
     <span style="font-size: 13px; opacity: 0.85;">
-      Обзор подключённой БД, резервные копии JSON/SQLite, восстановление с автосохранением страховочной копии, демо-данные, очистка тестовых заказов и мастер перехода между SQLite / PostgreSQL / MySQL.
+      Обзор подключённой БД, резервные копии JSON/SQLite, миграции, маскированная настройка токенов (Telegram, MAX, YooKassa, Robokassa, Prodamus, СДЭК, Почта России, Ozon, SMTP), проверка каждого сервиса и безопасный перезапуск.
     </span>
   </div>
-  <a href="{% url 'admin:market_base_db_manager' %}"
-     style="display: inline-block; padding: 10px 16px; border-radius: 8px; background: #0f172a; color: #ffffff; text-decoration: none; font-weight: 700; font-size: 13px; white-space: nowrap;">
-    Открыть раздел БД →
-  </a>
+  <div style="display: flex; flex-wrap: wrap; gap: 8px;">
+    <a href="{% url 'admin:market_base_service_setup' %}"
+       style="display: inline-block; padding: 10px 16px; border-radius: 8px; background: #0f172a; color: #ffffff; text-decoration: none; font-weight: 700; font-size: 13px; white-space: nowrap;">
+      Настройка и деплой сервиса →
+    </a>
+    <a href="{% url 'admin:market_base_db_manager' %}"
+       style="display: inline-block; padding: 10px 16px; border-radius: 8px; background: var(--body-bg, #ffffff); color: var(--body-fg, #0f172a); border: 1px solid #64748b; text-decoration: none; font-weight: 700; font-size: 13px; white-space: nowrap;">
+      Открыть раздел БД →
+    </a>
+  </div>
 </div>
 {% endif %}
 {{ block.super }}
