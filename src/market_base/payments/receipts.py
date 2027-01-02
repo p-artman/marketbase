@@ -19,6 +19,7 @@ from market_base.core.tax import (
     validate_buyer_for_tax_regime,
 )
 from market_base.notifications import EmailNotifier, OrderEmailPayload, get_email_notifier
+from market_base.notifications.django_smtp import mask_email
 from market_base.payments.protocol import (
     ReceiptAmountMismatchError,
     ReceiptValidationError,
@@ -289,20 +290,34 @@ class ManualNpdRegistrar:
 
         db_obj = None
         if self._record_model is not None:
-            db_obj = self._record_model.objects.create(
-                order_id=record.order_id,
-                part_id=record.part_id,
-                payment_id=record.payment_id,
-                seller_id=record.seller_id,
-                seller_name=record.seller_name,
-                seller_inn=record.seller_inn,
-                seller_email=record.seller_email,
-                service_name=record.service_name[:255],
-                amount=_quantize_money(record.amount),
-                currency=record.currency,
-                buyer_type=record.buyer_type,
-                status='pending',
-            )
+            from django.db import IntegrityError
+
+            try:
+                db_obj, created = self._record_model.objects.get_or_create(
+                    payment_id=record.payment_id,
+                    defaults={
+                        'order_id': record.order_id,
+                        'part_id': record.part_id,
+                        'seller_id': record.seller_id,
+                        'seller_name': record.seller_name,
+                        'seller_inn': record.seller_inn,
+                        'seller_email': record.seller_email,
+                        'service_name': record.service_name[:255],
+                        'amount': _quantize_money(record.amount),
+                        'currency': record.currency,
+                        'buyer_type': record.buyer_type,
+                        'status': 'pending',
+                    },
+                )
+            except IntegrityError:
+                db_obj = self._record_model.objects.filter(payment_id=record.payment_id).first()
+                created = False
+            if not created and db_obj is not None:
+                return NpdRegistrationResult(
+                    status=db_obj.status,
+                    receipt_id=db_obj.receipt_id,
+                    record=db_obj,
+                )
 
         if record.seller_email:
             try:
@@ -323,7 +338,7 @@ class ManualNpdRegistrar:
                     payment_id=record.payment_id,
                 )
             except Exception as exc:
-                logger.warning('Failed to notify NPD seller %s: %s', record.seller_email, exc)
+                logger.warning('Failed to notify NPD seller %s: %s', mask_email(record.seller_email), exc)
 
         return NpdRegistrationResult(
             status='pending',
@@ -391,7 +406,7 @@ class ManualNpdRegistrar:
                     )
                 )
             except Exception as exc:
-                logger.warning('Failed to notify NPD seller about annulment %s: %s', seller_email, exc)
+                logger.warning('Failed to notify NPD seller about annulment %s: %s', mask_email(seller_email), exc)
 
         return NpdAnnulResult(
             status='annulled' if found else 'not_found',

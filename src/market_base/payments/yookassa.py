@@ -162,8 +162,11 @@ class YooKassaProvider:
             django_verify = _load_django_setting('YOOKASSA_VERIFY_WEBHOOK_IP', None)
             if django_verify is not None:
                 self.verify_webhook_ip = bool(django_verify)
-            else:
+            elif os.getenv('YOOKASSA_VERIFY_WEBHOOK_IP') is not None:
                 self.verify_webhook_ip = _env_bool('YOOKASSA_VERIFY_WEBHOOK_IP', False)
+            else:
+                django_debug = _load_django_setting('DEBUG', True)
+                self.verify_webhook_ip = not bool(django_debug)
         else:
             self.verify_webhook_ip = bool(verify_webhook_ip)
 

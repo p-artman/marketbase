@@ -61,25 +61,30 @@ class MiniAppSecurityHeadersMiddleware:
         return ' '.join(origins) if origins else "'self'"
 
     @staticmethod
-    def _upsert_frame_ancestors(response, value: str) -> None:
-        directive = f'frame-ancestors {value}'
+    def _upsert_csp_directives(response, frame_ancestors: str) -> None:
+        defaults = {
+            'frame-ancestors': frame_ancestors,
+            'object-src': "'none'",
+            'base-uri': "'self'",
+        }
         existing = (response.get('Content-Security-Policy') or '').strip()
-        if not existing:
-            response['Content-Security-Policy'] = directive
-            return
-        parts = [p.strip() for p in existing.split(';') if p.strip()]
-        filtered = [p for p in parts if not p.lower().startswith('frame-ancestors')]
-        filtered.append(directive)
+        parts = [p.strip() for p in existing.split(';') if p.strip()] if existing else []
+        existing_names = {p.split()[0].lower() for p in parts if p.split()}
+        filtered = [p for p in parts if p.split()[0].lower() != 'frame-ancestors']
+        filtered.append(f"frame-ancestors {defaults['frame-ancestors']}")
+        for key in ('object-src', 'base-uri'):
+            if key not in existing_names:
+                filtered.append(f'{key} {defaults[key]}')
         response['Content-Security-Policy'] = '; '.join(filtered)
 
     def __call__(self, request):
         response = self.get_response(request)
         path = request.path or ''
-        if path.startswith('/admin'):
+        if path == '/admin' or path.startswith('/admin/'):
             response['X-Frame-Options'] = 'DENY'
-            self._upsert_frame_ancestors(response, "'none'")
+            self._upsert_csp_directives(response, "'none'")
         else:
             if 'X-Frame-Options' in response:
                 del response['X-Frame-Options']
-            self._upsert_frame_ancestors(response, self._frame_ancestors())
+            self._upsert_csp_directives(response, self._frame_ancestors())
         return response

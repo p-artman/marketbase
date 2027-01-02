@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from decimal import Decimal
-from typing import Optional, Protocol, runtime_checkable
+from typing import Protocol, runtime_checkable
 
 
 @dataclass(frozen=True)
@@ -18,6 +18,7 @@ class OrderEmailPayload:
     shipping_address: str = ''
     tracking_number: str = ''
     items_summary: str = ''
+    order_url: str = ''
 
 
 @runtime_checkable

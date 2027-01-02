@@ -8,6 +8,7 @@ from decimal import Decimal
 from typing import Any, Optional, Type
 
 from django.conf import settings
+from django.db import transaction
 from django.http import HttpRequest, JsonResponse
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_POST
@@ -54,7 +55,13 @@ def quote_delivery(request: HttpRequest) -> JsonResponse:
     if not city and not address_line:
         return JsonResponse({'error': 'city or address is required'}, status=400)
 
-    weight_grams = int(data.get('weight_grams') or 500)
+    try:
+        raw_weight = data.get('weight_grams')
+        weight_grams = 500 if raw_weight in (None, '') else int(raw_weight)
+    except (TypeError, ValueError):
+        return JsonResponse({'error': 'weight_grams must be an integer'}, status=400)
+    if not (1 <= weight_grams <= 500_000):
+        return JsonResponse({'error': 'weight_grams must be between 1 and 500000'}, status=400)
     to_addr = Address(
         city=city,
         address_line=address_line,
@@ -67,9 +74,9 @@ def quote_delivery(request: HttpRequest) -> JsonResponse:
             to_address=to_addr,
             parcels=[Parcel(weight_grams=weight_grams)],
         )
-    except Exception as e:
-        logger.exception('Delivery calculation failed: %s', e)
-        return JsonResponse({'error': 'Delivery calculation unavailable', 'detail': str(e)}, status=502)
+    except Exception:
+        logger.exception('Delivery calculation failed')
+        return JsonResponse({'error': 'Delivery calculation unavailable'}, status=502)
 
     return JsonResponse(
         {
@@ -149,6 +156,15 @@ def bind_messenger(request: HttpRequest) -> JsonResponse:
     try:
         platform = get_messenger_platform(platform_name)
         user = platform.validate_init_data(init_data)
+        previous = request.session.get('bsl_messenger_user') or {}
+        same_user = (
+            previous.get('messenger_platform') == user.platform
+            and str(previous.get('telegram_user_id') or '') == str(user.user_id)
+        )
+        if not same_user:
+            if hasattr(request.session, 'cycle_key'):
+                request.session.cycle_key()
+            request.session.pop('bsl_messenger_cart_loaded', None)
         request.session['bsl_messenger_user'] = {
             'messenger_platform': user.platform,
             'telegram_user_id': user.user_id,
@@ -159,10 +175,10 @@ def bind_messenger(request: HttpRequest) -> JsonResponse:
         }
         request.session.modified = True
         return JsonResponse({'status': 'ok', 'user_id': user.user_id, 'platform': user.platform})
-    except (TelegramAuthError, MaxAuthError) as exc:
-        return JsonResponse({'status': 'error', 'detail': str(exc)}, status=401)
-    except ValueError as exc:
-        return JsonResponse({'status': 'error', 'detail': str(exc)}, status=400)
+    except (TelegramAuthError, MaxAuthError):
+        return JsonResponse({'status': 'error', 'detail': 'Invalid init_data'}, status=401)
+    except ValueError:
+        return JsonResponse({'status': 'error', 'detail': 'Invalid messenger request'}, status=400)
 
 
 @csrf_exempt
@@ -207,37 +223,55 @@ def yookassa_webhook_handler(
             event = provider.parse_webhook(payload, headers=headers)
     except WebhookVerificationError as exc:
         logger.warning('Rejected YooKassa webhook: %s', exc)
-        return JsonResponse({'status': 'rejected', 'detail': str(exc)}, status=403)
+        return JsonResponse({'status': 'rejected'}, status=403)
 
     if order_payment_model is not None and event.payment_id:
-        if part is None:
-            part = order_payment_model.objects.filter(payment_id=event.payment_id).first()
-        if part is not None:
-            _apply_webhook_to_order_part(part, event, npd_registrar=npd_registrar)
+        with transaction.atomic():
+            locked_part = (
+                order_payment_model.objects.select_for_update()
+                .filter(payment_id=event.payment_id)
+                .first()
+            )
+            if locked_part is not None:
+                order_to_notify = _apply_webhook_to_order_part(
+                    locked_part,
+                    event,
+                    npd_registrar=npd_registrar,
+                    defer_notify=True,
+                )
+            else:
+                order_to_notify = None
+        if locked_part is not None:
+            if order_to_notify is not None:
+                notify_order_paid(order_to_notify)
             return JsonResponse({'status': 'ok'})
 
     if event.payment_id:
-        order = order_model.objects.filter(payment_id=event.payment_id).first()
-        if order:
-            prev_status = order.payment_status
-            if event.status == 'success':
-                order.payment_status = 'succeeded'
-                if order.status in ('pending', 'partially_paid'):
-                    order.status = 'paid'
-                order.save()
-                if prev_status != 'succeeded':
-                    notify_order_paid(order)
-            elif event.status == 'waiting_for_capture':
-                order.payment_status = 'waiting_for_capture'
-                order.save()
-            elif event.status == 'canceled':
-                order.payment_status = 'canceled'
-                order.status = 'cancelled'
-                order.save()
-            elif event.status == 'refunded':
-                order.payment_status = 'refunded'
-                order.status = 'refunded'
-                order.save()
+        order_to_notify = None
+        with transaction.atomic():
+            order = order_model.objects.select_for_update().filter(payment_id=event.payment_id).first()
+            if order:
+                prev_status = order.payment_status
+                if event.status == 'success':
+                    order.payment_status = 'succeeded'
+                    if order.status in ('pending', 'partially_paid'):
+                        order.status = 'paid'
+                    order.save()
+                    if prev_status != 'succeeded':
+                        order_to_notify = order
+                elif event.status == 'waiting_for_capture':
+                    order.payment_status = 'waiting_for_capture'
+                    order.save()
+                elif event.status == 'canceled':
+                    order.payment_status = 'canceled'
+                    order.status = 'cancelled'
+                    order.save()
+                elif event.status == 'refunded':
+                    order.payment_status = 'refunded'
+                    order.status = 'refunded'
+                    order.save()
+        if order_to_notify is not None:
+            notify_order_paid(order_to_notify)
 
     return JsonResponse({'status': 'ok'})
 
@@ -247,9 +281,12 @@ def _apply_webhook_to_order_part(
     event: Any,
     *,
     npd_registrar: Optional[NpdIncomeRegistrar] = None,
-) -> None:
+    defer_notify: bool = False,
+) -> Optional[Any]:
     """Apply verified webhook event to a per-seller OrderPayment part and parent order."""
     order = getattr(part, 'order', None)
+    if order is not None and hasattr(order.__class__, 'objects') and getattr(order, 'pk', None) is not None:
+        order = order.__class__.objects.select_for_update().filter(pk=order.pk).first() or order
     prev_part_status = getattr(part, 'payment_status', '')
     prev_order_status = getattr(order, 'status', '') if order is not None else ''
     regime = TaxRegime.from_value(getattr(part, 'tax_regime', TaxRegime.NPD.value))
@@ -286,12 +323,17 @@ def _apply_webhook_to_order_part(
             part.receipt_status = 'annulled'
         part.save()
 
+    notify_target = None
     if order is not None:
         rel = getattr(order, 'payments', None) or getattr(order, 'order_payments', None)
         if rel is not None:
             new_status = update_order_status_from_parts(order, list(rel.all()), save=True)
             if new_status == 'paid' and prev_order_status != 'paid':
-                notify_order_paid(order)
+                if defer_notify:
+                    notify_target = order
+                else:
+                    notify_order_paid(order)
+    return notify_target
 
 
 def notify_order_paid(order: Any) -> None:
@@ -323,8 +365,8 @@ def notify_order_paid(order: Any) -> None:
             platform = get_messenger_platform(platform_name or None)
             text = (
                 f'✅ Оплата по заказу #{order.id} успешно получена!\n'
-                f'Сумма: {order.total_amount} RUB\n'
-                f'Адрес доставки: {order.shipping_address}\n\n'
+                f'Сумма: {order.total_amount} RUB\n\n'
+                f'Детали доставки и статус доступны на странице заказа. '
                 f'Мы начинаем сборку вашего заказа.'
             )
             platform.notify_user(str(user_id), text)
