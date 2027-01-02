@@ -3,217 +3,195 @@
 {% block extrastyle %}
 {{ block.super }}
 <style>
-  .mb-svc-wrap {
+  #mb-tools-main.mb-svc-wrap {
     max-width: 1220px;
     margin: 0 auto;
     padding: 8px 0 40px 0;
-    color: var(--body-fg, #0f172a);
   }
-  .mb-svc-nav {
+  #mb-tools-main .mb-svc-nav {
     display: flex;
     flex-wrap: wrap;
+    align-items: center;
     gap: 8px;
     margin-bottom: 14px;
   }
-  .mb-svc-lead {
+  #mb-tools-main .mb-svc-nav-label {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--mb-fg-muted);
+    margin-right: 4px;
+  }
+  #mb-tools-main a.mb-svc-jump:link,
+  #mb-tools-main a.mb-svc-jump:visited {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.3;
+    background: var(--mb-pill-link-bg);
+    color: var(--mb-pill-link-fg);
+    border: 1px solid var(--mb-pill-link-border);
+    text-decoration: none;
+    white-space: nowrap;
+    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  }
+  #mb-tools-main a.mb-svc-jump:hover,
+  #mb-tools-main a.mb-svc-jump:focus-visible {
+    background: var(--mb-pill-link-hover-bg);
+    color: var(--mb-pill-link-hover-fg);
+    border-color: var(--mb-pill-link-hover-border);
+    text-decoration: none;
+    outline: none;
+  }
+  #mb-tools-main a.mb-svc-jump:focus-visible {
+    box-shadow: var(--mb-shadow-focus);
+  }
+  #mb-tools-main .mb-svc-lead {
     margin: 0 0 18px 0;
     font-size: 14px;
-    opacity: 0.86;
+    color: var(--mb-fg-muted);
     line-height: 1.5;
   }
-  .mb-svc-card {
-    background: var(--darkened-bg, #ffffff);
-    border: 1px solid var(--border-color, #cbd5e1);
+  #mb-tools-main .mb-svc-card {
+    background: var(--mb-surface);
+    border: 1px solid var(--mb-border);
     border-radius: 12px;
     padding: 18px 20px;
     margin-bottom: 16px;
     box-sizing: border-box;
+    color: var(--mb-fg);
   }
-  .mb-svc-card h2 {
+  #mb-tools-main .mb-svc-card h2 {
     margin: 0 0 8px 0;
     padding: 0 0 8px 0;
     font-size: 16px;
     font-weight: 700;
-    border-bottom: 1px solid var(--hairline-color, #e2e8f0);
+    border-bottom: 1px solid var(--mb-hairline);
     background: transparent;
-    color: var(--body-fg, #0f172a);
+    color: var(--mb-fg-strong);
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
     align-items: center;
     justify-content: space-between;
   }
-  .mb-svc-desc {
+  #mb-tools-main .mb-svc-desc {
     margin: 0 0 12px 0;
     font-size: 13px;
-    opacity: 0.82;
+    line-height: 1.5;
+    color: var(--mb-fg-muted);
   }
-  .mb-svc-grid {
+  #mb-tools-main .mb-svc-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
     gap: 12px 16px;
   }
-  .mb-svc-field {
+  #mb-tools-main .mb-svc-field {
     display: flex;
     flex-direction: column;
     gap: 4px;
   }
-  .mb-svc-field label {
+  #mb-tools-main .mb-svc-field label {
     font-size: 12.5px;
     font-weight: 700;
+    color: var(--mb-fg-strong);
   }
-  .mb-svc-field input[type="text"],
-  .mb-svc-field input[type="password"],
-  .mb-svc-field input[type="url"],
-  .mb-svc-field input[type="number"],
-  .mb-svc-field select {
-    padding: 8px 10px;
-    border: 1px solid var(--border-color, #94a3b8);
-    border-radius: 7px;
-    background: var(--body-bg, #ffffff);
-    color: var(--body-fg, #0f172a);
-    font-size: 13px;
-    box-sizing: border-box;
-    max-width: 100%;
-  }
-  .mb-svc-help {
+  #mb-tools-main .mb-svc-help {
     font-size: 11.5px;
-    opacity: 0.78;
+    color: var(--mb-fg-muted);
     line-height: 1.35;
   }
-  .mb-svc-secret-meta {
+  #mb-tools-main .mb-svc-secret-meta {
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
     align-items: center;
     font-size: 11.5px;
+    color: var(--mb-fg);
   }
-  .mb-badge {
-    display: inline-block;
-    padding: 3px 9px;
-    border-radius: 999px;
-    font-size: 11.5px;
-    font-weight: 700;
-  }
-  .mb-badge-ok { background: #dcfce7; color: #166534; border: 1px solid #16a34a; }
-  .mb-badge-warn { background: #fef3c7; color: #92400e; border: 1px solid #f59e0b; }
-  .mb-badge-err { background: #fee2e2; color: #991b1b; border: 1px solid #dc2626; }
-  .mb-badge-muted { background: #e2e8f0; color: #334155; border: 1px solid #94a3b8; }
-  .mb-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    padding: 8px 14px;
-    border-radius: 8px;
-    border: 1px solid #6d28d9;
-    background: #7c3aed;
-    color: #ffffff;
-    font-size: 13px;
-    font-weight: 700;
-    cursor: pointer;
-    text-decoration: none;
-  }
-  .mb-btn:hover { background: #6d28d9; }
-  .mb-btn-secondary {
-    background: var(--body-bg, #ffffff);
-    color: var(--body-fg, #0f172a);
-    border: 1px solid var(--border-color, #64748b);
-  }
-  .mb-btn-danger {
-    background: #b91c1c;
-    border-color: #991b1b;
-    color: #ffffff;
-  }
-  .mb-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
+  #mb-tools-main .mb-svc-card .mb-actions {
     margin-top: 12px;
   }
-  .mb-note {
-    padding: 10px 12px;
-    border-radius: 8px;
-    font-size: 13px;
+  #mb-tools-main .mb-svc-card .mb-note {
     margin-top: 10px;
-    border: 1px solid #cbd5e1;
-    background: var(--body-bg, #f8fafc);
+    margin-bottom: 0;
   }
-  .mb-note-ok { border-color: #16a34a; background: #f0fdf4; color: #166534; }
-  .mb-note-warn { border-color: #f59e0b; background: #fffbeb; color: #92400e; }
-  .mb-note-err { border-color: #dc2626; background: #fef2f2; color: #991b1b; }
-  .mb-code {
-    background: #0f172a;
-    color: #e2e8f0;
-    padding: 12px 14px;
-    border-radius: 8px;
-    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    font-size: 12px;
-    white-space: pre-wrap;
-    word-break: break-all;
-    overflow-x: auto;
-    margin-top: 8px;
-  }
-  .mb-table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 13px;
-  }
-  .mb-table th, .mb-table td {
-    padding: 7px 10px;
-    text-align: left;
-    border-bottom: 1px solid var(--hairline-color, #e2e8f0);
-    word-break: break-word;
-  }
-  .mb-check-row {
+  #mb-tools-main .mb-check-row {
     display: flex;
     align-items: center;
     gap: 8px;
     font-size: 13px;
     padding: 4px 0;
+    color: var(--mb-fg);
   }
-  .mb-theme-grid {
+  #mb-tools-main .mb-check-row small {
+    color: var(--mb-fg-muted);
+  }
+  #mb-tools-main .mb-svc-check-label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    color: var(--mb-fg);
+    margin-bottom: 10px;
+    cursor: pointer;
+  }
+  #mb-tools-main .mb-theme-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
     gap: 12px;
     margin-bottom: 14px;
   }
-  .mb-theme-card {
-    border: 1px solid var(--border-color, #cbd5e1);
+  #mb-tools-main .mb-theme-card {
+    border: 1px solid var(--mb-border);
     border-radius: 10px;
     padding: 14px;
-    background: var(--body-bg, #ffffff);
+    background: var(--mb-surface-alt);
     display: flex;
     flex-direction: column;
     gap: 8px;
   }
-  .mb-theme-card.is-selected {
-    border-color: #7c3aed;
-    box-shadow: 0 0 0 1px #7c3aed inset;
+  #mb-tools-main .mb-theme-card.is-selected {
+    border-color: var(--mb-tab-active-bar);
+    background: var(--mb-accent-soft-bg);
+    box-shadow: 0 0 0 1px var(--mb-tab-active-bar) inset;
   }
-  .mb-swatch-row {
+  #mb-tools-main .mb-theme-card-title {
+    font-size: 14px;
+    color: var(--mb-fg-strong);
+  }
+  #mb-tools-main .mb-theme-card-desc {
+    margin: 0;
+    font-size: 12.5px;
+    color: var(--mb-fg-muted);
+    line-height: 1.45;
+  }
+  #mb-tools-main .mb-swatch-row {
     display: flex;
     align-items: center;
     gap: 6px;
   }
-  .mb-swatch-dot {
+  #mb-tools-main .mb-swatch-dot {
     width: 20px;
     height: 20px;
     border-radius: 999px;
-    border: 1px solid rgba(15, 23, 42, 0.2);
+    border: 1px solid var(--mb-swatch-border);
     display: inline-block;
   }
 </style>
 {% endblock %}
 
 {% block content %}
-<div class="mb-svc-wrap">
+<div id="mb-tools-main" class="mb-svc-wrap">
   {% include "admin/market_base/_tools_shell.html" %}
 
-  <div class="mb-svc-nav" style="align-items: center;">
-    <span style="font-size: 12px; font-weight: 700; color: #64748b; margin-right: 4px;">Быстрый переход к разделу:</span>
-    <a href="#section-storefront-theme" class="mb-badge mb-badge-muted" style="text-decoration: none;">Темы витрины</a>
+  <div class="mb-svc-nav">
+    <span class="mb-svc-nav-label">Быстрый переход к разделу:</span>
+    <a href="#section-storefront-theme" class="mb-svc-jump">Темы витрины</a>
     {% for sec in sections_vm %}
-      <a href="#section-{{ sec.spec.key }}" class="mb-badge mb-badge-muted" style="text-decoration: none;">{{ sec.spec.title }}</a>
+      <a href="#section-{{ sec.spec.key }}" class="mb-svc-jump">{{ sec.spec.title }}</a>
     {% endfor %}
   </div>
 
@@ -243,7 +221,7 @@
         {% endif %}
         <span>
           <strong>{{ item.label }}</strong>
-          {% if not item.ok %}<br><small style="opacity: 0.8;">{{ item.hint }}</small>{% endif %}
+          {% if not item.ok %}<br><small>{{ item.hint }}</small>{% endif %}
         </span>
       </div>
       {% endfor %}
@@ -351,7 +329,7 @@
       {% for card in storefront_theme_cards %}
       <div class="mb-theme-card {% if active_web_theme == card.slug %}is-selected{% endif %}">
         <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;">
-          <strong style="font-size: 14px;">{{ card.name }}</strong>
+          <strong class="mb-theme-card-title">{{ card.name }}</strong>
           {% if active_web_theme == card.slug %}
             <span class="mb-badge mb-badge-ok">Активна (сайт)</span>
           {% elif active_miniapp_theme == card.slug %}
@@ -365,15 +343,15 @@
             <span class="mb-swatch-dot" style="background: {{ color }};" title="{{ color }}"></span>
           {% endfor %}
         </div>
-        <p style="margin: 0; font-size: 12.5px; opacity: 0.85; line-height: 1.45;">{{ card.description }}</p>
+        <p class="mb-theme-card-desc">{{ card.description }}</p>
         <div class="mb-actions" style="margin-top: auto;">
-          <a href="{{ card.web_preview_url }}" target="_blank" rel="noopener" class="mb-btn mb-btn-secondary" style="padding: 5px 10px; font-size: 12px;">
+          <a href="{{ card.web_preview_url }}" target="_blank" rel="noopener" class="mb-btn mb-btn-secondary mb-btn-sm">
             Предпросмотр сайта ↗
           </a>
-          <a href="{{ card.miniapp_preview_url }}" target="_blank" rel="noopener" class="mb-btn mb-btn-secondary" style="padding: 5px 10px; font-size: 12px;">
+          <a href="{{ card.miniapp_preview_url }}" target="_blank" rel="noopener" class="mb-btn mb-btn-secondary mb-btn-sm">
             Mini App (MAX) ↗
           </a>
-          <a href="{{ card.telegram_preview_url }}" target="_blank" rel="noopener" class="mb-btn mb-btn-secondary" style="padding: 5px 10px; font-size: 12px;">
+          <a href="{{ card.telegram_preview_url }}" target="_blank" rel="noopener" class="mb-btn mb-btn-secondary mb-btn-sm">
             Telegram ↗
           </a>
         </div>
@@ -502,19 +480,21 @@
   <div class="mb-svc-card">
     <h2><span>4. URL входящих webhook</span></h2>
     {% if webhook_urls %}
-      <table class="mb-table">
-        <thead>
-          <tr><th>Интеграция</th><th>Публичный URL</th></tr>
-        </thead>
-        <tbody>
-          {% for wh in webhook_urls %}
-          <tr>
-            <td>{{ wh.service }}</td>
-            <td><code>{{ wh.url }}</code></td>
-          </tr>
-          {% endfor %}
-        </tbody>
-      </table>
+      <div class="mb-table-scroll">
+        <table class="mb-table">
+          <thead>
+            <tr><th>Интеграция</th><th>Публичный URL</th></tr>
+          </thead>
+          <tbody>
+            {% for wh in webhook_urls %}
+            <tr>
+              <td>{{ wh.service }}</td>
+              <td><code>{{ wh.url }}</code></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
     {% else %}
       <p class="mb-svc-desc">Укажите публичный <code>WEBAPP_URL</code> (или <code>MAX_WEBAPP_URL</code>), чтобы сформировать список webhook URL.</p>
     {% endif %}
@@ -532,7 +512,7 @@
     <form method="post">
       {% csrf_token %}
       <input type="hidden" name="action" value="restart_service">
-      <label style="display: flex; align-items: center; gap: 8px; font-size: 13px; margin-bottom: 10px; cursor: pointer;">
+      <label class="mb-svc-check-label">
         <input type="checkbox" name="confirm_restart">
         <span>Подтверждаю перезапуск сервиса {{ service_name }}</span>
       </label>

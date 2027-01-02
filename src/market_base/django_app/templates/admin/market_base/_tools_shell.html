@@ -1,13 +1,283 @@
 <style>
-  .mb-hub-shell {
+  /* Unified Light / Auto-Dark / Dark tokens for Django Admin Tools Hub */
+  :root,
+  html[data-theme="light"] {
+    --mb-surface: #ffffff;
+    --mb-surface-alt: #f8fafc;
+    --mb-surface-tabs: #eef0f7;
+    --mb-border: #cbd5e1;
+    --mb-hairline: #e2e8f0;
+    --mb-fg: #1e293b;
+    --mb-fg-strong: #0f172a;
+    --mb-fg-muted: #475569;
+    --mb-accent: #6d28d9;
+    --mb-accent-hover: #5b21b6;
+    --mb-accent-on: #ffffff;
+    --mb-accent-fg: #5b21b6;
+    --mb-accent-soft-bg: #f5f3ff;
+    --mb-accent-soft-fg: #5b21b6;
+    --mb-accent-soft-border: #c4b5fd;
+    --mb-hero-bg: linear-gradient(135deg, #f5f3ff 0%, #eef2ff 100%);
+    --mb-hero-border: #c4b5fd;
+    --mb-tab-fg: #334155;
+    --mb-tab-hover-bg: #ffffff;
+    --mb-tab-hover-fg: #5b21b6;
+    --mb-tab-active-bg: #ffffff;
+    --mb-tab-active-fg: #5b21b6;
+    --mb-tab-active-bar: #7c3aed;
+    --mb-pill-link-bg: #f8fafc;
+    --mb-pill-link-fg: #1e293b;
+    --mb-pill-link-border: #cbd5e1;
+    --mb-pill-link-hover-bg: #ede9fe;
+    --mb-pill-link-hover-fg: #5b21b6;
+    --mb-pill-link-hover-border: #a78bfa;
+    --mb-btn-sec-bg: #ffffff;
+    --mb-btn-sec-fg: #1e293b;
+    --mb-btn-sec-border: #94a3b8;
+    --mb-btn-sec-hover-bg: #f5f3ff;
+    --mb-btn-sec-hover-fg: #5b21b6;
+    --mb-btn-sec-hover-border: #7c3aed;
+    --mb-btn-danger-bg: #b91c1c;
+    --mb-btn-danger-hover: #991b1b;
+    --mb-btn-danger-fg: #ffffff;
+    --mb-btn-danger-border: #991b1b;
+    --mb-btn-danger-outline-bg: #ffffff;
+    --mb-btn-danger-outline-fg: #b91c1c;
+    --mb-btn-danger-outline-border: #f87171;
+    --mb-btn-danger-outline-hover-bg: #fef2f2;
+    --mb-btn-danger-outline-hover-fg: #991b1b;
+    --mb-btn-danger-outline-hover-border: #ef4444;
+    --mb-ok-bg: #dcfce7;
+    --mb-ok-fg: #14532d;
+    --mb-ok-border: #86efac;
+    --mb-ok-soft-bg: #f0fdf4;
+    --mb-warn-bg: #fef3c7;
+    --mb-warn-fg: #78350f;
+    --mb-warn-border: #f59e0b;
+    --mb-warn-soft-bg: #fffbeb;
+    --mb-missing-soft-bg: #fff7ed;
+    --mb-missing-border: #fdba74;
+    --mb-err-bg: #fee2e2;
+    --mb-err-fg: #7f1d1d;
+    --mb-err-border: #f87171;
+    --mb-err-soft-bg: #fef2f2;
+    --mb-muted-bg: #e2e8f0;
+    --mb-muted-fg: #1e293b;
+    --mb-muted-border: #94a3b8;
+    --mb-violet-bg: #ede9fe;
+    --mb-violet-fg: #5b21b6;
+    --mb-violet-border: #c4b5fd;
+    --mb-table-head-bg: #f1f5f9;
+    --mb-table-head-fg: #334155;
+    --mb-table-row-bg: #ffffff;
+    --mb-table-row-alt-bg: #f8fafc;
+    --mb-table-row-hover-bg: #f5f3ff;
+    --mb-table-fg: #1e293b;
+    --mb-input-bg: #ffffff;
+    --mb-input-fg: #0f172a;
+    --mb-input-border: #94a3b8;
+    --mb-input-placeholder: #64748b;
+    --mb-input-focus: #7c3aed;
+    --mb-code-bg: #f1f5f9;
+    --mb-code-fg: #1e293b;
+    --mb-code-border: #cbd5e1;
+    --mb-pre-bg: #0f172a;
+    --mb-pre-fg: #e2e8f0;
+    --mb-pre-border: #1e293b;
+    --mb-progress-track: #e2e8f0;
+    --mb-swatch-border: rgba(15, 23, 42, 0.22);
+    --mb-shadow-focus: 0 0 0 3px rgba(124, 58, 237, 0.22);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    html[data-theme="auto"],
+    html:not([data-theme="light"]) {
+      --mb-surface: #1c2028;
+      --mb-surface-alt: #242a35;
+      --mb-surface-tabs: #151921;
+      --mb-border: #374151;
+      --mb-hairline: #2d3544;
+      --mb-fg: #e5e7eb;
+      --mb-fg-strong: #f8fafc;
+      --mb-fg-muted: #b4becd;
+      --mb-accent: #7c3aed;
+      --mb-accent-hover: #6d28d9;
+      --mb-accent-on: #ffffff;
+      --mb-accent-fg: #c4b5fd;
+      --mb-accent-soft-bg: #2b2147;
+      --mb-accent-soft-fg: #ddd6fe;
+      --mb-accent-soft-border: #6d4fc2;
+      --mb-hero-bg: linear-gradient(135deg, #231e3b 0%, #1c2436 100%);
+      --mb-hero-border: #4c3f7a;
+      --mb-tab-fg: #cbd5e1;
+      --mb-tab-hover-bg: #242a35;
+      --mb-tab-hover-fg: #f8fafc;
+      --mb-tab-active-bg: #1c2028;
+      --mb-tab-active-fg: #ddd6fe;
+      --mb-tab-active-bar: #a78bfa;
+      --mb-pill-link-bg: #242a35;
+      --mb-pill-link-fg: #f1f5f9;
+      --mb-pill-link-border: #475569;
+      --mb-pill-link-hover-bg: #312854;
+      --mb-pill-link-hover-fg: #ede9fe;
+      --mb-pill-link-hover-border: #8b5cf6;
+      --mb-btn-sec-bg: #242a35;
+      --mb-btn-sec-fg: #f1f5f9;
+      --mb-btn-sec-border: #4b5563;
+      --mb-btn-sec-hover-bg: #312854;
+      --mb-btn-sec-hover-fg: #ede9fe;
+      --mb-btn-sec-hover-border: #8b5cf6;
+      --mb-btn-danger-bg: #b91c1c;
+      --mb-btn-danger-hover: #991b1b;
+      --mb-btn-danger-fg: #ffffff;
+      --mb-btn-danger-border: #dc2626;
+      --mb-btn-danger-outline-bg: #2b191d;
+      --mb-btn-danger-outline-fg: #fca5a5;
+      --mb-btn-danger-outline-border: #b91c1c;
+      --mb-btn-danger-outline-hover-bg: #3d1e24;
+      --mb-btn-danger-outline-hover-fg: #fecaca;
+      --mb-btn-danger-outline-hover-border: #ef4444;
+      --mb-ok-bg: #133326;
+      --mb-ok-fg: #86efac;
+      --mb-ok-border: #22805a;
+      --mb-ok-soft-bg: #112920;
+      --mb-warn-bg: #3b280d;
+      --mb-warn-fg: #fde68a;
+      --mb-warn-border: #b47b19;
+      --mb-warn-soft-bg: #2d200c;
+      --mb-missing-soft-bg: #2f1f14;
+      --mb-missing-border: #9a5325;
+      --mb-err-bg: #3d171c;
+      --mb-err-fg: #fecaca;
+      --mb-err-border: #b91c1c;
+      --mb-err-soft-bg: #321419;
+      --mb-muted-bg: #262e3d;
+      --mb-muted-fg: #e2e8f0;
+      --mb-muted-border: #475569;
+      --mb-violet-bg: #2e2252;
+      --mb-violet-fg: #ddd6fe;
+      --mb-violet-border: #6d4fc2;
+      --mb-table-head-bg: #262e3d;
+      --mb-table-head-fg: #cbd5e1;
+      --mb-table-row-bg: #1c2028;
+      --mb-table-row-alt-bg: #222733;
+      --mb-table-row-hover-bg: #2a3142;
+      --mb-table-fg: #e5e7eb;
+      --mb-input-bg: #141820;
+      --mb-input-fg: #f8fafc;
+      --mb-input-border: #475569;
+      --mb-input-placeholder: #94a3b8;
+      --mb-input-focus: #a78bfa;
+      --mb-code-bg: #2b3240;
+      --mb-code-fg: #f1f5f9;
+      --mb-code-border: #434e62;
+      --mb-pre-bg: #0d1117;
+      --mb-pre-fg: #e2e8f0;
+      --mb-pre-border: #30363d;
+      --mb-progress-track: #2d3544;
+      --mb-swatch-border: rgba(248, 250, 252, 0.32);
+      --mb-shadow-focus: 0 0 0 3px rgba(167, 139, 250, 0.32);
+    }
+  }
+
+  html[data-theme="dark"] {
+    --mb-surface: #1c2028;
+    --mb-surface-alt: #242a35;
+    --mb-surface-tabs: #151921;
+    --mb-border: #374151;
+    --mb-hairline: #2d3544;
+    --mb-fg: #e5e7eb;
+    --mb-fg-strong: #f8fafc;
+    --mb-fg-muted: #b4becd;
+    --mb-accent: #7c3aed;
+    --mb-accent-hover: #6d28d9;
+    --mb-accent-on: #ffffff;
+    --mb-accent-fg: #c4b5fd;
+    --mb-accent-soft-bg: #2b2147;
+    --mb-accent-soft-fg: #ddd6fe;
+    --mb-accent-soft-border: #6d4fc2;
+    --mb-hero-bg: linear-gradient(135deg, #231e3b 0%, #1c2436 100%);
+    --mb-hero-border: #4c3f7a;
+    --mb-tab-fg: #cbd5e1;
+    --mb-tab-hover-bg: #242a35;
+    --mb-tab-hover-fg: #f8fafc;
+    --mb-tab-active-bg: #1c2028;
+    --mb-tab-active-fg: #ddd6fe;
+    --mb-tab-active-bar: #a78bfa;
+    --mb-pill-link-bg: #242a35;
+    --mb-pill-link-fg: #f1f5f9;
+    --mb-pill-link-border: #475569;
+    --mb-pill-link-hover-bg: #312854;
+    --mb-pill-link-hover-fg: #ede9fe;
+    --mb-pill-link-hover-border: #8b5cf6;
+    --mb-btn-sec-bg: #242a35;
+    --mb-btn-sec-fg: #f1f5f9;
+    --mb-btn-sec-border: #4b5563;
+    --mb-btn-sec-hover-bg: #312854;
+    --mb-btn-sec-hover-fg: #ede9fe;
+    --mb-btn-sec-hover-border: #8b5cf6;
+    --mb-btn-danger-bg: #b91c1c;
+    --mb-btn-danger-hover: #991b1b;
+    --mb-btn-danger-fg: #ffffff;
+    --mb-btn-danger-border: #dc2626;
+    --mb-btn-danger-outline-bg: #2b191d;
+    --mb-btn-danger-outline-fg: #fca5a5;
+    --mb-btn-danger-outline-border: #b91c1c;
+    --mb-btn-danger-outline-hover-bg: #3d1e24;
+    --mb-btn-danger-outline-hover-fg: #fecaca;
+    --mb-btn-danger-outline-hover-border: #ef4444;
+    --mb-ok-bg: #133326;
+    --mb-ok-fg: #86efac;
+    --mb-ok-border: #22805a;
+    --mb-ok-soft-bg: #112920;
+    --mb-warn-bg: #3b280d;
+    --mb-warn-fg: #fde68a;
+    --mb-warn-border: #b47b19;
+    --mb-warn-soft-bg: #2d200c;
+    --mb-missing-soft-bg: #2f1f14;
+    --mb-missing-border: #9a5325;
+    --mb-err-bg: #3d171c;
+    --mb-err-fg: #fecaca;
+    --mb-err-border: #b91c1c;
+    --mb-err-soft-bg: #321419;
+    --mb-muted-bg: #262e3d;
+    --mb-muted-fg: #e2e8f0;
+    --mb-muted-border: #475569;
+    --mb-violet-bg: #2e2252;
+    --mb-violet-fg: #ddd6fe;
+    --mb-violet-border: #6d4fc2;
+    --mb-table-head-bg: #262e3d;
+    --mb-table-head-fg: #cbd5e1;
+    --mb-table-row-bg: #1c2028;
+    --mb-table-row-alt-bg: #222733;
+    --mb-table-row-hover-bg: #2a3142;
+    --mb-table-fg: #e5e7eb;
+    --mb-input-bg: #141820;
+    --mb-input-fg: #f8fafc;
+    --mb-input-border: #475569;
+    --mb-input-placeholder: #94a3b8;
+    --mb-input-focus: #a78bfa;
+    --mb-code-bg: #2b3240;
+    --mb-code-fg: #f1f5f9;
+    --mb-code-border: #434e62;
+    --mb-pre-bg: #0d1117;
+    --mb-pre-fg: #e2e8f0;
+    --mb-pre-border: #30363d;
+    --mb-progress-track: #2d3544;
+    --mb-swatch-border: rgba(248, 250, 252, 0.32);
+    --mb-shadow-focus: 0 0 0 3px rgba(167, 139, 250, 0.32);
+  }
+
+  /* ==================== Tools Hub Header & Tabs ==================== */
+  #mb-hub-shell {
     max-width: 1220px;
     margin: 0 auto 16px auto;
     font-family: "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
-    color: #1f2430;
+    color: var(--mb-fg);
   }
-  .mb-hub-header {
-    background: #ffffff;
-    border: 1px solid #e2e6f0;
+  #mb-hub-shell .mb-hub-header {
+    background: var(--mb-surface);
+    border: 1px solid var(--mb-border);
     border-radius: 12px 12px 0 0;
     padding: 14px 18px;
     display: flex;
@@ -16,26 +286,28 @@
     justify-content: space-between;
     gap: 12px;
   }
-  .mb-hub-title-block h1,
-  .mb-hub-title-block .mb-hub-title {
+  #mb-hub-shell .mb-hub-title-block h1,
+  #mb-hub-shell .mb-hub-title-block .mb-hub-title {
     margin: 0;
     font-size: 18px;
     font-weight: 700;
-    color: #1e1b4b;
+    color: var(--mb-fg-strong);
     line-height: 1.25;
   }
-  .mb-hub-sub {
+  #mb-hub-shell .mb-hub-sub {
     font-size: 12.5px;
-    color: #64748b;
+    color: var(--mb-fg-muted);
     margin-top: 2px;
   }
-  .mb-hub-badges {
+  #mb-hub-shell .mb-hub-badges {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 8px;
   }
-  .mb-hub-pill {
+  #mb-hub-shell .mb-hub-pill,
+  #mb-hub-shell a.mb-hub-pill:link,
+  #mb-hub-shell a.mb-hub-pill:visited {
     display: inline-flex;
     align-items: center;
     gap: 5px;
@@ -45,43 +317,63 @@
     font-weight: 700;
     text-decoration: none;
     white-space: nowrap;
+    line-height: 1.3;
+    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
   }
-  .mb-hub-pill-violet {
-    background: #f5f3ff;
-    color: #5b21b6;
-    border: 1px solid #ddd6fe;
+  #mb-hub-shell .mb-hub-pill-violet {
+    background: var(--mb-accent-soft-bg);
+    color: var(--mb-accent-soft-fg);
+    border: 1px solid var(--mb-accent-soft-border);
   }
-  .mb-hub-pill-ok {
-    background: #ecfdf5;
-    color: #065f46;
-    border: 1px solid #a7f3d0;
+  #mb-hub-shell .mb-hub-pill-ok {
+    background: var(--mb-ok-bg);
+    color: var(--mb-ok-fg);
+    border: 1px solid var(--mb-ok-border);
   }
-  .mb-hub-pill-amber {
-    background: #fffbeb;
-    color: #92400e;
-    border: 1px solid #fcd34d;
+  #mb-hub-shell .mb-hub-pill-amber,
+  #mb-hub-shell a.mb-hub-pill-amber:link,
+  #mb-hub-shell a.mb-hub-pill-amber:visited {
+    background: var(--mb-warn-bg);
+    color: var(--mb-warn-fg);
+    border: 1px solid var(--mb-warn-border);
+    text-decoration: none;
   }
-  .mb-hub-pill-link {
-    background: #f8fafc;
-    color: #334155;
-    border: 1px solid #cbd5e1;
+  #mb-hub-shell a.mb-hub-pill-amber:hover,
+  #mb-hub-shell a.mb-hub-pill-amber:focus-visible {
+    filter: brightness(0.96);
+    text-decoration: none;
   }
-  .mb-hub-pill-link:hover {
-    background: #ede9fe;
-    color: #5b21b6;
-    border-color: #a78bfa;
+  #mb-hub-shell .mb-hub-pill-link,
+  #mb-hub-shell a.mb-hub-pill-link:link,
+  #mb-hub-shell a.mb-hub-pill-link:visited {
+    background: var(--mb-pill-link-bg);
+    color: var(--mb-pill-link-fg);
+    border: 1px solid var(--mb-pill-link-border);
+    text-decoration: none;
   }
-  .mb-hub-tabs {
+  #mb-hub-shell a.mb-hub-pill-link:hover,
+  #mb-hub-shell a.mb-hub-pill-link:focus-visible {
+    background: var(--mb-pill-link-hover-bg);
+    color: var(--mb-pill-link-hover-fg);
+    border-color: var(--mb-pill-link-hover-border);
+    text-decoration: none;
+    outline: none;
+  }
+  #mb-hub-shell a.mb-hub-pill:focus-visible {
+    box-shadow: var(--mb-shadow-focus);
+  }
+  #mb-hub-shell .mb-hub-tabs {
     display: flex;
     flex-wrap: wrap;
     gap: 4px;
-    background: #eef0f7;
-    border: 1px solid #e2e6f0;
+    background: var(--mb-surface-tabs);
+    border: 1px solid var(--mb-border);
     border-top: none;
     border-radius: 0 0 12px 12px;
     padding: 6px 8px 0 8px;
   }
-  .mb-hub-tab {
+  #mb-hub-shell a.mb-hub-tab:link,
+  #mb-hub-shell a.mb-hub-tab:visited {
     display: inline-flex;
     align-items: center;
     gap: 6px;
@@ -90,50 +382,379 @@
     font-size: 13px;
     font-weight: 600;
     text-decoration: none;
-    color: #475569;
+    color: var(--mb-tab-fg);
     background: transparent;
     border: 1px solid transparent;
     border-bottom: none;
-    transition: background-color 0.15s ease, color 0.15s ease;
+    line-height: 1.3;
+    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
   }
-  .mb-hub-tab:hover {
-    background: #f5f3ff;
-    color: #5b21b6;
+  #mb-hub-shell a.mb-hub-tab:hover,
+  #mb-hub-shell a.mb-hub-tab:focus-visible {
+    background: var(--mb-tab-hover-bg);
+    color: var(--mb-tab-hover-fg);
+    text-decoration: none;
+    outline: none;
   }
-  .mb-hub-tab.is-active {
-    background: #ffffff;
-    color: #5b21b6;
-    border-color: #e2e6f0;
-    box-shadow: 0 2px 0 #7c3aed inset;
+  #mb-hub-shell a.mb-hub-tab:focus-visible {
+    box-shadow: var(--mb-shadow-focus);
   }
-  .mb-hub-tab-count {
-    background: #ede9fe;
-    color: #5b21b6;
+  #mb-hub-shell a.mb-hub-tab.is-active:link,
+  #mb-hub-shell a.mb-hub-tab.is-active:visited,
+  #mb-hub-shell a.mb-hub-tab.is-active:hover {
+    background: var(--mb-tab-active-bg);
+    color: var(--mb-tab-active-fg);
+    border-color: var(--mb-border);
+    box-shadow: 0 2px 0 var(--mb-tab-active-bar) inset;
+    margin-bottom: -1px;
+    padding-bottom: 10px;
+    text-decoration: none;
+  }
+  #mb-hub-shell .mb-hub-tab-count {
+    background: var(--mb-violet-bg);
+    color: var(--mb-violet-fg);
+    border: 1px solid var(--mb-violet-border);
     padding: 1px 7px;
     border-radius: 999px;
     font-size: 11px;
     font-weight: 700;
+    line-height: 1.35;
   }
-  .mb-hub-tab-demo-on {
-    background: #fef3c7;
-    color: #92400e;
-    border: 1px solid #f59e0b;
+  #mb-hub-shell .mb-hub-tab-demo-on {
+    background: var(--mb-warn-bg);
+    color: var(--mb-warn-fg);
+    border: 1px solid var(--mb-warn-border);
     padding: 1px 7px;
     border-radius: 999px;
     font-size: 11px;
     font-weight: 700;
+    line-height: 1.35;
   }
-  .mb-btn-violet {
-    background: #7c3aed !important;
-    border-color: #6d28d9 !important;
-    color: #ffffff !important;
+
+  /* ==================== Shared Tools Hub Components ==================== */
+  #mb-tools-main {
+    font-family: "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+    color: var(--mb-fg);
   }
-  .mb-btn-violet:hover {
-    background: #6d28d9 !important;
+  #mb-tools-main strong {
+    color: var(--mb-fg-strong);
+  }
+  #mb-tools-main code {
+    background: var(--mb-code-bg);
+    color: var(--mb-code-fg);
+    border: 1px solid var(--mb-code-border);
+    padding: 1px 5px;
+    border-radius: 4px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 12px;
+  }
+  #mb-tools-main pre.mb-code {
+    background: var(--mb-pre-bg);
+    color: var(--mb-pre-fg);
+    border: 1px solid var(--mb-pre-border);
+    padding: 12px 14px;
+    border-radius: 8px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 12px;
+    white-space: pre-wrap;
+    word-break: break-all;
+    overflow-x: auto;
+    margin-top: 8px;
+  }
+  #mb-tools-main pre.mb-code code {
+    background: transparent;
+    color: inherit;
+    border: none;
+    padding: 0;
+  }
+  #mb-tools-main .mb-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+  }
+
+  /* Badges */
+  #mb-tools-main .mb-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 700;
+    line-height: 1.3;
+    white-space: nowrap;
+    font-family: inherit;
+  }
+  #mb-tools-main .mb-badge-ok,
+  #mb-tools-main .mb-badge-prod {
+    background: var(--mb-ok-bg);
+    color: var(--mb-ok-fg);
+    border: 1px solid var(--mb-ok-border);
+  }
+  #mb-tools-main .mb-badge-warn,
+  #mb-tools-main .mb-badge-demo {
+    background: var(--mb-warn-bg);
+    color: var(--mb-warn-fg);
+    border: 1px solid var(--mb-warn-border);
+  }
+  #mb-tools-main .mb-badge-err {
+    background: var(--mb-err-bg);
+    color: var(--mb-err-fg);
+    border: 1px solid var(--mb-err-border);
+  }
+  #mb-tools-main .mb-badge-muted {
+    background: var(--mb-muted-bg);
+    color: var(--mb-muted-fg);
+    border: 1px solid var(--mb-muted-border);
+  }
+  #mb-tools-main .mb-badge-violet {
+    background: var(--mb-violet-bg);
+    color: var(--mb-violet-fg);
+    border: 1px solid var(--mb-violet-border);
+  }
+
+  /* Buttons & Anchor Buttons (higher specificity than Django base.css a:not(...)) */
+  #mb-tools-main .mb-btn,
+  #mb-tools-main a.mb-btn:link,
+  #mb-tools-main a.mb-btn:visited {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    padding: 8px 14px;
+    border-radius: 8px;
+    border: 1px solid var(--mb-accent-hover);
+    background: var(--mb-accent);
+    color: var(--mb-accent-on);
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.3;
+    cursor: pointer;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  }
+  #mb-tools-main .mb-btn:hover,
+  #mb-tools-main a.mb-btn:hover,
+  #mb-tools-main a.mb-btn:focus-visible {
+    background: var(--mb-accent-hover);
+    border-color: var(--mb-accent-hover);
+    color: var(--mb-accent-on);
+    text-decoration: none;
+  }
+  #mb-tools-main .mb-btn:focus-visible {
+    outline: none;
+    box-shadow: var(--mb-shadow-focus);
+  }
+  #mb-tools-main .mb-btn:disabled {
+    opacity: 0.52;
+    cursor: not-allowed;
+  }
+  #mb-tools-main .mb-btn-violet,
+  #mb-tools-main a.mb-btn-violet:link,
+  #mb-tools-main a.mb-btn-violet:visited {
+    background: var(--mb-accent);
+    border-color: var(--mb-accent-hover);
+    color: var(--mb-accent-on);
+  }
+  #mb-tools-main .mb-btn-violet:hover,
+  #mb-tools-main a.mb-btn-violet:hover {
+    background: var(--mb-accent-hover);
+    color: var(--mb-accent-on);
+  }
+  #mb-tools-main .mb-btn-sm,
+  #mb-tools-main a.mb-btn-sm:link,
+  #mb-tools-main a.mb-btn-sm:visited {
+    padding: 5px 10px;
+    font-size: 12px;
+    border-radius: 6px;
+  }
+  #mb-tools-main .mb-btn-secondary,
+  #mb-tools-main a.mb-btn-secondary:link,
+  #mb-tools-main a.mb-btn-secondary:visited {
+    background: var(--mb-btn-sec-bg);
+    color: var(--mb-btn-sec-fg);
+    border: 1px solid var(--mb-btn-sec-border);
+    text-decoration: none;
+  }
+  #mb-tools-main .mb-btn-secondary:hover,
+  #mb-tools-main a.mb-btn-secondary:hover,
+  #mb-tools-main a.mb-btn-secondary:focus-visible {
+    background: var(--mb-btn-sec-hover-bg);
+    color: var(--mb-btn-sec-hover-fg);
+    border-color: var(--mb-btn-sec-hover-border);
+    text-decoration: none;
+  }
+  #mb-tools-main .mb-btn-danger,
+  #mb-tools-main a.mb-btn-danger:link,
+  #mb-tools-main a.mb-btn-danger:visited {
+    background: var(--mb-btn-danger-bg);
+    border-color: var(--mb-btn-danger-border);
+    color: var(--mb-btn-danger-fg);
+    text-decoration: none;
+  }
+  #mb-tools-main .mb-btn-danger:hover,
+  #mb-tools-main a.mb-btn-danger:hover {
+    background: var(--mb-btn-danger-hover);
+    border-color: var(--mb-btn-danger-border);
+    color: var(--mb-btn-danger-fg);
+    text-decoration: none;
+  }
+  #mb-tools-main .mb-btn-danger-outline,
+  #mb-tools-main a.mb-btn-danger-outline:link,
+  #mb-tools-main a.mb-btn-danger-outline:visited {
+    background: var(--mb-btn-danger-outline-bg);
+    color: var(--mb-btn-danger-outline-fg);
+    border: 1px solid var(--mb-btn-danger-outline-border);
+    text-decoration: none;
+  }
+  #mb-tools-main .mb-btn-danger-outline:hover,
+  #mb-tools-main a.mb-btn-danger-outline:hover {
+    background: var(--mb-btn-danger-outline-hover-bg);
+    color: var(--mb-btn-danger-outline-hover-fg);
+    border-color: var(--mb-btn-danger-outline-hover-border);
+    text-decoration: none;
+  }
+
+  /* Notes / Callouts */
+  #mb-tools-main .mb-note {
+    padding: 11px 14px;
+    border-radius: 9px;
+    font-size: 13px;
+    line-height: 1.5;
+    margin-bottom: 12px;
+    border: 1px solid var(--mb-border);
+    background: var(--mb-surface-alt);
+    color: var(--mb-fg);
+  }
+  #mb-tools-main .mb-note-ok,
+  #mb-tools-main .mb-note-safe {
+    border-color: var(--mb-ok-border);
+    background: var(--mb-ok-soft-bg);
+    color: var(--mb-ok-fg);
+  }
+  #mb-tools-main .mb-note-ok strong,
+  #mb-tools-main .mb-note-safe strong {
+    color: var(--mb-ok-fg);
+  }
+  #mb-tools-main .mb-note-warn {
+    border-color: var(--mb-warn-border);
+    background: var(--mb-warn-soft-bg);
+    color: var(--mb-warn-fg);
+  }
+  #mb-tools-main .mb-note-warn strong {
+    color: var(--mb-warn-fg);
+  }
+  #mb-tools-main .mb-note-err {
+    border-color: var(--mb-err-border);
+    background: var(--mb-err-soft-bg);
+    color: var(--mb-err-fg);
+  }
+  #mb-tools-main .mb-note-err strong {
+    color: var(--mb-err-fg);
+  }
+
+  /* Tables (explicit row/cell colors prevent black-on-black in Django dark mode) */
+  #mb-tools-main .mb-table-scroll {
+    overflow-x: auto;
+    border: 1px solid var(--mb-border);
+    border-radius: 8px;
+    background: var(--mb-table-row-bg);
+  }
+  #mb-tools-main .mb-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+    color: var(--mb-table-fg);
+    background: var(--mb-table-row-bg);
+  }
+  #mb-tools-main .mb-table thead th {
+    padding: 9px 11px;
+    text-align: left;
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    background: var(--mb-table-head-bg);
+    color: var(--mb-table-head-fg);
+    border-top: none;
+    border-bottom: 1px solid var(--mb-border);
+    white-space: nowrap;
+  }
+  #mb-tools-main .mb-table tbody tr,
+  #mb-tools-main .mb-table tbody tr:nth-child(odd) {
+    background: var(--mb-table-row-bg);
+    color: var(--mb-table-fg);
+  }
+  #mb-tools-main .mb-table tbody tr:nth-child(even) {
+    background: var(--mb-table-row-alt-bg);
+    color: var(--mb-table-fg);
+  }
+  #mb-tools-main .mb-table tbody tr:hover {
+    background: var(--mb-table-row-hover-bg);
+  }
+  #mb-tools-main .mb-table tbody td {
+    padding: 9px 11px;
+    text-align: left;
+    vertical-align: middle;
+    background: transparent;
+    color: var(--mb-table-fg);
+    border-bottom: 1px solid var(--mb-hairline);
+    word-break: break-word;
+  }
+  #mb-tools-main .mb-table tbody td strong {
+    color: var(--mb-fg-strong);
+  }
+  #mb-tools-main .mb-table tbody tr:last-child td {
+    border-bottom: none;
+  }
+  #mb-tools-main .mb-table a:not(.mb-btn):link,
+  #mb-tools-main .mb-table a:not(.mb-btn):visited {
+    color: var(--mb-accent-fg);
+    text-decoration: underline;
+  }
+
+  /* Shared form controls */
+  #mb-tools-main input[type="text"],
+  #mb-tools-main input[type="password"],
+  #mb-tools-main input[type="url"],
+  #mb-tools-main input[type="number"],
+  #mb-tools-main input[type="file"],
+  #mb-tools-main select,
+  #mb-tools-main textarea {
+    padding: 8px 10px;
+    border: 1px solid var(--mb-input-border);
+    border-radius: 7px;
+    background: var(--mb-input-bg);
+    color: var(--mb-input-fg);
+    font-size: 13px;
+    line-height: 1.4;
+    box-sizing: border-box;
+    max-width: 100%;
+  }
+  #mb-tools-main input::placeholder,
+  #mb-tools-main textarea::placeholder {
+    color: var(--mb-input-placeholder);
+    opacity: 1;
+  }
+  #mb-tools-main input:focus-visible,
+  #mb-tools-main select:focus-visible,
+  #mb-tools-main textarea:focus-visible {
+    outline: none;
+    border-color: var(--mb-input-focus);
+    box-shadow: var(--mb-shadow-focus);
+  }
+  #mb-tools-main select {
+    min-height: 38px;
+    padding: 6px 10px;
+  }
+  #mb-tools-main input[type="checkbox"] {
+    accent-color: var(--mb-accent);
   }
 </style>
 
-<div class="mb-hub-shell" role="navigation" aria-label="Разделы помощника магазина">
+<div id="mb-hub-shell" class="mb-hub-shell" role="navigation" aria-label="Разделы помощника магазина">
   <div class="mb-hub-header">
     <div class="mb-hub-title-block">
       <div class="mb-hub-title">Помощник магазина — {{ tools_service_name|default:'MarketBase' }}</div>

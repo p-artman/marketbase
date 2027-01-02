@@ -1,42 +1,32 @@
-# Pull Request: `feat/storefront-themes-editorial-soul` (подключаемые темы витрины и `soul_editorial`)
+# Pull Request: `fix/admin-dark-light-contrast` (исправление контрастности Tools Hub в светлой, тёмной и авто-теме)
 
 ## Заголовок (Title)
 
-`feat(themes): подключаемый движок тем витрины, тема soul_editorial и выбор темы в админке`
+`fix(admin-ui): единые Light/Dark/Auto CSS-токены и контрастность всех страниц Tools Hub`
 
 ## Описание (Description)
 
-Добавляет переиспользуемый, не нагружающий БД и сессию движок подключаемых тем витрины в `marketbase` (`market_base.django_app.themes`). Существующий дизайн полностью сохранён как тема по умолчанию `classic` (для мгновенного безопасного отката), а новая тёплая редакционная бутик-тема `soul_editorial` («Тёплая галерея (SOUL)») зарегистрирована для сайта, Telegram и MAX Mini Apps. Дата: `2027-01-02`.
+Исправляет критические дефекты читаемости Django Admin Tools Hub в тёмной теме (`data-theme="dark"` и `prefers-color-scheme: dark` при `auto`), сохраняя аккуратную светлую тему (`data-theme="light"`). Ветка создана от свежего `main` после вливания [`p-artman/marketbase#8`](https://github.com/p-artman/marketbase/pull/8) (`7441a18`) и сопровождает [`p-artman/artmarket#13`](https://github.com/p-artman/artmarket/pull/13). Дата: `2027-01-02`.
 
-> **Парная ветка в `artmarket`:** `feat/storefront-themes-editorial-soul` (PR на GitHub намеренно не открыт — ожидает подтверждения владельца).
+### Исправленные дефекты
 
-### Что вошло в PR
+1. **Нечитаемые чёрные-на-чёрном строки таблиц** (`/admin/seller-wizard/?tab=demo` и аудит таблиц в `/admin/service-setup/` и `/admin/database-tools/`): Django Admin dark mode окрашивал `tr`/`td` в тёмный цвет, а старый CSS оставлял тёмно-угольный текст (`#1f2430`).
+2. **Бледно-голубые ссылки Django Admin (`#81d4fa`) на белых вкладках, пилюлях и кнопках**: глобальные правила `a:link, a:visited` и `a:not(...)` из `base.css` перебивали классы `.mb-hub-tab`, `.mb-hub-pill-link`, quick-jump пилюли и `.mb-btn-secondary`.
+3. **Резкие белые карточки и бейджи на тёмном фоне**: все 4 страницы Tools Hub (`_tools_shell.html`, `seller_wizard.html`, `service_setup.html`, `db_manager.html`) и баннер суперпользователя в `/admin/` (`index.html`) использовали захардкоженные светлые фоны и inline-цвета.
 
-#### 1. Движок тем витрины (`src/market_base/django_app/themes.py` и `django_app/__init__.py`)
-- Неизменяемый `ThemeDefinition` со строгой валидацией `slug` (`^[a-z][a-z0-9_-]{0,47}$`), шаблонами, статикой, палитрой и флагами поддержки Mini Apps.
-- `ThemeRegistry` с защитой базовой темы `classic` от удаления, безопасным откатом на `classic` для любых неизвестных/некорректных слагов и методом `build_preview_cards()` для админки.
-- Встроенные темы: `CLASSIC_THEME` (`classic`) и `SOUL_EDITORIAL_THEME` (`soul_editorial`, «Тёплая галерея (SOUL)»).
-- Определение канала `detect_storefront_channel()` (`web`, `telegram`, `max`) по URL `/marketplace/max`, заголовкам `X-Max-Init-Data` / `X-Telegram-Init-Data`, параметрам `?channel=` / `tgWebApp*` и `Referer` — **0 SQL-запросов и 0 записей в сессию**.
-- `resolve_storefront_theme()`: поддержка `STOREFRONT_THEME` (по умолчанию `classic`), опционального `MINIAPP_THEME` (пусто = наследует тему сайта) и безопасного live-предпросмотра `?theme=<slug>` (валидируется по реестру; некорректные значения игнорируются).
-- `resolve_theme_template()` (возвращает `[f'{prefix}/{rel}', base_template]`) и контекст-процессор `storefront_theme()`.
-- Ленивые экспорты всех символов движка тем в `market_base.django_app`.
+### Что сделано
 
-#### 2. Выбор темы и предпросмотр в Tools Hub (`service_tools.py`, `service_admin.py`, `seller_wizard_admin.py`)
-- В существующую секцию `general` добавлены `STOREFRONT_THEME` и `MINIAPP_THEME` (**сохранено `len(SERVICE_SECTIONS) == 12`**) с валидацией `validate_theme_config_updates()` и мгновенной синхронизацией `django.conf.settings` при сохранении.
-- В `/admin/service-setup/` добавлена карточка `#section-storefront-theme` с палитрами, описаниями, ссылками предпросмотра для сайта, MAX и Telegram, и защищённым CSRF действием `action=save_storefront_theme`.
-- В `/admin/seller-wizard/` добавлена компактная карточка активной темы оформления со ссылками предпросмотра и переходом к `#section-storefront-theme`.
-- Миграции БД не требуются.
+- **`_tools_shell.html`:** введена единая система CSS-переменных `--mb-*` в порядке каскада `:root, html[data-theme="light"]` → `@media (prefers-color-scheme: dark)` (`html[data-theme="auto"]`, `html:not([data-theme="light"])`) → `html[data-theme="dark"]`. Централизованы общие стили бейджей, кнопок (включая `a.mb-btn*:link/:visited/:hover` и `.mb-btn-danger-outline`), заметок, `code`/`pre.mb-code`, полей ввода и таблиц (`.mb-table thead th`, `tbody tr:nth-child(odd/even)`, `tbody td`, `:hover`).
+- **Повышена специфичность селекторов** через `#mb-hub-shell`, `#mb-tools-main` и `#mb-admin-hub-banner` (превосходит `a:not([role="button"], #header a, #nav-sidebar a, #content-main.app-list a, .object-tools a)` из Django 6.1).
+- **`seller_wizard.html`, `service_setup.html`, `db_manager.html`, `index.html`:** удалены дублирующиеся общие стили и все захардкоженные светлые inline-цвета (`#1e1b4b`, `#334155`, `#64748b`, `#475569`, `#1f2430`); для quick-jump пилюль на `/admin/service-setup/` добавлен класс `.mb-svc-jump`; карточки `#section-storefront-theme` и выбора темы в мастере продавца приведены к единому стилю.
+- **Тесты и OpenSpec 1.x:** добавлен модульный тест `test_tools_hub_unified_light_dark_auto_css_tokens_and_contrast_scoping`, обновлён `openspec/specs/admin-database-tools/spec.md`, добавлен пакет `openspec/changes/fix-admin-dark-light-contrast/`.
 
-#### 3. Тесты, OpenSpec 1.x и документация
-- Добавлены модульные тесты `tests/unit/test_themes_unit.py` (валидация `ThemeDefinition`, `ThemeRegistry`, определение канала, наследование/переопределение `MINIAPP_THEME`, безопасный fallback `?theme=`, контекст-процессор, права и сохранение в `/admin/service-setup/` и `/admin/seller-wizard/`).
-- Обновлены `openspec/spec-map.json`, `openspec/specs/django-app/spec.md`, `openspec/specs/admin-database-tools/spec.md`, добавлен пакет `openspec/changes/storefront-themes-editorial-soul/`.
-- Добавлена двуязычная документация [`docs/storefront-themes.md`](docs/storefront-themes.md) и [`docs/ru/storefront-themes.md`](docs/ru/storefront-themes.md), обновлены ссылки в `README.md` и `README.ru.md`.
+### Результаты проверки (видимые терминалы Orca `Verify marketbase contrast` и браузер `1440x900`, `2027-01-02`)
 
-### Результаты проверки (видимый терминал Orca `Verify marketbase themes`, `2027-01-02`)
-
-- [x] `pytest -m "not integration" -v` — `191 passed, 2 deselected in 15.52s` (0 ошибок, 0 предупреждений)
+- [x] `pytest -m "not integration" -v` — `192 passed, 2 deselected in 20.26s` (0 ошибок, 0 предупреждений)
 - [x] `ruff check --select E,F --ignore E501 src tests examples scripts run_setup_assistant.py` — `All checks passed!`
-- [x] `scripts/verify_sdd_tdd.py --all` — `OpenSpec validation: OK | domains=8 | modules=77/77 | public_funcs=107 | public_classes=130 | public_methods=253 | delta_specs=11`
+- [x] `scripts/verify_sdd_tdd.py --all` — `OpenSpec validation: OK | domains=8 | modules=77/77 | public_funcs=107 | public_classes=130 | public_methods=253 | delta_specs=12`
 - [x] `python examples/demo_shop/manage.py check` — `System check identified no issues (0 silenced).`
 - [x] `python examples/demo_shop/manage.py makemigrations --check --dry-run` — `No changes detected`
-- [x] Проверка относительных ссылок Markdown — `LINKS OK: 67 files`
+- [x] Проверка относительных ссылок Markdown — `LINKS OK: 71 files, 96 relative links verified, 0 broken.`
+- [x] Скриншоты Dark и Light (`1440x900`) — 14 PNG-файлов в `..\preview-screenshots\admin-theme-fix\` (проверены `/admin/`, `/admin/seller-wizard/`, `/admin/seller-wizard/?tab=demo`, `/admin/service-setup/`, `#section-storefront-theme`, `/admin/database-tools/` в обеих темах; временный сервер на `8096` остановлен).
