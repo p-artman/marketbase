@@ -186,6 +186,9 @@ marketbase = { path = "../marketbase", editable = true }
 
 ```bash
 uv run pytest -v
+# Запуск помощника магазина и мастера продавца (:8092 -> /admin/seller-wizard/, авто-миграции включены)
+# Windows (двойной клик): setup_assistant.bat | Linux/macOS: ./setup_assistant.sh
+python run_setup_assistant.py --page wizard
 # Запуск внешних тестов в песочнице (требуются YOOMONEY_SHOP_ID, YOOMONEY_SECRET_KEY, PAYMENT_RETURN_URL):
 uv run pytest -m integration -v
 ```

@@ -32,6 +32,11 @@ from market_base.django_app.db_tools import (
     test_database_connection,
 )
 
+from market_base.django_app.seller_wizard_admin import (
+    SELLER_WIZARD_URL_NAME,
+    build_tools_shell_context,
+    make_seller_wizard_view,
+)
 from market_base.django_app.service_admin import (
     SERVICE_SETUP_URL_NAME,
     make_service_setup_view,
@@ -99,6 +104,9 @@ def _make_db_manager_view(
     check_demo_models: Optional[Iterable[str]] = None,
     backup_dir: Optional[str | Path] = None,
     max_snapshot_bytes: int = DEFAULT_MAX_SNAPSHOT_BYTES,
+    env_file_path: Optional[str | Path] = None,
+    service_name: str = 'MarketBase',
+    storefront_url: str = '',
 ) -> Callable[[HttpRequest], HttpResponse]:
     @csrf_protect
     def db_manager_view(request: HttpRequest) -> HttpResponse:
@@ -308,8 +316,17 @@ def _make_db_manager_view(
         except Exception:
             pass
 
+        shell_ctx = build_tools_shell_context(
+            admin_site.name,
+            active_tab='database-tools',
+            service_name=service_name,
+            env_file_path=env_file_path,
+            backup_dir=resolved_backup_dir,
+            storefront_url=storefront_url,
+        )
         context = {
             **admin_site.each_context(request),
+            **shell_ctx,
             'title': 'Управление базой данных',
             'subtitle': 'Обзор, резервное копирование, восстановление, демо-данные и перенос БД',
             'db_status': db_status,
@@ -342,12 +359,20 @@ def install_db_admin(
     env_file_path: Optional[str | Path] = None,
     restart_service_callback: Optional[Callable[[], Any]] = None,
     service_name: str = 'MarketBase',
+    storefront_url: str = '',
 ) -> admin.AdminSite:
-    """Attach ``/admin/database-tools/``, ``/admin/service-setup/``, and an index card to ``admin_site``."""
+    """Attach Tools Hub views (``seller-wizard/``, ``database-tools/``, ``service-setup/``) to ``admin_site``."""
     base_get_urls = getattr(admin_site, '_market_base_orig_get_urls', admin_site.get_urls)
     admin_site._market_base_orig_get_urls = base_get_urls  # type: ignore[attr-defined]
     admin_site.index_template = 'admin/market_base/index.html'
 
+    wizard_view = make_seller_wizard_view(
+        admin_site,
+        env_file_path=env_file_path,
+        backup_dir=backup_dir,
+        service_name=service_name,
+        storefront_url=storefront_url,
+    )
     manager_view = _make_db_manager_view(
         admin_site,
         app_labels=app_labels,
@@ -356,6 +381,9 @@ def install_db_admin(
         check_demo_models=check_demo_models,
         backup_dir=backup_dir,
         max_snapshot_bytes=max_snapshot_bytes,
+        env_file_path=env_file_path,
+        service_name=service_name,
+        storefront_url=storefront_url,
     )
     service_view = make_service_setup_view(
         admin_site,
@@ -363,10 +391,16 @@ def install_db_admin(
         backup_dir=backup_dir,
         restart_service_callback=restart_service_callback,
         service_name=service_name,
+        storefront_url=storefront_url,
     )
 
     def get_urls():
         custom = [
+            path(
+                'seller-wizard/',
+                admin_site.admin_view(wizard_view),
+                name=SELLER_WIZARD_URL_NAME,
+            ),
             path(
                 'database-tools/',
                 admin_site.admin_view(manager_view),

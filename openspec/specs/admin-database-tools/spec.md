@@ -57,3 +57,19 @@ Defines the reusable database inspection, URL masking, connection testing, porta
 - **GIVEN** `run_service_check()` called for `'tbank'` and `'yandex_delivery'` with empty vs populated credentials
 - **WHEN** checks execute (including a simulated connection error for Yandex Delivery)
 - **THEN** empty credentials MUST return `status='skipped'`, populated mocked checks MUST return `ok=True`, and error messages MUST redact secret tokens.
+
+### Requirement: Unified Tabbed Tools Hub, Seller Onboarding Wizard and Non-Destructive Demo Mode
+`seller_wizard.py`, `seller_wizard_admin.py`, and `_tools_shell.html` MUST expose a unified 4-tab superuser-only Tools Hub spanning `/admin/seller-wizard/` (Tab 1: Onboarding Wizard with 8-step relationship chain, plain-Russian guided cards, and live 7-item readiness checklist), `/admin/seller-wizard/?tab=demo` (Tab 2: Safe Interactive Demo Mode), `/admin/service-setup/` (Tab 3: 12 Phase 3 integration sections), and `/admin/database-tools/` (Tab 4: DB backups and migration). Non-superuser staff MUST receive HTTP `403`, anonymous users MUST redirect to `/admin/login/`, and POST actions MUST enforce CSRF. Demo records MUST be tagged with `[ДЕМО-МАСТЕР]` / `DEMO_SELLER_INN` / `DEMO_PAYMENT_ID` without mutating default flags or real records, and safe cleanup MUST require explicit confirmation and preserve all user-created records (including real items referencing demo categories or demo products in real orders).
+
+#### Scenario: Demo cleanup removes only tagged records and preserves user data
+- **GIVEN** a database containing real user `Seller`, `Warehouse`, `Category`, `Product`, and `Order` records plus a real product placed inside a `[ДЕМО-МАСТЕР]` category
+- **WHEN** a superuser loads demo examples via `action=load_demo` and removes them via `action=clear_demo` with `confirm_clear_demo=on`
+- **THEN** tagged demo orders, products, sellers, warehouses, and empty demo categories MUST be removed while all user-created records and the referenced demo category MUST remain intact.
+
+### Requirement: Setup Assistant First-Run Auto-Init UX
+`run_setup_assistant.py` and `setup_assistant.bat` / `setup_assistant.sh` MUST default to `--page wizard`, run `migrate --noinput` automatically by default (with `--no-migrate` / `--skip-migrate` to disable and `--auto-migrate` accepted for compatibility), stay strictly non-destructive under `--check-only`, check for an active superuser and offer interactive `createsuperuser` (no hardcoded passwords!) or print a copy-paste command when non-interactive, honor `--data-dir` / `MARKETBASE_LOCAL_DATA_DIR` / `ARTMARKET_LOCAL_DATA_DIR` / explicit `DJANGO_SETTINGS_MODULE` (loading `local_settings.py` when present), exit `0` gracefully with browser launch when the target port is already listening, and pause on unexpected errors in `setup_assistant.bat` only when launched interactively.
+
+#### Scenario: Dry-run and already-running port exit cleanly without side effects
+- **GIVEN** `run_setup_assistant.py` invoked with `--check-only` or against an already-listening target port
+- **WHEN** `main()` executes
+- **THEN** `--check-only` MUST skip migrations, directory creation, prompts, and server launch; an already-running port MUST print a friendly message, open the browser unless `--no-browser`, and return exit code `0`.

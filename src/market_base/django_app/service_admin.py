@@ -95,6 +95,7 @@ def make_service_setup_view(
     backup_dir: Optional[str | Path] = None,
     restart_service_callback: Optional[Callable[[], Any]] = None,
     service_name: str = 'MarketBase',
+    storefront_url: str = '',
 ) -> Callable[[HttpRequest], HttpResponse]:
     """Create the superuser-only `/admin/service-setup/` Django view."""
 
@@ -271,10 +272,21 @@ def make_service_setup_view(
             except Exception as exc:
                 messages.error(request, f'Ошибка выполнения операции: {exc}')
 
+        from market_base.django_app.seller_wizard_admin import build_tools_shell_context
+
+        shell_ctx = build_tools_shell_context(
+            admin_site.name,
+            active_tab='service-setup',
+            service_name=service_name,
+            env_file_path=resolved_env_path,
+            backup_dir=resolved_backup_dir,
+            storefront_url=storefront_url,
+        )
         checklist = build_deploy_checklist(config)
         checklist_ok = sum(1 for item in checklist if item['ok'])
         context = {
             **admin_site.each_context(request),
+            **shell_ctx,
             'title': f'Настройка и деплой сервиса ({service_name})',
             'subtitle': 'Маскированные токены, проверка интеграций, миграции, webhooks и перезапуск',
             'service_name': service_name,

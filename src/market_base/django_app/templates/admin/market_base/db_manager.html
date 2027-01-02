@@ -102,15 +102,15 @@
     justify-content: center;
     padding: 9px 14px;
     border-radius: 8px;
-    border: 1px solid #0f172a;
-    background: #0f172a;
+    border: 1px solid #6d28d9;
+    background: #7c3aed;
     color: #ffffff;
     font-size: 13px;
     font-weight: 700;
     cursor: pointer;
     text-decoration: none;
   }
-  .mb-btn:hover { background: #1e293b; }
+  .mb-btn:hover { background: #6d28d9; }
   .mb-btn-secondary {
     background: var(--body-bg, #ffffff);
     color: var(--body-fg, #0f172a);
@@ -190,10 +190,7 @@
 
 {% block content %}
 <div class="mb-db-wrap">
-  <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px;">
-    <a href="{% url 'admin:market_base_db_manager' %}" class="mb-btn">База данных и миграции</a>
-    <a href="{% url 'admin:market_base_service_setup' %}" class="mb-btn mb-btn-secondary">Настройка сервисов и деплой →</a>
-  </div>
+  {% include "admin/market_base/_tools_shell.html" %}
   <p class="mb-db-lead">
     Этот раздел доступен только суперпользователю. Пароли баз данных никогда не показываются на экране,
     не записываются в сообщения и не попадают в скачиваемые шаблоны конфигурации.

@@ -2,21 +2,25 @@
 
 {% block content %}
 {% if request.user.is_active and request.user.is_superuser %}
-<div style="margin: 0 0 20px 0; padding: 16px 20px; border: 1px solid #cbd5e1; border-left: 5px solid #0f172a; border-radius: 10px; background: var(--darkened-bg, #f8fafc); color: var(--body-fg, #0f172a); display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between;">
-  <div style="min-width: 220px; flex: 1 1 360px;">
-    <strong style="display: block; font-size: 15px; margin-bottom: 4px;">Управление базой данных, настройка и деплой</strong>
-    <span style="font-size: 13px; opacity: 0.85;">
-      Обзор подключённой БД, резервные копии JSON/SQLite, миграции, маскированная настройка токенов (Telegram, MAX, YooKassa, Robokassa, Prodamus, СДЭК, Почта России, Ozon, SMTP), проверка каждого сервиса и безопасный перезапуск.
+<div style="margin: 0 0 20px 0; padding: 16px 20px; border: 1px solid #ddd6fe; border-left: 5px solid #7c3aed; border-radius: 10px; background: linear-gradient(135deg, #f5f3ff 0%, #f8fafc 100%); color: #1f2430; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between;">
+  <div style="min-width: 240px; flex: 1 1 360px;">
+    <strong style="display: block; font-size: 15px; color: #1e1b4b; margin-bottom: 4px;">Помощник магазина: запуск, демо-режим, сервисы и база данных</strong>
+    <span style="font-size: 13px; color: #334155;">
+      Пошаговый мастер нового продавца с живым чек-листом готовности, безопасные учебные демо-примеры (<code>[ДЕМО-МАСТЕР]</code>), маскированная настройка 12 секций интеграций (Telegram, MAX, YooKassa, Robokassa, Prodamus, Т-Касса, СДЭК, Почта РФ, Ozon, Яндекс Доставка, SMTP) и резервные копии БД.
     </span>
   </div>
   <div style="display: flex; flex-wrap: wrap; gap: 8px;">
+    <a href="{% url 'admin:market_base_seller_wizard' %}"
+       style="display: inline-block; padding: 10px 15px; border-radius: 8px; background: #7c3aed; color: #ffffff; text-decoration: none; font-weight: 700; font-size: 13px; white-space: nowrap;">
+      Мастер продавца и демо-режим →
+    </a>
     <a href="{% url 'admin:market_base_service_setup' %}"
-       style="display: inline-block; padding: 10px 16px; border-radius: 8px; background: #0f172a; color: #ffffff; text-decoration: none; font-weight: 700; font-size: 13px; white-space: nowrap;">
-      Настройка и деплой сервиса →
+       style="display: inline-block; padding: 10px 15px; border-radius: 8px; background: #ffffff; color: #1e1b4b; border: 1px solid #a78bfa; text-decoration: none; font-weight: 700; font-size: 13px; white-space: nowrap;">
+      Настройка сервисов
     </a>
     <a href="{% url 'admin:market_base_db_manager' %}"
-       style="display: inline-block; padding: 10px 16px; border-radius: 8px; background: var(--body-bg, #ffffff); color: var(--body-fg, #0f172a); border: 1px solid #64748b; text-decoration: none; font-weight: 700; font-size: 13px; white-space: nowrap;">
-      Открыть раздел БД →
+       style="display: inline-block; padding: 10px 15px; border-radius: 8px; background: #ffffff; color: #334155; border: 1px solid #94a3b8; text-decoration: none; font-weight: 700; font-size: 13px; white-space: nowrap;">
+      База данных и перенос
     </a>
   </div>
 </div>
