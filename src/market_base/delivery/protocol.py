@@ -10,6 +10,10 @@ from typing import Any, Protocol, runtime_checkable
 from market_base.core.types import Address, Parcel
 
 
+class DeliveryWebhookVerificationError(ValueError):
+    """Raised when an incoming delivery webhook fails signature or JWT verification."""
+
+
 @dataclass(frozen=True)
 class DeliveryRate:
     rate_id: str

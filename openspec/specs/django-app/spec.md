@@ -60,3 +60,11 @@ Defines reusable Django abstract models (including `AbstractOrder.access_token` 
 - **WHEN** saved with plaintext `secret_ref='raw-secret'` vs `'env://DEMO_RK_PW1'` and `secondary_secret_ref='env://DEMO_RK_PW2'`
 - **THEN** the plaintext save MUST raise `ValidationError`
 - **AND** `build_provider_config()` MUST return an isolated `robokassa` dict.
+
+### Requirement: T-Bank Seller Account Config and Clean Warehouse Help Text
+`AbstractSellerPaymentAccount.build_provider_config()` MUST return `terminal_key` and resolved `password` for `provider='tbank'` using non-plaintext secret references. `AbstractWarehouse.supported_providers` help text MUST reflect active carriers (`cdek, russian_post, ozon_delivery, yandex_delivery`) without referencing retired `boxberry`, backed by a forward migration without rewriting historical migrations.
+
+#### Scenario: T-Bank SellerPaymentAccount resolves env secret
+- **GIVEN** a `SellerPaymentAccount(provider='tbank', merchant_id='TermFromAccount', secret_ref='env://TBANK_TEST_ACCT_PW')`
+- **WHEN** `build_provider_config()` executes with `TBANK_TEST_ACCT_PW` set
+- **THEN** it MUST return `{'terminal_key': 'TermFromAccount', 'password': ..., ...}` without storing plaintext secrets.

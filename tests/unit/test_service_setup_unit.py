@@ -131,7 +131,10 @@ def test_save_service_config_preserves_comments_no_wipe_and_rejects_injection(tm
     eff = read_effective_service_config(env_file)
     assert eff['ROBOKASSA_MERCHANT_LOGIN'] == 'rk_from_env'
     assert eff['WEBAPP_URL'] == 'https://shop.example/marketplace/'
-    assert len(SERVICE_SECTIONS) == 10
+    assert len(SERVICE_SECTIONS) == 12
+    section_keys = {sec.key for sec in SERVICE_SECTIONS}
+    assert 'tbank' in section_keys
+    assert 'yandex_delivery' in section_keys
 
 
 def test_fernet_key_and_encrypted_vault_roundtrip(tmp_path):
@@ -189,6 +192,15 @@ def test_all_service_checks_offline_and_redacted(demo_django_env):
         'RUSSIAN_POST_FROM_INDEX': '360000',
         'OZON_DELIVERY_CLIENT_ID': 'oz_id',
         'OZON_DELIVERY_CLIENT_SECRET': 'oz_secret',
+        'TBANK_TERMINAL_KEY': '1234567890DEMO',
+        'TBANK_PASSWORD': 'tb_super_password',
+        'TBANK_IS_TEST': 'true',
+        'TBANK_MULTICALC_ENABLED': 'true',
+        'TBANK_TAXATION': 'usn_income',
+        'YANDEX_DELIVERY_TOKEN': 'yd_oauth_secret_token',
+        'YANDEX_DELIVERY_SOURCE_STATION_ID': 'station-001',
+        'YANDEX_DELIVERY_TEST': 'true',
+        'YANDEX_DELIVERY_WEBHOOK_SECRET': 'yd_wh_secret',
         'EMAIL_PROVIDER': 'django',
         'EMAIL_HOST': 'smtp.example.com',
         'EMAIL_PORT': '587',
@@ -241,6 +253,8 @@ def test_all_service_checks_offline_and_redacted(demo_django_env):
         assert results['cdek'].ok is True
         assert results['russian_post'].ok is True
         assert results['ozon_delivery'].ok is True
+        assert results['tbank'].ok is True
+        assert results['yandex_delivery'].ok is True
         assert results['email'].ok is True
         assert results['database'].ok is True
         assert results['django_deploy'].ok is True
@@ -264,6 +278,18 @@ def test_all_service_checks_offline_and_redacted(demo_django_env):
 
     # Prodamus skipped when disabled
     assert run_service_check('prodamus', {'PRODAMUS_ENABLED': 'false'}).status == 'skipped'
+    # Phase 3 IE/LLC integrations skipped when keys absent
+    assert run_service_check('tbank', {}).status == 'skipped'
+    assert run_service_check('yandex_delivery', {}).status == 'skipped'
+    # Yandex Delivery redacts token on failure
+    with patch(
+        'market_base.django_app.service_tools.requests.post',
+        side_effect=RuntimeError('Denied bearer yd_oauth_secret_token'),
+    ):
+        bad_yd = run_service_check('yandex_delivery', cfg)
+        assert bad_yd.ok is False
+        assert 'yd_oauth_secret_token' not in bad_yd.message
+        assert '****' in bad_yd.message
     # Console email ok
     assert run_service_check('email', {'EMAIL_PROVIDER': 'console'}).ok is True
     # Unknown check key rejected
@@ -275,7 +301,9 @@ def test_webhooks_checklist_deploy_steps_and_restart_safety(demo_django_env, tmp
     del demo_django_env
     urls = build_webhook_urls('https://shop.example/marketplace/')
     assert any('/api/webhooks/payment/robokassa/' in u['url'] for u in urls)
+    assert any('/api/webhooks/payment/tbank/' in u['url'] for u in urls)
     assert any('/api/webhooks/delivery/cdek/' in u['url'] for u in urls)
+    assert any('/api/webhooks/delivery/yandex_delivery/' in u['url'] for u in urls)
     assert build_webhook_urls('') == []
 
     # Reject HTTP webhook registration

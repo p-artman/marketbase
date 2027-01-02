@@ -9,7 +9,8 @@ from typing import Any
 
 from market_base.delivery.protocol import DeliveryProvider
 
-# Boxberry standalone PVZ network closed on 2025-10-01; excluded from default active list.
+# Boxberry standalone PVZ network closed on 2025-10-01 and was removed in Phase 3;
+# Yandex Delivery B2B API supersedes it for IE/LLC contracts.
 DEFAULT_ENABLED_DELIVERY_PROVIDERS: tuple[str, ...] = (
     'cdek',
     'russian_post',
@@ -20,8 +21,8 @@ DELIVERY_PROVIDER_LABELS: dict[str, str] = {
     'cdek': 'СДЭК',
     'russian_post': 'Почта России',
     'ozon_delivery': 'Ozon Доставка',
+    'yandex_delivery': 'Яндекс Доставка (ИП/ООО)',
     'fivepost': '5Post',
-    'boxberry': 'Boxberry (устарел)',
     'fake': 'Fake',
 }
 
@@ -29,8 +30,8 @@ DELIVERY_PROVIDER_COUNTRIES: dict[str, tuple[str, ...]] = {
     'cdek': ('RU', 'BY'),
     'russian_post': ('RU', 'BY'),
     'ozon_delivery': ('RU',),
+    'yandex_delivery': ('RU',),
     'fivepost': ('RU',),
-    'boxberry': ('RU',),
     'fake': ('RU', 'BY'),
 }
 
@@ -40,9 +41,12 @@ _ALIASES: dict[str, str] = {
     'russian-post': 'russian_post',
     'ozon': 'ozon_delivery',
     'ozon-delivery': 'ozon_delivery',
+    'yandex': 'yandex_delivery',
+    'yandex-delivery': 'yandex_delivery',
+    'ya_delivery': 'yandex_delivery',
 }
 
-_DEPRECATED_PROVIDERS: frozenset[str] = frozenset({'boxberry'})
+_DEPRECATED_PROVIDERS: frozenset[str] = frozenset()
 
 _override: DeliveryProvider | None = None
 _provider_cache: dict[str, DeliveryProvider] = {}
@@ -67,16 +71,16 @@ def _build_ozon_delivery(**config: Any) -> DeliveryProvider:
     return OzonDeliveryProvider(**config)
 
 
+def _build_yandex_delivery(**config: Any) -> DeliveryProvider:
+    from market_base.delivery.yandex_delivery import YandexDeliveryProvider
+
+    return YandexDeliveryProvider(**config)
+
+
 def _build_fivepost(**config: Any) -> DeliveryProvider:
     from market_base.delivery.fivepost import FivePostProvider
 
     return FivePostProvider(**config)
-
-
-def _build_boxberry(**config: Any) -> DeliveryProvider:
-    from market_base.delivery.boxberry import BoxberryProvider
-
-    return BoxberryProvider(**config)
 
 
 def _build_fake(**config: Any) -> DeliveryProvider:
@@ -90,8 +94,8 @@ _DELIVERY_REGISTRY: dict[str, Callable[..., DeliveryProvider]] = {
     'cdek': _build_cdek,
     'russian_post': _build_russian_post,
     'ozon_delivery': _build_ozon_delivery,
+    'yandex_delivery': _build_yandex_delivery,
     'fivepost': _build_fivepost,
-    'boxberry': _build_boxberry,
     'fake': _build_fake,
 }
 

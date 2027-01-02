@@ -1,4 +1,4 @@
-"""Unit tests for market_base.delivery (protocol, factory, fake, boxberry, fivepost, cdek, schedule)."""
+"""Unit tests for market_base.delivery (protocol, factory, fake, yandex_delivery, fivepost, cdek, schedule)."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from market_base.core.types import Address, Parcel
-from market_base.delivery.boxberry import BoxberryProvider
+from market_base.delivery.yandex_delivery import YandexDeliveryProvider
 from market_base.delivery.cdek import CdekError, CdekProvider
 from market_base.delivery.factory import (
     get_available_providers,
@@ -59,17 +59,20 @@ def test_factory_and_fake_delivery_provider():
     assert len(fake.get_pickup_points('Москва')) == 2
 
 
-def test_boxberry_and_fivepost_offline_fallbacks(monkeypatch):
-    monkeypatch.delenv('BOXBERRY_TOKEN', raising=False)
-    bb = BoxberryProvider(token='')
-    origin, dest, parcels = _addrs()
-    assert bb.autocomplete_cities('моск')
-    assert bb.get_pickup_points('Москва')
-    assert bb.calculate_rates(from_address=origin, to_address=dest, parcels=parcels)
-    bb_ship = bb.create_shipment(order_ref='2', rate_id='bb-1', recipient=dest, parcels=parcels)
-    assert bb_ship.provider == 'boxberry'
-    assert bb.track(bb_ship.tracking_number).tracking_number == bb_ship.tracking_number
+def test_yandex_delivery_and_fivepost_offline_fallbacks(monkeypatch):
+    monkeypatch.delenv('YANDEX_DELIVERY_TOKEN', raising=False)
+    assert 'boxberry' not in get_available_providers()
+    assert 'boxberry' not in get_available_providers(include_deprecated=True)
+    assert 'yandex_delivery' in get_available_providers(include_deprecated=True)
+    with pytest.raises(ValueError):
+        get_delivery_provider('boxberry')
 
+    yd = YandexDeliveryProvider(token='')
+    assert yd.autocomplete_cities('моск')
+    pts = yd.get_pickup_points('Нальчик')
+    assert pts and pts[0]['code'].startswith('YD_') and isinstance(pts[0]['lat'], float)
+
+    origin, dest, parcels = _addrs()
     fp = FivePostProvider(base_url='https://api.fivepost.example/')
     assert fp.autocomplete_cities('моск')
     assert fp.get_pickup_points('Москва')

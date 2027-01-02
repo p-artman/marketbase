@@ -7,7 +7,7 @@ from decimal import Decimal
 import pytest
 
 from market_base.core.types import Address, Parcel
-from market_base.delivery.boxberry import BoxberryProvider
+from market_base.delivery.yandex_delivery import YandexDeliveryProvider
 from market_base.delivery.cdek import CdekProvider
 from market_base.delivery.factory import get_available_providers, get_delivery_provider
 from market_base.delivery.fake import FakeDeliveryProvider
@@ -157,10 +157,10 @@ def test_fake_autocomplete_and_pvz():
     assert points[0]['code'] == 'PVZ1'
 
 
-def test_boxberry_provider():
-    provider = BoxberryProvider()
+def test_yandex_delivery_provider():
+    provider = YandexDeliveryProvider(token='')
     assert isinstance(provider, DeliveryProvider)
-    assert provider.name == 'boxberry'
+    assert provider.name == 'yandex_delivery'
 
     cities = provider.autocomplete_cities('Наль')
     assert len(cities) >= 1
@@ -169,23 +169,7 @@ def test_boxberry_provider():
     points = provider.get_pickup_points('Нальчик')
     assert len(points) >= 2
     assert any('Кулиева' in p['address'] for p in points)
-
-    # Calculate rates to PVZ
-    rates_pvz = provider.calculate_rates(
-        from_address=Address(city='Москва', address_line='Склад'),
-        to_address=Address(city='Нальчик', address_line='ПВЗ Boxberry [BB_NLCH2]: пр-т Кулиева, 10'),
-        parcels=[Parcel(weight_grams=500)],
-    )
-    assert len(rates_pvz) == 1
-    assert rates_pvz[0].rate_id == 'boxberry-pvz'
-
-    # Calculate rates to door address
-    rates_door = provider.calculate_rates(
-        from_address=Address(city='Москва', address_line='Склад'),
-        to_address=Address(city='Нальчик', address_line='ул. Ленина, 15'),
-        parcels=[Parcel(weight_grams=500)],
-    )
-    assert len(rates_door) == 2
+    assert all(p['code'].startswith('YD_') for p in points)
 
 
 def test_fivepost_provider():
@@ -215,16 +199,19 @@ def test_delivery_factory_multi_provider():
     assert 'cdek' in available
     assert 'russian_post' in available
     assert 'ozon_delivery' in available
-    # Boxberry is deprecated and excluded from the active default list
+    # Boxberry was removed in Phase 3 after closing on 2025-10-01; Yandex Delivery supersedes it.
     assert 'boxberry' not in available
-    assert 'boxberry' in get_available_providers(include_deprecated=True)
+    assert 'boxberry' not in get_available_providers(include_deprecated=True)
+    assert 'yandex_delivery' in get_available_providers(include_deprecated=True)
 
     cdek = get_delivery_provider('cdek')
     assert isinstance(cdek, CdekProvider)
 
-    bb = get_delivery_provider('boxberry')
-    assert isinstance(bb, BoxberryProvider)
-    assert bb.deprecated is True
+    with pytest.raises(ValueError):
+        get_delivery_provider('boxberry')
+
+    yd = get_delivery_provider('yandex_delivery')
+    assert isinstance(yd, YandexDeliveryProvider)
 
     fp = get_delivery_provider('fivepost')
     assert isinstance(fp, FivePostProvider)

@@ -32,7 +32,7 @@ from dataclasses import dataclass, field
 from decimal import Decimal, ROUND_HALF_UP
 from typing import Any, Callable, Mapping, Optional, Protocol, Sequence, runtime_checkable
 
-from market_base.core.tax import validate_buyer_for_tax_regime
+from market_base.core.tax import TaxRegime, validate_buyer_for_tax_regime
 from market_base.payments.factory import get_payment_provider
 from market_base.payments.protocol import (
     PaymentProvider,
@@ -45,9 +45,12 @@ from market_base.payments.receipts import (
     NpdIncomeRegistrar,
     NpdReceiptStrategy,
     ReceiptData,
+    ReceiptItemData,
+    SupplierInfo,
     get_receipt_strategy,
 )
 from market_base.payments.splitting import OrderSellerPart
+from market_base.payments.tbank import is_tbank_multicalc_enabled
 
 YOOKASSA_MAX_RECEIPTS_PER_PAYMENT = 50
 
@@ -344,17 +347,28 @@ class SplitPaymentsRouting:
         platform_fee_resolver: Optional[Callable[[OrderSellerPart], Optional[Decimal]]] = None,
         npd_registrar: Optional[NpdIncomeRegistrar] = None,
         vat_code_map: Optional[Mapping[str, int]] = None,
+        agency_mode: bool = False,
+        agent_type: str = 'commissioner',
+        platform_tax_regime: Optional[TaxRegime | str] = None,
+        payment_method_hint: Optional[str] = None,
     ) -> None:
         self._platform_provider = platform_provider
         self._enabled = enabled
         self._platform_fee_resolver = platform_fee_resolver
         self._npd_registrar = npd_registrar
         self._vat_code_map = vat_code_map
+        self._agency_mode = bool(agency_mode)
+        self._agent_type = str(agent_type or 'commissioner').strip().lower()
+        self._platform_tax_regime = platform_tax_regime
+        self._payment_method_hint = payment_method_hint
 
     @property
     def enabled(self) -> bool:
         if self._enabled is not None:
             return self._enabled
+        prov = self._platform_provider
+        if prov is not None and getattr(prov, 'name', '') == 'tbank':
+            return is_tbank_multicalc_enabled()
         return _is_split_payments_enabled()
 
     @property
@@ -364,16 +378,24 @@ class SplitPaymentsRouting:
     def _ensure_enabled(self) -> None:
         if not self.enabled:
             raise SplitPaymentsDisabledError(
-                'SplitPaymentsRouting выключена по умолчанию. Для сплитования ЮKassa требуется '
-                'договор площадки-юрлица (ООО) или ИП с ЮKassa и включение флага '
-                'YOOKASSA_SPLIT_PAYMENTS_ENABLED=true.'
+                'SplitPaymentsRouting выключена по умолчанию. Для сплитования ЮKassa/Т-Кассы требуется '
+                'договор площадки-юрлица (ООО) или ИП и включение флага '
+                'YOOKASSA_SPLIT_PAYMENTS_ENABLED=true или TBANK_MULTICALC_ENABLED=true.'
             )
 
-    @staticmethod
-    def _seller_account_id(part: OrderSellerPart) -> str:
+    def _seller_account_id(self, part: OrderSellerPart) -> str:
         seller = part.seller
+        prov_name = str(getattr(self._platform_provider, 'name', '') or '').strip().lower()
         account_id = ''
-        if seller is not None:
+        if prov_name == 'tbank':
+            account_id = str(getattr(part, 'tbank_shop_code', '') or '').strip()
+            if not account_id and seller is not None:
+                account_id = str(getattr(seller, 'tbank_shop_code', '') or '').strip()
+                if not account_id and hasattr(seller, 'get_payment_account'):
+                    acct = seller.get_payment_account('tbank')
+                    if acct is not None:
+                        account_id = str(getattr(acct, 'merchant_id', '') or '').strip()
+        if not account_id and seller is not None:
             if hasattr(seller, 'get_yookassa_account_id'):
                 account_id = seller.get_yookassa_account_id()
             else:
@@ -383,10 +405,84 @@ class SplitPaymentsRouting:
                 ).strip()
         if not account_id:
             raise ValueError(
-                f'Для сплитования ЮKassa у продавца {part.seller_name!r} (id={part.seller_id}) '
-                'должен быть задан account_id (yookassa_account_id или yookassa_shop_id).'
+                f'Для сплитования у продавца {part.seller_name!r} (id={part.seller_id}) '
+                'должен быть задан account_id (tbank_shop_code / yookassa_account_id / yookassa_shop_id).'
             )
         return account_id
+
+    def _build_agency_receipt(self, parts: Sequence[OrderSellerPart]) -> Optional[ReceiptData]:
+        fz54_strategy = Fz54ReceiptStrategy(vat_code_map=self._vat_code_map)
+        all_items: list[ReceiptItemData] = []
+        customer: Optional[dict[str, str]] = None
+        currency = parts[0].currency
+        platform_tsc: Optional[int] = None
+        if self._platform_tax_regime is not None:
+            platform_tsc = TaxRegime.from_value(self._platform_tax_regime).tax_system_code
+
+        for part in parts:
+            part_supplier = SupplierInfo(
+                name=part.seller_name,
+                phone=part.seller_phone or (
+                    str(getattr(part.seller, 'contact_phone', '') or '') if part.seller is not None else ''
+                ),
+                inn=part.seller_inn,
+            )
+            if part.tax_regime.requires_fz54_receipt:
+                part_receipt = fz54_strategy.build(
+                    part,
+                    agent_type=part.agent_type or self._agent_type,
+                    supplier_info=part_supplier if part_supplier.has_data else None,
+                )
+                if customer is None:
+                    customer = part_receipt.customer
+                if platform_tsc is None:
+                    platform_tsc = part_receipt.tax_system_code
+                all_items.extend(part_receipt.items)
+            else:
+                if customer is None:
+                    from market_base.payments.receipts import validate_real_customer_contact
+
+                    customer = validate_real_customer_contact(
+                        part.customer_email or None,
+                        part.customer_phone or None,
+                    )
+                for it in part.items:
+                    all_items.append(
+                        ReceiptItemData(
+                            description=it.description[:128],
+                            quantity=Decimal(str(it.quantity)),
+                            unit_price=_quantize(it.unit_price),
+                            currency=part.currency,
+                            vat_code=1,
+                            payment_subject=it.payment_subject,
+                            payment_mode='full_payment',
+                            agent_type=part.agent_type or self._agent_type,
+                            supplier_info=part_supplier if part_supplier.has_data else None,
+                        )
+                    )
+                if _quantize(part.shipping_amount) > Decimal('0.00'):
+                    all_items.append(
+                        ReceiptItemData(
+                            description=(part.shipping_description or 'Доставка')[:128],
+                            quantity=Decimal('1'),
+                            unit_price=_quantize(part.shipping_amount),
+                            currency=part.currency,
+                            vat_code=1,
+                            payment_subject='service',
+                            payment_mode='full_payment',
+                            agent_type=part.agent_type or self._agent_type,
+                            supplier_info=part_supplier if part_supplier.has_data else None,
+                        )
+                    )
+
+        if not all_items or customer is None:
+            return None
+        return ReceiptData(
+            customer=customer,
+            items=all_items,
+            tax_system_code=platform_tsc if platform_tsc is not None else 2,
+            currency=currency,
+        )
 
     def create_payments(
         self,
@@ -403,8 +499,9 @@ class SplitPaymentsRouting:
 
         order_id = str(getattr(order, 'pk', None) or getattr(order, 'id', '') or parts[0].order_id)
         currency = parts[0].currency
+        prov_name = str(getattr(self.platform_provider, 'name', '') or '').strip().lower()
 
-        # Validate all receipts & transfers BEFORE calling YooKassa API
+        # Validate all receipts & transfers BEFORE calling payment provider API
         fz54_count = 0
         transfers: list[dict[str, Any]] = []
         total_amount = Decimal('0.00')
@@ -412,7 +509,10 @@ class SplitPaymentsRouting:
         for part in parts:
             validate_buyer_for_tax_regime(part.buyer_type, part.tax_regime)
             if part.tax_regime.requires_fz54_receipt:
-                Fz54ReceiptStrategy(vat_code_map=self._vat_code_map).build(part)
+                Fz54ReceiptStrategy(vat_code_map=self._vat_code_map).build(
+                    part,
+                    agent_type=(part.agent_type or self._agent_type) if self._agency_mode else None,
+                )
                 fz54_count += 1
 
             account_id = self._seller_account_id(part)
@@ -440,28 +540,39 @@ class SplitPaymentsRouting:
                 f'(запрошено: {fz54_count}).'
             )
 
+        agency_receipt = self._build_agency_receipt(parts) if self._agency_mode else None
         idem_key = build_idempotency_key(order_id, 'split', attempt)
         meta = {str(k): str(v) for k, v in (metadata or {}).items()}
         meta.update({'order_id': order_id, 'routing_mode': 'split'})
 
-        created = self.platform_provider.create_split_payment(
-            amount=total_amount,
-            currency=currency,
-            description=f'Заказ #{order_id}',
-            return_url=return_url,
-            transfers=transfers,
-            metadata=meta,
-            idempotency_key=idem_key,
-            order_id=order_id,
-            attempt=attempt,
-        )
+        split_kwargs: dict[str, Any] = {
+            'amount': total_amount,
+            'currency': currency,
+            'description': f'Заказ #{order_id}',
+            'return_url': return_url,
+            'transfers': transfers,
+            'metadata': meta,
+            'idempotency_key': idem_key,
+            'order_id': order_id,
+            'attempt': attempt,
+        }
+        if agency_receipt is not None:
+            split_kwargs['receipt'] = agency_receipt
+        if self._payment_method_hint:
+            split_kwargs['payment_method_hint'] = self._payment_method_hint
+
+        created = self.platform_provider.create_split_payment(**split_kwargs)
 
         for part in parts:
             part.payment_id = created.payment_id
             part.payment_url = created.confirmation_url
             part.idempotency_key = created.idempotency_key or idem_key
             part.attempt = attempt
-            part.receipt_status = 'pending' if part.tax_regime.requires_fz54_receipt else 'not_required'
+            part.receipt_status = (
+                'pending'
+                if (part.tax_regime.requires_fz54_receipt or agency_receipt is not None)
+                else 'not_required'
+            )
 
         step = PaymentLinkStep(
             step_number=1,
@@ -475,8 +586,9 @@ class SplitPaymentsRouting:
             confirmation_url=created.confirmation_url,
             idempotency_key=created.idempotency_key or idem_key,
             tax_regime='mixed' if len({p.tax_regime for p in parts}) > 1 else parts[0].tax_regime.value,
-            receipt_required=fz54_count > 0,
+            receipt_required=fz54_count > 0 or agency_receipt is not None,
             button_text=f'Оплатить заказ ({total_amount} ₽)',
+            provider=str(getattr(created, 'provider', '') or prov_name),
         )
 
         return PaymentRoutingResult(
@@ -522,7 +634,10 @@ class SplitPaymentsRouting:
                 continue
 
             account_id = self._seller_account_id(part)
-            receipt_data = fz54_strategy.build(part)
+            receipt_data = fz54_strategy.build(
+                part,
+                agent_type=(part.agent_type or self._agent_type) if self._agency_mode else None,
+            )
             idem_key = f'receipt:{payment_id}:{part.part_id}:{receipt_type}:{attempt}'
             created = self.platform_provider.create_receipt(
                 receipt_data,

@@ -1,7 +1,7 @@
 # Delivery Providers & Dispatch Schedule Specification
 
 ## Purpose
-Defines the `DeliveryProvider` protocol, provider registry/factory, offline `FakeDeliveryProvider`, `CdekProvider` (API v2 with pooled HTTP session and TTL cache), deprecated `BoxberryProvider`, `FivePostProvider`, and `DispatchSchedule` timeline calculations.
+Defines the `DeliveryProvider` protocol, provider registry/factory, offline `FakeDeliveryProvider`, `CdekProvider` (API v2 with pooled HTTP session and TTL cache), `RussianPostProvider`, `OzonDeliveryProvider`, `YandexDeliveryProvider` (NDD B2B API for IE/LLC replacing retired `BoxberryProvider`), `FivePostProvider`, and `DispatchSchedule` timeline calculations.
 
 ## Requirements
 
@@ -26,13 +26,21 @@ The package MUST define `DeliveryRate`, `Shipment`, `TrackingInfo`, and runtime-
 - **WHEN** `CdekProvider` performs a request
 - **THEN** it MUST raise `CdekError`.
 
-### Requirement: Boxberry Deprecation and FivePost Fallback Adapters
-`BoxberryProvider` MUST remain callable with deprecation warning logging while `FivePostProvider` supports `FIVEPOST_BASE_URL` and deterministic fallback rates, pickup points, city autocomplete, shipment creation, and tracking.
+### Requirement: Boxberry Removal and FivePost Fallback Adapter
+Retired `BoxberryProvider` (network closed `2025-10-01`) MUST be cleanly removed from `market_base.delivery` and the delivery registry (`get_available_providers(include_deprecated=True)` MUST NOT include `'boxberry'` and `get_delivery_provider('boxberry')` MUST raise `ValueError`). `FivePostProvider` MUST support `FIVEPOST_BASE_URL` and deterministic fallback rates, pickup points, city autocomplete, shipment creation, and tracking.
 
-#### Scenario: Offline fallback responses satisfy DeliveryProvider
-- **GIVEN** `BoxberryProvider` (without live token) and `FivePostProvider`
-- **WHEN** `autocomplete_cities`, `get_pickup_points`, `calculate_rates`, `create_shipment`, and `track` are invoked
-- **THEN** each method MUST return structured data matching `DeliveryProvider` types.
+#### Scenario: Boxberry is unavailable while FivePost satisfies DeliveryProvider
+- **GIVEN** the delivery registry and `FivePostProvider`
+- **WHEN** `get_delivery_provider('boxberry')` is called and `FivePostProvider` fallback methods are invoked
+- **THEN** `get_delivery_provider('boxberry')` MUST raise `ValueError` and `FivePostProvider` MUST return structured `DeliveryProvider` responses.
+
+### Requirement: Yandex Delivery B2B Platform Adapter (IE/LLC)
+`YandexDeliveryProvider` (`yandex_delivery`, aliases `yandex`, `yandex-delivery`, `ya_delivery`) MUST target `https://b2b-authproxy.taxi.yandex.net/api/b2b/platform/` in production and `https://b2b.taxi.tst.yandex.net/api/b2b/platform/` in sandbox with Bearer OAuth auth. It MUST restrict destinations to `RU`, implement `pickup-points/list` (with offline `YD_*` float `lat`/`lon` fallback), `offers/create`, `offers/confirm`, `request/info`, `request/cancel`, `request/generate-labels`, and `ORDER_STATUS_UPDATED` webhook verification (shared secret, Bearer, HS256 JWT, or HMAC-SHA256) raising `DeliveryWebhookVerificationError` on invalid credentials.
+
+#### Scenario: Yandex Delivery full lifecycle and webhook verification
+- **GIVEN** `YandexDeliveryProvider` with Bearer token and `webhook_secret`
+- **WHEN** pickup points, offers, confirmation, tracking, label download, cancellation, and `ORDER_STATUS_UPDATED` webhook parsing execute
+- **THEN** requests MUST use Bearer auth against the configured prod/sandbox host, valid HS256 JWT/HMAC/secret webhooks MUST normalize statuses, and expired JWT or wrong HMAC MUST raise `DeliveryWebhookVerificationError`.
 
 ### Requirement: Seller Dispatch Schedule Timeline Computation
 `DispatchSchedule` MUST shift weekend orders to the next working day and apply dispatch offset days to every `DeliveryRate` via `apply_to_rate()` producing a `DeliveryTimeline`.
@@ -42,8 +50,8 @@ The package MUST define `DeliveryRate`, `Shipment`, `TrackingInfo`, and runtime-
 - **WHEN** `calculate_timeline()` is called for a Saturday order
 - **THEN** the dispatch date MUST fall on the next working day and `apply_to_rate()` MUST attach the computed timeline.
 
-### Requirement: Dynamic Delivery Registry and Deprecated Boxberry Exclusion
-`market_base.delivery.factory` MUST expose `get_enabled_delivery_providers()`, `register_delivery_provider()`, and `get_available_providers()` excluding deprecated `boxberry` by default (`DEFAULT_ENABLED_DELIVERY_PROVIDERS = ('cdek', 'russian_post', 'ozon_delivery')`) and filtering by `country_code`.
+### Requirement: Dynamic Delivery Registry and Retired Boxberry Exclusion
+`market_base.delivery.factory` MUST expose `get_enabled_delivery_providers()`, `register_delivery_provider()`, and `get_available_providers()` excluding retired `boxberry` everywhere (`DEFAULT_ENABLED_DELIVERY_PROVIDERS = ('cdek', 'russian_post', 'ozon_delivery')`) and filtering by `country_code`.
 
 #### Scenario: Country filter excludes RF-only carriers for Belarus
 - **GIVEN** `ENABLED_DELIVERY_PROVIDERS='cdek,russian_post,ozon_delivery'`

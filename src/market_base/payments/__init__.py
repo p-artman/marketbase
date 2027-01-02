@@ -28,6 +28,7 @@ from market_base.payments.prodamus import (
     is_prodamus_enabled,
 )
 from market_base.payments.receipts import (
+    VALID_AGENT_TYPES,
     Fz54ReceiptStrategy,
     ManualNpdRegistrar,
     MoyNalogStubRegistrar,
@@ -39,6 +40,7 @@ from market_base.payments.receipts import (
     ReceiptData,
     ReceiptItemData,
     ReceiptStrategy,
+    SupplierInfo,
     get_receipt_strategy,
     validate_real_customer_contact,
 )
@@ -65,6 +67,16 @@ from market_base.payments.splitting import (
     split_order_by_seller,
     update_order_status_from_parts,
 )
+from market_base.payments.tbank import (
+    DEFAULT_TBANK_VAT_MAP,
+    TBANK_API_BASE_URL,
+    TBANK_TEST_API_BASE_URL,
+    TBankError,
+    TBankKassaProvider,
+    compute_tbank_token,
+    is_tbank_multicalc_enabled,
+    resolve_tbank_tax,
+)
 from market_base.payments.yookassa import (
     VALID_TAX_MODES,
     YOOKASSA_WEBHOOK_IP_NETWORKS,
@@ -72,8 +84,12 @@ from market_base.payments.yookassa import (
 )
 
 __all__ = [
+    'DEFAULT_TBANK_VAT_MAP',
     'PAYMENT_PROVIDER_LABELS',
     'ROBOKASSA_WEBHOOK_IP_NETWORKS',
+    'TBANK_API_BASE_URL',
+    'TBANK_TEST_API_BASE_URL',
+    'VALID_AGENT_TYPES',
     'VALID_TAX_MODES',
     'YOOKASSA_MAX_RECEIPTS_PER_PAYMENT',
     'YOOKASSA_WEBHOOK_IP_NETWORKS',
@@ -109,6 +125,9 @@ __all__ = [
     'SplitPaymentsDisabledError',
     'SplitPaymentsRouting',
     'SplitTransfer',
+    'SupplierInfo',
+    'TBankError',
+    'TBankKassaProvider',
     'WebhookEvent',
     'WebhookVerificationError',
     'YooKassaProvider',
@@ -116,14 +135,17 @@ __all__ = [
     'cancel_order_part',
     'clear_payment_provider_cache',
     'compute_order_status_from_parts',
+    'compute_tbank_token',
     'get_default_payment_provider_name',
     'get_enabled_payment_providers',
     'get_payment_provider',
     'get_payment_routing',
     'get_receipt_strategy',
     'is_prodamus_enabled',
+    'is_tbank_multicalc_enabled',
     'refund_order_part',
     'register_payment_provider',
+    'resolve_tbank_tax',
     'set_payment_provider',
     'split_order_by_seller',
     'update_order_status_from_parts',

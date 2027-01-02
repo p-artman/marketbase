@@ -238,7 +238,7 @@ class AbstractWarehouse(models.Model):
         default=list,
         blank=True,
         verbose_name='Службы доставки склада',
-        help_text='Список подключенных служб доставки: cdek, boxberry, fivepost',
+        help_text='Список подключенных служб доставки: cdek, russian_post, ozon_delivery, yandex_delivery, fivepost',
     )
     is_default = models.BooleanField(default=False, verbose_name='Основной склад по умолчанию')
     is_active = models.BooleanField(default=True, verbose_name='Активен')
@@ -1089,6 +1089,18 @@ class AbstractSellerPaymentAccount(models.Model):
             return {
                 'shop_url': shop_url,
                 'secret_key': secret_key,
+                **extra,
+            }
+
+        if prov == 'tbank':
+            password = (
+                str(primary.get('password') or primary.get('secret_key') or '')
+                if isinstance(primary, dict)
+                else str(primary)
+            )
+            return {
+                'terminal_key': self.merchant_id,
+                'password': password,
                 **extra,
             }
 
