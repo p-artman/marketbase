@@ -514,3 +514,119 @@ def test_launcher_check_only_port_in_use_admin_prompt_and_data_dir(tmp_path, cap
         )
         assert res.returncode == 0, res.stderr or res.stdout
         assert 'Check OK' in res.stdout
+
+
+@override_settings(
+    ROOT_URLCONF='demo_project.urls',
+    MIDDLEWARE=[
+        'django.middleware.security.SecurityMiddleware',
+        'django.contrib.sessions.middleware.SessionMiddleware',
+        'django.middleware.common.CommonMiddleware',
+        'django.middleware.csrf.CsrfViewMiddleware',
+        'django.contrib.auth.middleware.AuthenticationMiddleware',
+        'django.contrib.messages.middleware.MessageMiddleware',
+    ],
+)
+def test_tools_hub_unified_light_dark_auto_css_tokens_and_contrast_scoping(
+    tools_hub_users,
+    tmp_path,
+    monkeypatch,
+):
+    """All Tools Hub pages and /admin/ banner define Light/Dark/Auto tokens and override Django dark mode leaks."""
+    _, su = tools_hub_users
+    monkeypatch.setenv('MARKETBASE_ENV_FILE', str(tmp_path / '.env'))
+    monkeypatch.setenv('MARKETBASE_DB_BACKUP_DIR', str(tmp_path / 'backups'))
+
+    c = Client()
+    c.force_login(su)
+
+    # Ensure demo records table is rendered on ?tab=demo
+    seed_safe_demo_records()
+
+    legacy_inline_colors = (
+        'color: #1e1b4b',
+        'color: #334155',
+        'color: #64748b',
+        'color: #475569',
+        'color: #1f2430',
+        'color:#1e1b4b',
+        'color:#334155',
+        'color:#64748b',
+        'color:#475569',
+    )
+
+    idx_html = c.get('/admin/').content.decode('utf-8')
+    assert 'id="mb-admin-hub-banner"' in idx_html
+    assert 'html[data-theme="light"]' in idx_html
+    assert 'html[data-theme="dark"]' in idx_html
+    assert '@media (prefers-color-scheme: dark)' in idx_html
+    assert 'html[data-theme="auto"]' in idx_html
+    assert 'html:not([data-theme="light"])' in idx_html
+    assert '#mb-admin-hub-banner a.mb-banner-btn:link' in idx_html
+    assert '#mb-admin-hub-banner a.mb-banner-btn:visited' in idx_html
+    for bad in legacy_inline_colors:
+        assert bad not in idx_html
+
+    routes = (
+        reverse('admin:market_base_seller_wizard'),
+        f"{reverse('admin:market_base_seller_wizard')}?tab=demo",
+        reverse('admin:market_base_service_setup'),
+        reverse('admin:market_base_db_manager'),
+    )
+    for url in routes:
+        resp = c.get(url)
+        assert resp.status_code == 200
+        html = resp.content.decode('utf-8')
+
+        # Unified shell & main wrapper IDs for specificity above Django base.css a:not(...)
+        assert 'id="mb-hub-shell"' in html
+        assert 'id="mb-tools-main"' in html
+
+        # Light, Auto-Dark, and Dark mode token blocks
+        assert 'html[data-theme="light"]' in html
+        assert 'html[data-theme="dark"]' in html
+        assert '@media (prefers-color-scheme: dark)' in html
+        assert 'html[data-theme="auto"]' in html
+        assert 'html:not([data-theme="light"])' in html
+
+        # Core unified CSS custom properties
+        for token in (
+            '--mb-surface:',
+            '--mb-surface-alt:',
+            '--mb-fg:',
+            '--mb-fg-strong:',
+            '--mb-fg-muted:',
+            '--mb-table-head-bg:',
+            '--mb-table-row-bg:',
+            '--mb-table-row-alt-bg:',
+            '--mb-table-fg:',
+            '--mb-btn-sec-bg:',
+            '--mb-btn-sec-fg:',
+            '--mb-pill-link-bg:',
+            '--mb-pill-link-fg:',
+        ):
+            assert token in html, f'Missing token {token} on {url}'
+
+        # Explicit link & table contrast scoping (prevents pale-cyan-on-white & black-on-black)
+        assert '#mb-hub-shell a.mb-hub-tab:link' in html
+        assert '#mb-hub-shell a.mb-hub-tab:visited' in html
+        assert '#mb-hub-shell a.mb-hub-pill-link:link' in html
+        assert '#mb-tools-main a.mb-btn-secondary:link' in html
+        assert '#mb-tools-main a.mb-btn-secondary:visited' in html
+        assert '#mb-tools-main .mb-table tbody tr:nth-child(odd)' in html
+        assert '#mb-tools-main .mb-table tbody tr:nth-child(even)' in html
+        assert '#mb-tools-main .mb-table tbody td' in html
+
+        for bad in legacy_inline_colors:
+            assert bad not in html, f'Legacy light-only color {bad} leaked on {url}'
+
+    demo_html = c.get(f"{reverse('admin:market_base_seller_wizard')}?tab=demo").content.decode('utf-8')
+    assert DEMO_MARKER_TAG in demo_html
+    assert 'mb-table-scroll' in demo_html
+    assert 'mb-btn-danger-outline' in demo_html
+
+    svc_html = c.get(reverse('admin:market_base_service_setup')).content.decode('utf-8')
+    assert 'id="section-storefront-theme"' in svc_html
+    assert 'mb-svc-jump' in svc_html
+    assert '#mb-tools-main a.mb-svc-jump:link' in svc_html
+

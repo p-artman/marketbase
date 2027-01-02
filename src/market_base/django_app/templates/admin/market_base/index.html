@@ -1,25 +1,160 @@
 {% extends "admin/index.html" %}
 
+{% block extrastyle %}
+{{ block.super }}
+<style>
+  :root,
+  html[data-theme="light"] {
+    --mb-banner-bg: linear-gradient(135deg, #f5f3ff 0%, #f8fafc 100%);
+    --mb-banner-border: #c4b5fd;
+    --mb-banner-accent: #7c3aed;
+    --mb-banner-accent-hover: #6d28d9;
+    --mb-banner-accent-on: #ffffff;
+    --mb-banner-title: #0f172a;
+    --mb-banner-fg: #334155;
+    --mb-banner-sec-bg: #ffffff;
+    --mb-banner-sec-fg: #1e293b;
+    --mb-banner-sec-border: #a78bfa;
+    --mb-banner-sec-hover-bg: #ede9fe;
+    --mb-banner-sec-hover-fg: #5b21b6;
+    --mb-banner-code-bg: #e2e8f0;
+    --mb-banner-code-fg: #1e293b;
+    --mb-banner-code-border: #cbd5e1;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    html[data-theme="auto"],
+    html:not([data-theme="light"]) {
+      --mb-banner-bg: linear-gradient(135deg, #231e3b 0%, #1c2436 100%);
+      --mb-banner-border: #4c3f7a;
+      --mb-banner-accent: #7c3aed;
+      --mb-banner-accent-hover: #6d28d9;
+      --mb-banner-accent-on: #ffffff;
+      --mb-banner-title: #f8fafc;
+      --mb-banner-fg: #cbd5e1;
+      --mb-banner-sec-bg: #242a35;
+      --mb-banner-sec-fg: #f1f5f9;
+      --mb-banner-sec-border: #6d4fc2;
+      --mb-banner-sec-hover-bg: #312854;
+      --mb-banner-sec-hover-fg: #ede9fe;
+      --mb-banner-code-bg: #2b3240;
+      --mb-banner-code-fg: #f1f5f9;
+      --mb-banner-code-border: #434e62;
+    }
+  }
+
+  html[data-theme="dark"] {
+    --mb-banner-bg: linear-gradient(135deg, #231e3b 0%, #1c2436 100%);
+    --mb-banner-border: #4c3f7a;
+    --mb-banner-accent: #7c3aed;
+    --mb-banner-accent-hover: #6d28d9;
+    --mb-banner-accent-on: #ffffff;
+    --mb-banner-title: #f8fafc;
+    --mb-banner-fg: #cbd5e1;
+    --mb-banner-sec-bg: #242a35;
+    --mb-banner-sec-fg: #f1f5f9;
+    --mb-banner-sec-border: #6d4fc2;
+    --mb-banner-sec-hover-bg: #312854;
+    --mb-banner-sec-hover-fg: #ede9fe;
+    --mb-banner-code-bg: #2b3240;
+    --mb-banner-code-fg: #f1f5f9;
+    --mb-banner-code-border: #434e62;
+  }
+
+  #mb-admin-hub-banner {
+    margin: 0 0 20px 0;
+    padding: 16px 20px;
+    border: 1px solid var(--mb-banner-border);
+    border-left: 5px solid var(--mb-banner-accent);
+    border-radius: 10px;
+    background: var(--mb-banner-bg);
+    color: var(--mb-banner-fg);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: center;
+    justify-content: space-between;
+  }
+  #mb-admin-hub-banner .mb-banner-copy {
+    min-width: 240px;
+    flex: 1 1 360px;
+  }
+  #mb-admin-hub-banner .mb-banner-title {
+    display: block;
+    font-size: 15px;
+    color: var(--mb-banner-title);
+    margin-bottom: 4px;
+  }
+  #mb-admin-hub-banner .mb-banner-desc {
+    font-size: 13px;
+    line-height: 1.45;
+    color: var(--mb-banner-fg);
+  }
+  #mb-admin-hub-banner code {
+    background: var(--mb-banner-code-bg);
+    color: var(--mb-banner-code-fg);
+    border: 1px solid var(--mb-banner-code-border);
+    border-radius: 4px;
+    padding: 1px 5px;
+    font-size: 12px;
+  }
+  #mb-admin-hub-banner .mb-banner-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  #mb-admin-hub-banner a.mb-banner-btn:link,
+  #mb-admin-hub-banner a.mb-banner-btn:visited {
+    display: inline-block;
+    padding: 10px 15px;
+    border-radius: 8px;
+    background: var(--mb-banner-sec-bg);
+    color: var(--mb-banner-sec-fg);
+    border: 1px solid var(--mb-banner-sec-border);
+    text-decoration: none;
+    font-weight: 700;
+    font-size: 13px;
+    white-space: nowrap;
+    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  }
+  #mb-admin-hub-banner a.mb-banner-btn:hover,
+  #mb-admin-hub-banner a.mb-banner-btn:focus-visible {
+    background: var(--mb-banner-sec-hover-bg);
+    color: var(--mb-banner-sec-hover-fg);
+    text-decoration: none;
+    outline: none;
+  }
+  #mb-admin-hub-banner a.mb-banner-btn-primary:link,
+  #mb-admin-hub-banner a.mb-banner-btn-primary:visited {
+    background: var(--mb-banner-accent);
+    color: var(--mb-banner-accent-on);
+    border-color: var(--mb-banner-accent-hover);
+  }
+  #mb-admin-hub-banner a.mb-banner-btn-primary:hover,
+  #mb-admin-hub-banner a.mb-banner-btn-primary:focus-visible {
+    background: var(--mb-banner-accent-hover);
+    color: var(--mb-banner-accent-on);
+  }
+</style>
+{% endblock %}
+
 {% block content %}
 {% if request.user.is_active and request.user.is_superuser %}
-<div style="margin: 0 0 20px 0; padding: 16px 20px; border: 1px solid #ddd6fe; border-left: 5px solid #7c3aed; border-radius: 10px; background: linear-gradient(135deg, #f5f3ff 0%, #f8fafc 100%); color: #1f2430; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between;">
-  <div style="min-width: 240px; flex: 1 1 360px;">
-    <strong style="display: block; font-size: 15px; color: #1e1b4b; margin-bottom: 4px;">Помощник магазина: запуск, демо-режим, сервисы и база данных</strong>
-    <span style="font-size: 13px; color: #334155;">
+<div id="mb-admin-hub-banner">
+  <div class="mb-banner-copy">
+    <strong class="mb-banner-title">Помощник магазина: запуск, демо-режим, сервисы и база данных</strong>
+    <span class="mb-banner-desc">
       Пошаговый мастер нового продавца с живым чек-листом готовности, безопасные учебные демо-примеры (<code>[ДЕМО-МАСТЕР]</code>), маскированная настройка 12 секций интеграций (Telegram, MAX, YooKassa, Robokassa, Prodamus, Т-Касса, СДЭК, Почта РФ, Ozon, Яндекс Доставка, SMTP) и резервные копии БД.
     </span>
   </div>
-  <div style="display: flex; flex-wrap: wrap; gap: 8px;">
-    <a href="{% url 'admin:market_base_seller_wizard' %}"
-       style="display: inline-block; padding: 10px 15px; border-radius: 8px; background: #7c3aed; color: #ffffff; text-decoration: none; font-weight: 700; font-size: 13px; white-space: nowrap;">
+  <div class="mb-banner-actions">
+    <a href="{% url 'admin:market_base_seller_wizard' %}" class="mb-banner-btn mb-banner-btn-primary">
       Мастер продавца и демо-режим →
     </a>
-    <a href="{% url 'admin:market_base_service_setup' %}"
-       style="display: inline-block; padding: 10px 15px; border-radius: 8px; background: #ffffff; color: #1e1b4b; border: 1px solid #a78bfa; text-decoration: none; font-weight: 700; font-size: 13px; white-space: nowrap;">
+    <a href="{% url 'admin:market_base_service_setup' %}" class="mb-banner-btn">
       Настройка сервисов
     </a>
-    <a href="{% url 'admin:market_base_db_manager' %}"
-       style="display: inline-block; padding: 10px 15px; border-radius: 8px; background: #ffffff; color: #334155; border: 1px solid #94a3b8; text-decoration: none; font-weight: 700; font-size: 13px; white-space: nowrap;">
+    <a href="{% url 'admin:market_base_db_manager' %}" class="mb-banner-btn">
       База данных и перенос
     </a>
   </div>

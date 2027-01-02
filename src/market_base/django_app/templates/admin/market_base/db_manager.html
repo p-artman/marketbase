@@ -3,193 +3,110 @@
 {% block extrastyle %}
 {{ block.super }}
 <style>
-  .mb-db-wrap {
+  #mb-tools-main.mb-db-wrap {
     max-width: 1180px;
     margin: 0 auto;
     padding: 8px 0 36px 0;
-    color: var(--body-fg, #0f172a);
   }
-  .mb-db-lead {
+  #mb-tools-main .mb-db-lead {
     margin: 0 0 18px 0;
     font-size: 14px;
-    opacity: 0.85;
+    color: var(--mb-fg-muted);
+    line-height: 1.5;
   }
-  .mb-db-grid {
+  #mb-tools-main .mb-db-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
     gap: 16px;
     margin-bottom: 16px;
   }
-  .mb-db-card {
-    background: var(--darkened-bg, #ffffff);
-    border: 1px solid var(--border-color, #cbd5e1);
+  #mb-tools-main .mb-db-card {
+    background: var(--mb-surface);
+    border: 1px solid var(--mb-border);
     border-radius: 12px;
     padding: 18px 20px;
     box-sizing: border-box;
     min-width: 0;
+    color: var(--mb-fg);
   }
-  .mb-db-card h2 {
+  #mb-tools-main .mb-db-card h2 {
     margin: 0 0 10px 0;
     padding: 0 0 8px 0;
     font-size: 16px;
     font-weight: 700;
-    border-bottom: 1px solid var(--hairline-color, #e2e8f0);
+    border-bottom: 1px solid var(--mb-hairline);
     background: transparent;
-    color: var(--body-fg, #0f172a);
+    color: var(--mb-fg-strong);
   }
-  .mb-db-card p {
+  #mb-tools-main .mb-db-card p {
     margin: 0 0 12px 0;
     font-size: 13px;
     line-height: 1.5;
+    color: var(--mb-fg);
   }
-  .mb-db-kv {
+  #mb-tools-main .mb-db-kv {
     display: grid;
     grid-template-columns: minmax(140px, 180px) 1fr;
     gap: 6px 12px;
     font-size: 13px;
     margin-bottom: 14px;
   }
-  .mb-db-kv dt {
+  #mb-tools-main .mb-db-kv dt {
     font-weight: 700;
-    opacity: 0.8;
+    color: var(--mb-fg-muted);
   }
-  .mb-db-kv dd {
+  #mb-tools-main .mb-db-kv dd {
     margin: 0;
     word-break: break-word;
     font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     font-size: 12.5px;
+    color: var(--mb-fg-strong);
   }
-  .mb-badge {
-    display: inline-block;
-    padding: 3px 9px;
-    border-radius: 999px;
-    font-size: 12px;
-    font-weight: 700;
-    font-family: inherit;
+  #mb-tools-main .mb-db-reason {
+    font-family: "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+    margin-left: 6px;
+    color: var(--mb-fg-muted);
   }
-  .mb-badge-demo { background: #fef3c7; color: #92400e; border: 1px solid #f59e0b; }
-  .mb-badge-prod { background: #dcfce7; color: #166534; border: 1px solid #16a34a; }
-  .mb-badge-warn { background: #fee2e2; color: #991b1b; border: 1px solid #dc2626; }
-  .mb-table-scroll {
-    overflow-x: auto;
-    border: 1px solid var(--hairline-color, #e2e8f0);
-    border-radius: 8px;
-  }
-  .mb-table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 13px;
-  }
-  .mb-table th, .mb-table td {
-    padding: 8px 10px;
-    text-align: left;
-    border-bottom: 1px solid var(--hairline-color, #e2e8f0);
-  }
-  .mb-table th {
-    font-weight: 700;
-    background: var(--body-bg, #f8fafc);
-  }
-  .mb-table tr:last-child td { border-bottom: none; }
-  .mb-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 10px;
+  #mb-tools-main .mb-db-card .mb-actions {
     margin-top: 10px;
   }
-  .mb-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    padding: 9px 14px;
-    border-radius: 8px;
-    border: 1px solid #6d28d9;
-    background: #7c3aed;
-    color: #ffffff;
-    font-size: 13px;
-    font-weight: 700;
-    cursor: pointer;
-    text-decoration: none;
+  #mb-tools-main .mb-db-card .mb-note {
+    margin-top: 10px;
+    margin-bottom: 0;
   }
-  .mb-btn:hover { background: #6d28d9; }
-  .mb-btn-secondary {
-    background: var(--body-bg, #ffffff);
-    color: var(--body-fg, #0f172a);
-    border: 1px solid var(--border-color, #64748b);
-  }
-  .mb-btn-secondary:hover { border-color: #0f172a; }
-  .mb-btn-danger {
-    background: #b91c1c;
-    border-color: #991b1b;
-    color: #ffffff;
-  }
-  .mb-btn-danger:hover { background: #991b1b; }
-  .mb-field {
+  #mb-tools-main .mb-field {
     display: flex;
     flex-direction: column;
     gap: 4px;
     margin-bottom: 10px;
   }
-  .mb-field label {
+  #mb-tools-main .mb-field label {
     font-size: 12.5px;
     font-weight: 700;
+    color: var(--mb-fg-strong);
   }
-  .mb-field input, .mb-field select {
-    padding: 8px 10px;
-    border: 1px solid var(--border-color, #94a3b8);
-    border-radius: 7px;
-    background: var(--body-bg, #ffffff);
-    color: var(--body-fg, #0f172a);
-    font-size: 13px;
-    line-height: 1.4;
-    max-width: 100%;
-    box-sizing: border-box;
-  }
-  .mb-field select {
-    min-height: 38px;
-    padding: 6px 10px;
-  }
-  .mb-form-grid {
+  #mb-tools-main .mb-form-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
     gap: 10px 14px;
   }
-  .mb-check {
+  #mb-tools-main .mb-check {
     display: flex;
     align-items: flex-start;
     gap: 8px;
     font-size: 13px;
+    color: var(--mb-fg);
     margin: 10px 0;
     cursor: pointer;
   }
-  .mb-code {
-    background: #0f172a;
-    color: #e2e8f0;
-    padding: 12px 14px;
-    border-radius: 8px;
-    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    font-size: 12px;
-    white-space: pre-wrap;
-    word-break: break-all;
-    overflow-x: auto;
-  }
-  .mb-note {
-    padding: 10px 12px;
-    border-radius: 8px;
-    font-size: 13px;
-    margin-top: 10px;
-    border: 1px solid #cbd5e1;
-    background: var(--body-bg, #f8fafc);
-  }
-  .mb-note-ok { border-color: #16a34a; background: #f0fdf4; color: #166534; }
-  .mb-note-err { border-color: #dc2626; background: #fef2f2; color: #991b1b; }
   @media (max-width: 640px) {
-    .mb-db-kv { grid-template-columns: 1fr; }
+    #mb-tools-main .mb-db-kv { grid-template-columns: 1fr; }
   }
 </style>
 {% endblock %}
 
 {% block content %}
-<div class="mb-db-wrap">
+<div id="mb-tools-main" class="mb-db-wrap">
   {% include "admin/market_base/_tools_shell.html" %}
   <p class="mb-db-lead">
     Этот раздел доступен только суперпользователю. Пароли баз данных никогда не показываются на экране,
@@ -207,7 +124,7 @@
         {% else %}
           <span class="mb-badge mb-badge-prod">Основная база</span>
         {% endif %}
-        <span style="font-family: inherit; margin-left: 6px; opacity: 0.8;">{{ db_status.demo_reason }}</span>
+        <span class="mb-db-reason">{{ db_status.demo_reason }}</span>
       </dd>
       <dt>Тип СУБД</dt>
       <dd>{{ db_status.provider|upper }} ({{ db_status.engine }})</dd>
@@ -222,7 +139,7 @@
         Применено: {{ db_status.applied_migrations_count }},
         ожидают применения:
         {% if db_status.pending_migrations_count %}
-          <span class="mb-badge mb-badge-warn">{{ db_status.pending_migrations_count }}</span>
+          <span class="mb-badge mb-badge-err">{{ db_status.pending_migrations_count }}</span>
         {% else %}
           0
         {% endif %}

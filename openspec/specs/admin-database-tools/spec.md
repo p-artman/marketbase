@@ -81,3 +81,11 @@ Defines the reusable database inspection, URL masking, connection testing, porta
 - **GIVEN** an authenticated superuser on `/admin/service-setup/`
 - **WHEN** `action=save_storefront_theme` posts `soul_editorial` + `classic` and later posts `invalid_theme`
 - **THEN** the valid selection MUST persist to `.env` while the invalid slug MUST be rejected with a clear error message and preserve the previous setting.
+
+### Requirement: Unified Light, Dark, and Auto Theme Contrast for Admin Tools Hub
+`_tools_shell.html`, `seller_wizard.html`, `service_setup.html`, `db_manager.html`, and `index.html` MUST share unified `--mb-*` CSS custom properties across `:root, html[data-theme="light"]`, `@media (prefers-color-scheme: dark)` (`html[data-theme="auto"]`, `html:not([data-theme="light"])`), and `html[data-theme="dark"]`. Link, tab, quick-jump pill, button, badge, card, form control, and `.mb-table` selectors MUST be explicitly scoped (`#mb-hub-shell`, `#mb-tools-main`, `#mb-admin-hub-banner`) with `:link`/`:visited` and `tbody tr:nth-child(odd/even)`/`tbody td` rules so Django Admin dark mode NEVER yields black-on-black table rows, pale-cyan-on-white links, or jarring stark white cards.
+
+#### Scenario: All Tools Hub pages and /admin/ banner render unified theme tokens
+- **GIVEN** an authenticated superuser with demo records loaded
+- **WHEN** `/admin/`, `/admin/seller-wizard/`, `/admin/seller-wizard/?tab=demo`, `/admin/service-setup/`, and `/admin/database-tools/` are rendered
+- **THEN** every Tools Hub page MUST define Light/Dark/Auto `--mb-*` tokens, explicit `a:link`/`a:visited` and `.mb-table tbody td` rules, quick-jump pill scoping (`mb-svc-jump`), and zero legacy light-only inline text colors (`color: #1e1b4b`, `color: #334155`, `color: #64748b`, `color: #475569`, `color: #1f2430`).
