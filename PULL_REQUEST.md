@@ -65,9 +65,23 @@
 - **Отложено (`Deferred / Planned`):** `TRUSTED_PROXY_NETS`, replay-окно `TelegramPlatform`, fail-closed `MAX_SSL_VERIFY`, `CDEK_TEST` дефолт, allowlist `yookassa_secret_env_var`, `EMAIL_*` → `MAILERS`, Redis и замена Boxberry на Yandex Delivery.
 - **Тесты:** добавлен `tests/test_security_and_perf_stage3a.py`.
 
+## Изменения Этапа 3B — OpenSpec 1.x SDD, полные unit-тесты и верификатор (`2027-01-01`)
+
+- **OpenSpec 1.x (`openspec/`):**
+  - `openspec/config.yaml` (`schema: spec-driven`, контекст, налоговые/152-ФЗ/безопасностные инварианты, правила артефактов).
+  - 8 доменных спецификаций (`openspec/specs/*/spec.md`): `core-tax`, `delivery`, `payments`, `messengers`, `notifications`, `django-app`, `admin-database-tools`, `compat-shims`.
+  - `openspec/spec-map.json` — 100% привязка всех 66 `.py`-модулей под `src/` с графом зависимостей `depends_on` и маркерами `spec_*`.
+- **Zero-Node верификатор (`scripts/verify_sdd_tdd.py`):** режимы `--validate-specs`, `--changed [--base <ref>]`, `--spec <domain>`, `--all` (stdlib + `pytest`, AST-инвентаризация и обратные зависимости).
+- **Модульные тесты (`tests/conftest.py`, `tests/unit/*.py`, `tests/test_openspec_conformance.py`):**
+  - `test_core_types.py`, `test_core_tax.py`, `test_delivery_unit.py`, `test_payments_unit.py`, `test_backend_payment_handler.py`, `test_messengers_unit.py`, `test_notifications_unit.py`, `test_django_app_unit.py`, `test_db_tools_unit.py`, `test_compat_shims.py`, `test_openspec_conformance.py`.
+- **Документация и конфиги:** `docs/sdd-tdd-guide.md` (с готовым YAML для GitHub Actions CI), обновлены `AGENTS.md`, `README.md`, `pyproject.toml` (зарегистрированы маркеры `spec_*`).
+- **Django 6.1+ `MAILERS` (`MB-SEC-11`):** `DjangoEmailNotifier` переведён на `using=` (без deprecated `fail_silently` при наличии `settings.MAILERS`); `examples/demo_shop/demo_project/settings.py` и `tests/conftest.py` настроены через `MAILERS`.
+
 ## Чеклист проверки
 
-- [x] `pytest -m "not integration"` в `marketbase`
+- [x] `python scripts/verify_sdd_tdd.py --all` в `marketbase`
+- [x] `python scripts/verify_sdd_tdd.py --changed --base origin/main` в `marketbase`
+- [x] `pytest -m "not integration" -v` в `marketbase`
 - [x] `examples/demo_shop/manage.py check`
 - [x] `examples/demo_shop/manage.py makemigrations --check --dry-run`
 - [x] `ruff check --select E,F --ignore E501` по изменённым файлам

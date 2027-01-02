@@ -165,6 +165,7 @@ marketbase = { path = "../marketbase", editable = true }
 - [Аудит производительности (`docs/performance-audit.md`)](docs/performance-audit.md)
 - [Правовые пакеты по странам: RU / BY / KZ (`docs/countries/README.md`)](docs/countries/README.md)
 - [Требования к Android-приложению (`docs/android-app-requirements.md`)](docs/android-app-requirements.md)
+- [Руководство по SDD (OpenSpec 1.x) и TDD (`docs/sdd-tdd-guide.md`)](docs/sdd-tdd-guide.md)
 
 ---
 

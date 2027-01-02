@@ -1,0 +1,47 @@
+schema: spec-driven
+
+context: |
+  marketbase is the reusable Python 3.12+ / Django 6.x core library powering omnichannel
+  marketplace platforms (Web, Telegram Mini App, MAX Messenger).
+
+  Architecture invariants:
+  - Canonical modules live under src/market_base/ (core, delivery, payments, messengers,
+    notifications, backend, django_app).
+  - Backwards-compatible shims under src/bsl_core, src/bsl_delivery, src/bsl_messengers,
+    src/bsl_notifications, and src/bsl_payments re-export canonical symbols without logic drift.
+  - Database management engine and superuser Admin DB UI live in django_app/db_tools.py
+    and django_app/db_admin.py.
+
+  2027 Russian legal, tax & security invariants:
+  - Self-employed (NPD, 422-FZ) sellers MUST NOT emit 54-FZ receipts to YooKassa; gross income
+    is tracked idempotently via NpdIncomeRecord (unique payment_id) for Moy Nalog.
+  - IE and LLC sellers emit 54-FZ receipts with up-to-date 2027 VAT codes (1..12, incl. 22%
+    and 22/122) using real customer contacts only (no fake placeholder fallbacks).
+  - 422-FZ prohibits a self-employed platform owner from pooling third-party seller funds in
+    a single payment; SeparatePaymentsRouting is default, SplitPaymentsRouting is opt-in.
+  - Personal data minimization (152-FZ): mask emails in logs (mask_email), never include raw
+    shipping_address in messenger payment notifications, and protect order access with
+    cryptographic AbstractOrder.access_token (constant-time verify_access_token).
+  - Mini App security: strict HMAC-SHA256 initData validation with auth_date window checks,
+    constant-time webhook secret verification, session.cycle_key() on identity switch,
+    CSP frame-ancestors allowlist for Telegram/MAX, and X-Frame-Options: DENY on /admin/.
+  - Read-only cart GET requests MUST NOT mutate django_session.
+
+  SDD + TDD workflow (dated 2027-01-01):
+  - Every .py module under src/ MUST be mapped in openspec/spec-map.json to an OpenSpec domain.
+  - Every behavior change updates the domain spec (or openspec/changes/<id>/) and adds unit tests.
+  - Verify locally with python scripts/verify_sdd_tdd.py --changed / --all (zero Node.js required).
+
+rules:
+  proposal:
+    - State clear in-scope and out-of-scope boundaries plus affected OpenSpec domains.
+    - Note any 2027 tax, 152-FZ PD, security, or database migration impact.
+  specs:
+    - Use OpenSpec 1.x syntax: ### Requirement:, RFC 2119 MUST/SHALL/SHOULD, #### Scenario:, and - **GIVEN** / - **WHEN** / - **THEN** / - **AND**.
+    - Keep every requirement verifiable by an offline automated pytest unit test.
+  design:
+    - Preserve compat shims (src/bsl_*) and multi-DB migration safety (.using(db_alias)).
+    - Avoid holding DB row locks across external HTTP calls.
+  tasks:
+    - Include unit tests (happy + edge/error paths) for every new public function or method.
+    - End with scripts/verify_sdd_tdd.py --changed (or --all), manage.py check, and ruff.

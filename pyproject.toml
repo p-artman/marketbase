@@ -38,6 +38,14 @@ testpaths = ["tests"]
 python_files = ["test_*.py"]
 markers = [
     "integration: hits real external APIs (opt-in)",
+    "spec_core_tax: OpenSpec core-tax domain",
+    "spec_delivery: OpenSpec delivery domain",
+    "spec_payments: OpenSpec payments domain",
+    "spec_messengers: OpenSpec messengers domain",
+    "spec_notifications: OpenSpec notifications domain",
+    "spec_django_app: OpenSpec django-app domain",
+    "spec_admin_database_tools: OpenSpec admin-database-tools domain",
+    "spec_compat_shims: OpenSpec compat-shims domain",
 ]
 
 [tool.ruff.lint]

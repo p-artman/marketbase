@@ -1,0 +1,190 @@
+{
+  "version": "1.x",
+  "source_root": "src",
+  "exclude_globs": [
+    "**/migrations/*.py",
+    "**/__pycache__/**"
+  ],
+  "domains": {
+    "core-tax": {
+      "spec": "openspec/specs/core-tax/spec.md",
+      "pytest_marker": "spec_core_tax",
+      "depends_on": [],
+      "source_modules": [
+        "src/market_base/__init__.py",
+        "src/market_base/core/__init__.py",
+        "src/market_base/core/tax.py",
+        "src/market_base/core/types.py"
+      ],
+      "test_files": [
+        "tests/unit/test_core_types.py",
+        "tests/unit/test_core_tax.py",
+        "tests/test_multi_seller_tax_yookassa.py"
+      ]
+    },
+    "delivery": {
+      "spec": "openspec/specs/delivery/spec.md",
+      "pytest_marker": "spec_delivery",
+      "depends_on": [
+        "core-tax"
+      ],
+      "source_modules": [
+        "src/market_base/delivery/__init__.py",
+        "src/market_base/delivery/boxberry.py",
+        "src/market_base/delivery/cdek.py",
+        "src/market_base/delivery/factory.py",
+        "src/market_base/delivery/fake.py",
+        "src/market_base/delivery/fivepost.py",
+        "src/market_base/delivery/protocol.py",
+        "src/market_base/delivery/schedule.py"
+      ],
+      "test_files": [
+        "tests/unit/test_delivery_unit.py",
+        "tests/test_delivery.py"
+      ]
+    },
+    "notifications": {
+      "spec": "openspec/specs/notifications/spec.md",
+      "pytest_marker": "spec_notifications",
+      "depends_on": [
+        "core-tax"
+      ],
+      "source_modules": [
+        "src/market_base/notifications/__init__.py",
+        "src/market_base/notifications/console.py",
+        "src/market_base/notifications/django_smtp.py",
+        "src/market_base/notifications/factory.py",
+        "src/market_base/notifications/protocol.py"
+      ],
+      "test_files": [
+        "tests/unit/test_notifications_unit.py"
+      ]
+    },
+    "payments": {
+      "spec": "openspec/specs/payments/spec.md",
+      "pytest_marker": "spec_payments",
+      "depends_on": [
+        "core-tax",
+        "notifications"
+      ],
+      "source_modules": [
+        "src/market_base/payments/__init__.py",
+        "src/market_base/payments/factory.py",
+        "src/market_base/payments/fake.py",
+        "src/market_base/payments/protocol.py",
+        "src/market_base/payments/receipts.py",
+        "src/market_base/payments/routing.py",
+        "src/market_base/payments/splitting.py",
+        "src/market_base/payments/yookassa.py",
+        "src/market_base/backend/__init__.py",
+        "src/market_base/backend/payment_handler.py"
+      ],
+      "test_files": [
+        "tests/unit/test_payments_unit.py",
+        "tests/unit/test_backend_payment_handler.py",
+        "tests/test_payments.py",
+        "tests/test_multi_seller_tax_yookassa.py"
+      ]
+    },
+    "messengers": {
+      "spec": "openspec/specs/messengers/spec.md",
+      "pytest_marker": "spec_messengers",
+      "depends_on": [
+        "core-tax"
+      ],
+      "source_modules": [
+        "src/market_base/messengers/__init__.py",
+        "src/market_base/messengers/factory.py",
+        "src/market_base/messengers/max_platform.py",
+        "src/market_base/messengers/max_ssl.py",
+        "src/market_base/messengers/protocol.py",
+        "src/market_base/messengers/telegram.py"
+      ],
+      "test_files": [
+        "tests/unit/test_messengers_unit.py",
+        "tests/test_messengers.py",
+        "tests/test_max_platform.py"
+      ]
+    },
+    "django-app": {
+      "spec": "openspec/specs/django-app/spec.md",
+      "pytest_marker": "spec_django_app",
+      "depends_on": [
+        "core-tax",
+        "delivery",
+        "payments",
+        "messengers",
+        "notifications"
+      ],
+      "source_modules": [
+        "src/market_base/django_app/__init__.py",
+        "src/market_base/django_app/admin.py",
+        "src/market_base/django_app/apps.py",
+        "src/market_base/django_app/cart.py",
+        "src/market_base/django_app/middleware.py",
+        "src/market_base/django_app/models.py",
+        "src/market_base/django_app/urls.py",
+        "src/market_base/django_app/views.py"
+      ],
+      "test_files": [
+        "tests/unit/test_django_app_unit.py",
+        "tests/test_release_readiness_stage1.py",
+        "tests/test_security_and_perf_stage3a.py"
+      ]
+    },
+    "admin-database-tools": {
+      "spec": "openspec/specs/admin-database-tools/spec.md",
+      "pytest_marker": "spec_admin_database_tools",
+      "depends_on": [
+        "django-app"
+      ],
+      "source_modules": [
+        "src/market_base/django_app/db_tools.py",
+        "src/market_base/django_app/db_admin.py"
+      ],
+      "test_files": [
+        "tests/unit/test_db_tools_unit.py",
+        "tests/test_db_tools_and_admin.py"
+      ]
+    },
+    "compat-shims": {
+      "spec": "openspec/specs/compat-shims/spec.md",
+      "pytest_marker": "spec_compat_shims",
+      "depends_on": [
+        "core-tax",
+        "delivery",
+        "payments",
+        "messengers",
+        "notifications"
+      ],
+      "source_modules": [
+        "src/bsl_core/__init__.py",
+        "src/bsl_core/types.py",
+        "src/bsl_delivery/__init__.py",
+        "src/bsl_delivery/cdek.py",
+        "src/bsl_delivery/factory.py",
+        "src/bsl_delivery/fake.py",
+        "src/bsl_delivery/protocol.py",
+        "src/bsl_messengers/__init__.py",
+        "src/bsl_messengers/factory.py",
+        "src/bsl_messengers/max_platform.py",
+        "src/bsl_messengers/max_ssl.py",
+        "src/bsl_messengers/protocol.py",
+        "src/bsl_messengers/telegram.py",
+        "src/bsl_notifications/__init__.py",
+        "src/bsl_notifications/console.py",
+        "src/bsl_notifications/django_smtp.py",
+        "src/bsl_notifications/factory.py",
+        "src/bsl_notifications/protocol.py",
+        "src/bsl_payments/__init__.py",
+        "src/bsl_payments/factory.py",
+        "src/bsl_payments/fake.py",
+        "src/bsl_payments/protocol.py",
+        "src/bsl_payments/yookassa.py"
+      ],
+      "test_files": [
+        "tests/unit/test_compat_shims.py"
+      ]
+    }
+  }
+}

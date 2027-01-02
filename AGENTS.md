@@ -17,6 +17,19 @@
 
 ---
 
+## 3. SDD (OPENSPEC 1.X) И TDD РЕГЛАМЕНТ (`2027-01-01`)
+
+1. **Единый источник истины:** `openspec/config.yaml`, `openspec/specs/*/spec.md` и `openspec/spec-map.json` (см. `docs/sdd-tdd-guide.md`).
+2. **При каждом изменении:**
+   - Обновите спецификацию затронутого домена (или дельту в `openspec/changes/<id>/`).
+   - Новый `.py`-модуль под `src/` обязательно внесите в `openspec/spec-map.json`.
+   - Добавьте offline unit-тесты в `tests/unit/` с маркером `spec_<domain>`.
+   - Проверьте изменения локальным zero-Node верификатором:
+     - `python scripts/verify_sdd_tdd.py --changed --base origin/main`
+     - `python scripts/verify_sdd_tdd.py --all` (перед релизом / финализацией PR).
+
+---
+
 ## 2. ПРАВИЛА ВЕТВЛЕНИЯ И PULL REQUEST (PR.md / PULL_REQUEST.md)
 
 1. **Обязательный файл PR в ветке:**

@@ -1,0 +1,51 @@
+# Payments, Receipts, Splitting & Routing Specification
+
+## Purpose
+Governs `PaymentProvider` adapters (`YooKassaProvider`, `FakePaymentProvider`), 422-FZ NPD vs 54-FZ 2027 receipt strategies, deterministic idempotency keys, multi-seller order splitting, payment routing (`SeparatePaymentsRouting` default, `SplitPaymentsRouting` opt-in), and the legacy `market_base.backend.payment_handler` shim.
+
+## Requirements
+
+### Requirement: Deterministic Idempotency Keys and Provider Factory
+The package MUST construct deterministic idempotency keys via `build_idempotency_key(order_id, part_id, attempt)` and cache per-seller providers via `get_payment_provider(seller=...)`, `set_payment_provider()`, and `clear_payment_provider_cache()`.
+
+#### Scenario: Repeated create_payment reuses idempotency key without duplicate charge
+- **GIVEN** a `FakePaymentProvider` and key from `build_idempotency_key('10', '1', 1)`
+- **WHEN** `create_payment()` is invoked twice with the same key
+- **THEN** both calls MUST return the same `payment_id` and `confirmation_url`.
+
+### Requirement: YooKassa API Verification and Production IP Check Default
+`YooKassaProvider` MUST re-verify incoming webhooks via the official API, defend `_extract_client_ip()` against `X-Forwarded-For` spoofing on direct public peers, and default `verify_webhook_ip` to `True` when Django `settings.configured` and `DEBUG=False`.
+
+#### Scenario: Forged webhook or untrusted source IP is rejected
+- **GIVEN** `YooKassaProvider` with `verify_webhook_ip=True`
+- **WHEN** `parse_webhook()` receives a request from an IP outside YooKassa ranges
+- **THEN** it MUST raise `WebhookVerificationError`.
+
+### Requirement: Separate Receipt Strategies for NPD vs 54-FZ Sellers
+`NpdReceiptStrategy` MUST omit the 54-FZ `receipt` block and record gross income idempotently via `ManualNpdRegistrar` (using `get_or_create` + `IntegrityError` fallback and masked email logs). `Fz54ReceiptStrategy` MUST validate real customer contacts (`validate_real_customer_contact`) and exact line-sum equality before API submission.
+
+#### Scenario: Duplicate NPD registration stays idempotent
+- **GIVEN** `ManualNpdRegistrar` backed by a DB record model with unique `payment_id`
+- **WHEN** `register_income()` is called twice for the same `payment_id`
+- **THEN** only one database record MUST exist and both calls MUST return that record.
+
+#### Scenario: Fake buyer email or phone is rejected
+- **GIVEN** placeholder contacts like `test@example.com` or `+70000000000`
+- **WHEN** `validate_real_customer_contact()` is called
+- **THEN** it MUST raise `ReceiptValidationError`.
+
+### Requirement: Multi-Seller Order Splitting and Routing
+`split_order_by_seller()` MUST allocate shipping proportionally with exact kopek rounding and group items by seller. `SeparatePaymentsRouting` MUST be default; `SplitPaymentsRouting` MUST raise `SplitPaymentsDisabledError` unless explicitly enabled.
+
+#### Scenario: Disabled split routing fails closed
+- **GIVEN** `SplitPaymentsRouting(enabled=False, platform_provider=...)`
+- **WHEN** `create_payments()` is called
+- **THEN** it MUST raise `SplitPaymentsDisabledError`.
+
+### Requirement: Legacy Backend Payment Handler Compatibility
+`YooMoneyPaymentHandler` and `get_payment_handler()` in `market_base.backend.payment_handler` MUST preserve bot-facing method signatures (`create_payment`, `get_payment_status`, `process_webhook`, `create_test_payment`) delegating to the active `PaymentProvider`.
+
+#### Scenario: Payment handler delegates cleanly to fake provider
+- **GIVEN** a `YooMoneyPaymentHandler` injected with `FakePaymentProvider`
+- **WHEN** `create_payment()`, `get_payment_status()`, `process_webhook()`, and `create_test_payment()` run
+- **THEN** each MUST return the expected normalized dict or `(payment_id, confirmation_url)` tuple.
