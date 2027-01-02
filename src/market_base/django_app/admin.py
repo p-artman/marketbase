@@ -210,3 +210,51 @@ class BaseMessengerCartAdmin(admin.ModelAdmin):
         return len(obj.items or {})
 
     items_count.short_description = 'Items in cart'
+
+
+class BaseSellerPaymentAccountAdmin(admin.ModelAdmin):
+    list_display = [
+        'provider',
+        'merchant_id',
+        'tax_regime',
+        'inn',
+        'is_default',
+        'is_active',
+        'updated_at',
+    ]
+    list_filter = ['provider', 'tax_regime', 'is_default', 'is_active']
+    search_fields = ['merchant_id', 'inn', 'secret_ref']
+    readonly_fields = ['created_at', 'updated_at']
+
+
+class BaseSubOrderAdmin(admin.ModelAdmin):
+    list_display = [
+        'id',
+        'part_index',
+        'seller_name',
+        'tax_regime',
+        'total_amount',
+        'delivery_provider',
+        'tracking_number',
+        'status',
+        'created_at',
+    ]
+    list_filter = ['status', 'tax_regime', 'delivery_provider', 'created_at']
+    search_fields = ['seller_name', 'seller_inn', 'tracking_number', 'delivery_pvz_code']
+    readonly_fields = ['created_at', 'updated_at', 'dispatch_notified_at']
+
+
+class BaseShipmentRecordAdmin(admin.ModelAdmin):
+    list_display = [
+        'provider',
+        'tracking_number',
+        'external_shipment_id',
+        'status',
+        'raw_status',
+        'is_fragile',
+        'last_synced_at',
+        'updated_at',
+    ]
+    list_filter = ['provider', 'status', 'is_fragile', 'last_synced_at']
+    search_fields = ['tracking_number', 'external_shipment_id', 'raw_status']
+    readonly_fields = ['created_at', 'updated_at', 'last_synced_at']

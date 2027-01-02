@@ -1,10 +1,10 @@
 # Аудит производительности — `marketbase` (общее ядро, провайдеры, ORM и среда выполнения)
 
-> 🌐 **Языки:** [English](../performance-audit.md) | **Русский**
+> 🌐 **Языки:** [English](../../audits/performance-audit.md) | **Русский**
 
 > **Дата аудита:** `2027-01-01`  
 > **Область проверки:** `p-artman/marketbase` (`435ad6d`) + измеренное профилирование эталонной витрины `p-artman/artmarket` (`c95670a`, Django `6.1.4`, Python `3.12.10`).  
-> **Связанные документы:** [`docs/ru/security-audit.md`](./security-audit.md), [`docs/ru/release-readiness-audit.md`](./release-readiness-audit.md), `artmarket/docs/security-and-performance-audit.md`.
+> **Связанные документы:** [`docs/ru/audits/security-audit.md`](./security-audit.md), [`docs/ru/audits/release-readiness-audit.md`](./release-readiness-audit.md), `artmarket/docs/audits/security-and-performance-audit.md`.
 
 ---
 

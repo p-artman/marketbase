@@ -73,3 +73,11 @@ The package MUST define `DeliveryRate`, `Shipment`, `TrackingInfo`, and runtime-
 - **GIVEN** an `OzonDeliveryProvider` with OAuth credentials
 - **WHEN** `calculate_rates()` is called with `delivery_type='door'` and `has_ozon_account=False`
 - **THEN** it MUST return an empty list and `create_shipment()` without `pvz_code` MUST raise `OzonDeliveryError`.
+
+### Requirement: Pickup Point Geolocation Coordinates
+Delivery providers (`CdekProvider`, `RussianPostProvider`, `OzonDeliveryProvider`, and `FakeDeliveryProvider`) SHALL populate numeric `lat` and `lon` coordinates on pickup point dictionaries when available from the API or fallback catalog so Web clients can plot markers on Leaflet/OpenStreetMap.
+
+#### Scenario: Fallback pickup points carry coordinates
+- **GIVEN** `RussianPostProvider`, `OzonDeliveryProvider`, and `FakeDeliveryProvider` queried offline for `'Нальчик'` or `'Москва'`
+- **WHEN** `get_pickup_points()` returns pickup points
+- **THEN** each point MUST include float `lat` and `lon` coordinates.

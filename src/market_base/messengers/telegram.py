@@ -8,7 +8,8 @@ import json
 import logging
 import os
 import time
-from typing import Any, Optional
+from decimal import Decimal, ROUND_HALF_UP
+from typing import Any, Mapping, Optional
 from urllib.parse import parse_qsl
 
 import requests
@@ -17,6 +18,23 @@ from market_base.messengers.protocol import MessengerUser
 
 logger = logging.getLogger(__name__)
 _MAX_FUTURE_SKEW_SECONDS = 300
+
+
+def is_telegram_native_payments_enabled() -> bool:
+    """Return True when native Telegram Payments (`sendInvoice`) are enabled."""
+    try:
+        from django.conf import settings
+
+        if settings.configured and hasattr(settings, 'TELEGRAM_NATIVE_PAYMENTS_ENABLED'):
+            return bool(getattr(settings, 'TELEGRAM_NATIVE_PAYMENTS_ENABLED'))
+    except Exception:
+        pass
+    return os.getenv('TELEGRAM_NATIVE_PAYMENTS_ENABLED', 'false').strip().lower() in (
+        '1',
+        'true',
+        'yes',
+        'on',
+    )
 
 
 class TelegramAuthError(ValueError):
@@ -165,3 +183,116 @@ class TelegramPlatform:
                 response.text[:300],
             )
             response.raise_for_status()
+
+    @staticmethod
+    def _normalize_invoice_prices(prices: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        normalized: list[dict[str, Any]] = []
+        for entry in prices:
+            label = str(entry.get('label') or 'Товар')
+            raw_amt = entry.get('amount')
+            if isinstance(raw_amt, int) and not isinstance(raw_amt, bool):
+                minor_amount = raw_amt
+            elif 'price_rub' in entry and entry['price_rub'] is not None:
+                minor_amount = int(
+                    (Decimal(str(entry['price_rub'])) * Decimal('100')).quantize(
+                        Decimal('1'),
+                        rounding=ROUND_HALF_UP,
+                    )
+                )
+            else:
+                minor_amount = int(
+                    (Decimal(str(raw_amt or 0)) * Decimal('100')).quantize(
+                        Decimal('1'),
+                        rounding=ROUND_HALF_UP,
+                    )
+                )
+            normalized.append({'label': label, 'amount': minor_amount})
+        return normalized
+
+    def send_invoice(
+        self,
+        chat_id: str | int,
+        *,
+        title: str,
+        description: str,
+        payload: str,
+        prices: list[dict[str, Any]],
+        provider_token: Optional[str] = None,
+        currency: str = 'RUB',
+        start_parameter: str = '',
+        need_email: bool = False,
+        need_phone_number: bool = False,
+        provider_data: Optional[str | Mapping[str, Any]] = None,
+        reply_markup: Optional[dict[str, Any]] = None,
+    ) -> dict[str, Any]:
+        """Send a native Telegram Payments invoice (`POST /sendInvoice`)."""
+        resolved_token = (
+            provider_token
+            if provider_token is not None
+            else os.getenv('TELEGRAM_PAYMENTS_PROVIDER_TOKEN', '')
+        ).strip()
+        if not resolved_token:
+            raise ValueError('TELEGRAM_PAYMENTS_PROVIDER_TOKEN is required for Telegram sendInvoice.')
+        body: dict[str, Any] = {
+            'chat_id': chat_id,
+            'title': str(title)[:32],
+            'description': str(description)[:255],
+            'payload': str(payload)[:128],
+            'provider_token': resolved_token,
+            'currency': str(currency or 'RUB').upper(),
+            'prices': self._normalize_invoice_prices(prices),
+        }
+        if start_parameter:
+            body['start_parameter'] = str(start_parameter)[:64]
+        if need_email:
+            body['need_email'] = True
+        if need_phone_number:
+            body['need_phone_number'] = True
+        if provider_data is not None:
+            body['provider_data'] = (
+                provider_data
+                if isinstance(provider_data, str)
+                else json.dumps(dict(provider_data), ensure_ascii=False)
+            )
+        if reply_markup is not None:
+            body['reply_markup'] = reply_markup
+        api_url = f'https://api.telegram.org/bot{self.bot_token}/sendInvoice'
+        response = requests.post(api_url, json=body, timeout=15)
+        response.raise_for_status()
+        return response.json() if response.content else {}
+
+    def answer_pre_checkout_query(
+        self,
+        pre_checkout_query_id: str,
+        *,
+        ok: bool = True,
+        error_message: str = '',
+    ) -> dict[str, Any]:
+        """Confirm or reject a Telegram pre-checkout query (`POST /answerPreCheckoutQuery`)."""
+        payload: dict[str, Any] = {
+            'pre_checkout_query_id': str(pre_checkout_query_id),
+            'ok': bool(ok),
+        }
+        if not ok and error_message:
+            payload['error_message'] = str(error_message)[:200]
+        api_url = f'https://api.telegram.org/bot{self.bot_token}/answerPreCheckoutQuery'
+        response = requests.post(api_url, json=payload, timeout=15)
+        response.raise_for_status()
+        return response.json() if response.content else {}
+
+    @staticmethod
+    def parse_successful_payment(update: Mapping[str, Any]) -> Optional[dict[str, Any]]:
+        """Extract normalized payment info from a Telegram ``successful_payment`` update."""
+        msg = update.get('message') if isinstance(update.get('message'), Mapping) else None
+        sp = msg.get('successful_payment') if isinstance(msg, Mapping) else None
+        if not isinstance(sp, Mapping):
+            return None
+        total_minor = int(sp.get('total_amount') or 0)
+        return {
+            'currency': str(sp.get('currency') or 'RUB').upper(),
+            'total_amount': (Decimal(total_minor) / Decimal('100')).quantize(Decimal('0.01')),
+            'total_amount_minor': total_minor,
+            'invoice_payload': str(sp.get('invoice_payload') or ''),
+            'telegram_payment_charge_id': str(sp.get('telegram_payment_charge_id') or ''),
+            'provider_payment_charge_id': str(sp.get('provider_payment_charge_id') or ''),
+        }

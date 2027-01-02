@@ -33,3 +33,12 @@ Both `TelegramPlatform.validate_init_data()` and `MaxPlatform.validate_init_data
 - **GIVEN** `MAX_SSL_VERIFY=false` or a valid `MAX_SSL_CA_BUNDLE` path
 - **WHEN** `ssl_verify_arg()` is invoked
 - **THEN** it MUST return `False` for disabled verification or the configured CA bundle path.
+
+### Requirement: Optional Native Telegram Payments Helpers
+`TelegramPlatform` MUST expose `send_invoice()`, `answer_pre_checkout_query()`, and `parse_successful_payment()` behind the `is_telegram_native_payments_enabled()` feature flag (default `False`), converting RUB prices to integer minor units (kopecks).
+
+#### Scenario: Native invoice converts RUB amount to kopecks
+- **GIVEN** a `TelegramPlatform` with mocked `requests.post`
+- **WHEN** `send_invoice()` is called with `prices=[{'label': 'Item', 'price_rub': '1250.50'}]` and `provider_token='tok'`
+- **THEN** the JSON body posted to `/sendInvoice` MUST contain `prices[0]['amount'] == 125050`
+- **AND** `parse_successful_payment()` MUST return `Decimal('1250.50')`.

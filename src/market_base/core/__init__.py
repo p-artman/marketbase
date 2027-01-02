@@ -1,3 +1,12 @@
+from market_base.core.secrets import (
+    SUPPORTED_SECRET_REF_SCHEMES,
+    SecretResolutionError,
+    decrypt_secret_fernet,
+    encrypt_secret_fernet,
+    resolve_secret_payload,
+    resolve_secret_ref,
+    validate_secret_ref,
+)
 from market_base.core.tax import (
     DEFAULT_YOOKASSA_VAT_CODES,
     TAX_REGIME_TO_YOOKASSA_CODE,
@@ -19,11 +28,18 @@ __all__ = [
     'Money',
     'Parcel',
     'PaymentSubjectType',
+    'SUPPORTED_SECRET_REF_SCHEMES',
+    'SecretResolutionError',
     'SellerType',
     'TAX_REGIME_TO_YOOKASSA_CODE',
     'TaxRegime',
     'VatRate',
+    'decrypt_secret_fernet',
+    'encrypt_secret_fernet',
+    'resolve_secret_payload',
+    'resolve_secret_ref',
     'resolve_yookassa_vat_code',
     'validate_buyer_for_tax_regime',
     'validate_inn',
+    'validate_secret_ref',
 ]

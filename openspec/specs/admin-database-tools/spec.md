@@ -36,3 +36,16 @@ Defines the reusable database inspection, URL masking, connection testing, porta
 - **GIVEN** an authenticated staff user with `is_superuser=False`
 - **WHEN** GET `/admin/database-tools/` is requested
 - **THEN** the response MUST be HTTP `403`.
+
+### Requirement: Superuser-Only Deploy and Service Setup Assistant
+`service_tools.py` and `service_admin.py` MUST expose `/admin/service-setup/` (mounted by `install_db_admin()`) strictly for active superusers (`302` for anonymous, `403` for non-superuser staff) with CSRF protection. The assistant MUST mask secret fields in rendered HTML, logs, diagnostics, and exported `.env` templates, preserve existing secrets when password inputs are submitted blank, support atomic `.env` updates with backup and newline-injection rejection, support optional Fernet encrypted vault export (`marketbase[crypto]`), run per-service and aggregate health checks with redacted errors, run safe Django deploy commands (`migrate`, `collectstatic`), register Telegram webhooks over HTTPS only, and trigger service restarts strictly via callback, WSGI reload file, or server-side allowlisted `MARKETBASE_SERVICE_RESTART_CMD` (`shell=False`).
+
+#### Scenario: Secret values are never leaked or wiped accidentally
+- **GIVEN** a superuser saving a Telegram bot token via `/admin/service-setup/` and later submitting the form with a blank password input
+- **WHEN** the form is saved and checked
+- **THEN** the plaintext token MUST NOT appear in the rendered HTML or masked `.env` template, and the saved token MUST remain intact in `.env`.
+
+#### Scenario: Disallowed restart command is rejected
+- **GIVEN** `MARKETBASE_SERVICE_RESTART_CMD` set to an executable outside `ALLOWED_RESTART_EXECUTABLES`
+- **WHEN** `restart_service()` is invoked
+- **THEN** it MUST refuse execution and return `ok=False` with manual fallback commands.

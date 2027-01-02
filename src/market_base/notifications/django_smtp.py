@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from decimal import Decimal
 import logging
 
 from market_base.notifications.protocol import OrderEmailPayload
@@ -58,8 +59,55 @@ class DjangoEmailNotifier:
             body += f'Трек-номер: {payload.tracking_number}\n'
         if payload.order_url:
             body += f'Детали и статус заказа: {payload.order_url}\n'
-        body += '\nФискальный чек (если требуется) также формирует YooKassa на указанный email.\n'
+        body += '\nФискальный чек (если требуется) также формирует платёжный провайдер на указанный email.\n'
         self._send(payload.to_email, subject, body, using=self.using)
+
+    def send_delivery_status(
+        self,
+        payload: OrderEmailPayload,
+        *,
+        status_display: str = '',
+        provider: str = '',
+    ) -> None:
+        subject = f'Обновление доставки по заказу #{payload.order_id}'
+        body = (
+            f'Здравствуйте, {payload.customer_name}!\n\n'
+            f'Обновился статус доставки вашего заказа #{payload.order_id}.\n'
+        )
+        if provider:
+            body += f'Служба доставки: {provider}\n'
+        if status_display:
+            body += f'Текущий статус: {status_display}\n'
+        if payload.tracking_number:
+            body += f'Трек-номер: {payload.tracking_number}\n'
+        if payload.order_url:
+            body += f'Отследить заказ: {payload.order_url}\n'
+        self._send(payload.to_email, subject, body, using=self.using)
+
+    def send_seller_dispatch_reminder(
+        self,
+        *,
+        to_email: str,
+        seller_name: str,
+        order_id: str,
+        sub_order_ref: str,
+        items_summary: str,
+        total_amount: Decimal,
+        currency: str = 'RUB',
+        warehouse_info: str = '',
+        dispatch_days: int = 1,
+    ) -> None:
+        subject = f'Новый оплаченный заказ #{order_id} ({sub_order_ref}) — требуется отгрузка'
+        body = (
+            f'Здравствуйте, {seller_name}!\n\n'
+            f'Подзаказ {sub_order_ref} (заказ #{order_id}) оплачен на сумму {total_amount} {currency}.\n'
+        )
+        if items_summary:
+            body += f'\nСостав подзаказа:\n{items_summary}\n'
+        if warehouse_info:
+            body += f'\nСклад / пункт сдачи: {warehouse_info}\n'
+        body += f'Плановый срок на сборку и отгрузку: {dispatch_days} раб. дн.\n'
+        self._send(to_email, subject, body, using=self.using)
 
     @staticmethod
     def _send(to_email: str, subject: str, body: str, *, using: str = 'default') -> None:

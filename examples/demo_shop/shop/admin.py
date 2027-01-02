@@ -13,7 +13,11 @@ from market_base.django_app.admin import (
     BaseOrderPaymentInline,
     BaseProductAdmin,
     BaseSellerAdmin,
+    BaseSellerPaymentAccountAdmin,
+    BaseShipmentRecordAdmin,
+    BaseSubOrderAdmin,
     BaseWarehouseAdmin,
+    BaseWebhookEventLogAdmin,
 )
 from market_base.django_app.db_admin import install_db_admin
 from shop.models import (
@@ -25,7 +29,11 @@ from shop.models import (
     OrderPayment,
     Product,
     Seller,
+    SellerPaymentAccount,
+    ShipmentRecord,
+    SubOrder,
     Warehouse,
+    WebhookEventLog,
 )
 
 
@@ -103,4 +111,24 @@ class NpdIncomeRecordAdmin(BaseNpdIncomeRecordAdmin):
 
 @admin.register(MessengerCart)
 class MessengerCartAdmin(BaseMessengerCartAdmin):
+    pass
+
+
+@admin.register(WebhookEventLog)
+class WebhookEventLogAdmin(BaseWebhookEventLogAdmin):
+    pass
+
+
+@admin.register(SellerPaymentAccount)
+class SellerPaymentAccountAdmin(BaseSellerPaymentAccountAdmin):
+    pass
+
+
+@admin.register(SubOrder)
+class SubOrderAdmin(BaseSubOrderAdmin):
+    pass
+
+
+@admin.register(ShipmentRecord)
+class ShipmentRecordAdmin(BaseShipmentRecordAdmin):
     pass

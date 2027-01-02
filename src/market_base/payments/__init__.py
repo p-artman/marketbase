@@ -23,6 +23,10 @@ from market_base.payments.protocol import (
     WebhookVerificationError,
     build_idempotency_key,
 )
+from market_base.payments.prodamus import (
+    ProdamusProvider,
+    is_prodamus_enabled,
+)
 from market_base.payments.receipts import (
     Fz54ReceiptStrategy,
     ManualNpdRegistrar,
@@ -91,6 +95,7 @@ __all__ = [
     'PaymentRouting',
     'PaymentRoutingResult',
     'PaymentStatus',
+    'ProdamusProvider',
     'ReceiptAmountMismatchError',
     'ReceiptCreateResult',
     'ReceiptData',
@@ -116,6 +121,7 @@ __all__ = [
     'get_payment_provider',
     'get_payment_routing',
     'get_receipt_strategy',
+    'is_prodamus_enabled',
     'refund_order_part',
     'register_payment_provider',
     'set_payment_provider',

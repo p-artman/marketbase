@@ -11,6 +11,9 @@ from market_base.django_app.models import (
     AbstractOrderPayment,
     AbstractProduct,
     AbstractSeller,
+    AbstractSellerPaymentAccount,
+    AbstractShipmentRecord,
+    AbstractSubOrder,
     AbstractWarehouse,
     AbstractWebhookEventLog,
 )
@@ -105,3 +108,55 @@ class WebhookEventLog(AbstractWebhookEventLog):
                 name='demo_uniq_webhook_event',
             )
         ]
+
+
+class SellerPaymentAccount(AbstractSellerPaymentAccount):
+    """Concrete per-seller payment credential reference for the demo shop."""
+
+    seller = models.ForeignKey(
+        Seller,
+        on_delete=models.CASCADE,
+        related_name='payment_accounts',
+        verbose_name='Продавец',
+    )
+
+    class Meta(AbstractSellerPaymentAccount.Meta):
+        constraints = [
+            models.UniqueConstraint(
+                fields=['seller', 'provider', 'merchant_id'],
+                name='demo_uniq_seller_payment_account',
+            )
+        ]
+
+
+class SubOrder(AbstractSubOrder):
+    """Concrete per-seller sub-order for the demo shop."""
+
+    order = models.ForeignKey(Order, on_delete=models.CASCADE, related_name='sub_orders')
+    seller = models.ForeignKey(
+        Seller,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name='sub_orders',
+    )
+    origin_warehouse = models.ForeignKey(
+        Warehouse,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='sub_orders',
+    )
+
+
+class ShipmentRecord(AbstractShipmentRecord):
+    """Concrete delivery shipment tracking record for the demo shop."""
+
+    order = models.ForeignKey(Order, on_delete=models.CASCADE, related_name='shipments')
+    sub_order = models.OneToOneField(
+        SubOrder,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name='shipment',
+    )

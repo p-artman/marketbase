@@ -40,3 +40,12 @@ The library MUST validate Russian 10-digit (legal entity) and 12-digit (individu
 - **GIVEN** a seller on `TaxRegime.NPD`
 - **WHEN** `validate_buyer_for_tax_regime(TaxRegime.NPD, BuyerType.LEGAL_ENTITY)` is called
 - **THEN** it MUST raise `ValueError` per 422-FZ rules.
+
+### Requirement: Secret Reference Validation and Optional Fernet Helpers
+`market_base.core.secrets` MUST restrict persisted secret references to `env://`, `vault://`, and `fernet://` schemes via `validate_secret_ref()`, reject plaintext secrets, and resolve references cleanly via `resolve_secret_ref()` / `resolve_secret_payload()` with optional injectable `fernet_cls` when `cryptography` is not installed.
+
+#### Scenario: Plaintext secret is rejected while env and fernet refs resolve
+- **GIVEN** a plaintext string `'live_secret_123'`, an `env://TEST_SECRET_REF` variable, and a fake `fernet_cls`
+- **WHEN** `validate_secret_ref()`, `encrypt_secret_fernet()`, and `resolve_secret_ref()` are called
+- **THEN** plaintext MUST raise `SecretResolutionError`
+- **AND** `env://` and `fernet://` references MUST round-trip cleanly to the secret value.

@@ -82,6 +82,8 @@ _FALLBACK_OFFICES: dict[str, list[dict[str, Any]]] = {
             'address_full': '360000, г. Нальчик, пр-т Шогенцукова, 14',
             'postal_code': '360000',
             'work_time': 'пн-пт: 08:00-20:00, сб: 09:00-18:00',
+            'lat': 43.4853,
+            'lon': 43.6071,
             'country_code': 'RU',
             'provider': 'russian_post',
         },
@@ -92,6 +94,8 @@ _FALLBACK_OFFICES: dict[str, list[dict[str, Any]]] = {
             'address_full': '360051, г. Нальчик, пр-т Кулиева, 16',
             'postal_code': '360051',
             'work_time': 'пн-сб: 09:00-19:00',
+            'lat': 43.4748,
+            'lon': 43.5887,
             'country_code': 'RU',
             'provider': 'russian_post',
         },
@@ -104,6 +108,8 @@ _FALLBACK_OFFICES: dict[str, list[dict[str, Any]]] = {
             'address_full': '101000, г. Москва, ул. Мясницкая, 26',
             'postal_code': '101000',
             'work_time': 'пн-вс: 08:00-22:00',
+            'lat': 55.7644,
+            'lon': 37.6380,
             'country_code': 'RU',
             'provider': 'russian_post',
         },
@@ -116,6 +122,8 @@ _FALLBACK_OFFICES: dict[str, list[dict[str, Any]]] = {
             'address_full': '220030, г. Минск, пр-т Независимости, 10',
             'postal_code': '220030',
             'work_time': 'пн-пт: 08:00-20:00, сб: 09:00-17:00',
+            'lat': 53.8977,
+            'lon': 27.5515,
             'country_code': 'BY',
             'provider': 'russian_post',
         },
@@ -528,23 +536,32 @@ class RussianPostProvider:
                         if isinstance(item, Mapping):
                             idx = str(item.get('postal-code') or item.get('index') or '').strip()
                             addr = str(item.get('address-source') or item.get('settlement') or target)
+                            raw_lat = item.get('latitude') or item.get('lat')
+                            raw_lon = item.get('longitude') or item.get('lon')
                         else:
                             idx = str(item).strip()
                             addr = target
+                            raw_lat = None
+                            raw_lon = None
                         if not idx:
                             continue
-                        points.append(
-                            {
-                                'code': idx,
-                                'name': f'ОПС Почта России {idx}',
-                                'address': addr,
-                                'address_full': f'{idx}, {addr}',
-                                'postal_code': idx,
-                                'work_time': '',
-                                'country_code': 'RU',
-                                'provider': self.name,
-                            }
-                        )
+                        pt_dict: dict[str, Any] = {
+                            'code': idx,
+                            'name': f'ОПС Почта России {idx}',
+                            'address': addr,
+                            'address_full': f'{idx}, {addr}',
+                            'postal_code': idx,
+                            'work_time': '',
+                            'country_code': 'RU',
+                            'provider': self.name,
+                        }
+                        try:
+                            if raw_lat not in (None, '') and raw_lon not in (None, ''):
+                                pt_dict['lat'] = float(raw_lat)
+                                pt_dict['lon'] = float(raw_lon)
+                        except (TypeError, ValueError):
+                            pass
+                        points.append(pt_dict)
                     if points:
                         with self._cache_lock:
                             self._office_cache[cache_key] = (

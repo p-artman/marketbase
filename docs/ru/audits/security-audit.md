@@ -1,11 +1,11 @@
 # Аудит безопасности — `marketbase` (и общие контракты интеграции)
 
-> 🌐 **Языки:** [English](../security-audit.md) | **Русский**
+> 🌐 **Языки:** [English](../../audits/security-audit.md) | **Русский**
 
 > **Дата аудита:** `2027-01-01`  
 > **Область проверки:** `p-artman/marketbase` (ветка `feat/release-readiness-admin-db-audits-sdd-tdd`, коммит `435ad6d`) во взаимодействии с эталонным потребителем `p-artman/artmarket` (`c95670a`).  
 > **Характер документа:** исключительно оборонительный аудит исходного кода, оценка архитектурных рисков и спецификации исправлений для этапа 3. Эксплойты не приводятся.  
-> **Связанные документы:** [`docs/ru/release-readiness-audit.md`](./release-readiness-audit.md), [`docs/ru/performance-audit.md`](./performance-audit.md), `artmarket/docs/security-and-performance-audit.md`.
+> **Связанные документы:** [`docs/ru/audits/release-readiness-audit.md`](./release-readiness-audit.md), [`docs/ru/audits/performance-audit.md`](./performance-audit.md), `artmarket/docs/audits/security-and-performance-audit.md`.
 
 ---
 
@@ -79,7 +79,7 @@ class AbstractOrder(models.Model):
         )
 ```
 
-Полная схема проверки владения, обратной совместимости с URL возврата ЮKassa, ссылками из Telegram/MAX и email приведена в `artmarket/docs/security-and-performance-audit.md` (раздел 2.1).
+Полная схема проверки владения, обратной совместимости с URL возврата ЮKassa, ссылками из Telegram/MAX и email приведена в `artmarket/docs/audits/security-and-performance-audit.md` (раздел 2.1).
 
 ### 3.2. Аутентификация, сессии, CSRF, CORS, CSP и clickjacking (`MB-SEC-04`, `MB-SEC-05`, `MB-SEC-10`, `MB-SEC-14`)
 

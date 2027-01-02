@@ -1,12 +1,7 @@
 from django.http import JsonResponse
 
 from market_base.django_app.cart import BaseCart
-from market_base.django_app.views import (
-    autocomplete_delivery_city,
-    delivery_pickup_points,
-    quote_delivery,
-    yookassa_webhook_handler,
-)
+from market_base.django_app.views import yookassa_webhook_handler
 from market_base.payments import ManualNpdRegistrar
 from shop.models import MessengerCart, NpdIncomeRecord, Order, OrderPayment, Product
 

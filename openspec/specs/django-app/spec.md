@@ -51,3 +51,12 @@ Defines reusable Django abstract models (including `AbstractOrder.access_token` 
 - **GIVEN** an `AbstractProduct` subclass without a warehouse override
 - **WHEN** `get_effective_delivery_providers()` is called
 - **THEN** it MUST return `get_enabled_delivery_providers()` minus `disabled_delivery_providers` (excluding deprecated `boxberry` by default).
+
+### Requirement: Abstract Phase 2 Seller Credentials, SubOrder and ShipmentRecord
+`market_base.django_app.models` MUST provide `AbstractSellerPaymentAccount` (rejecting plaintext secrets and forbidden secret keys in `extra_config`, exposing `build_provider_config()`), `AbstractSubOrder`, and `AbstractShipmentRecord` (with `is_terminal`), paired with `BaseSellerPaymentAccountAdmin`, `BaseSubOrderAdmin`, and `BaseShipmentRecordAdmin`.
+
+#### Scenario: SellerPaymentAccount rejects plaintext secret and builds isolated config
+- **GIVEN** concrete `SellerPaymentAccount` in `examples/demo_shop`
+- **WHEN** saved with plaintext `secret_ref='raw-secret'` vs `'env://DEMO_RK_PW1'` and `secondary_secret_ref='env://DEMO_RK_PW2'`
+- **THEN** the plaintext save MUST raise `ValidationError`
+- **AND** `build_provider_config()` MUST return an isolated `robokassa` dict.

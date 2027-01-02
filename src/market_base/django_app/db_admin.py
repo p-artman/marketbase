@@ -32,6 +32,11 @@ from market_base.django_app.db_tools import (
     test_database_connection,
 )
 
+from market_base.django_app.service_admin import (
+    SERVICE_SETUP_URL_NAME,
+    make_service_setup_view,
+)
+
 DB_MANAGER_URL_NAME = 'market_base_db_manager'
 
 
@@ -334,8 +339,11 @@ def install_db_admin(
     check_demo_models: Optional[Iterable[str]] = None,
     backup_dir: Optional[str | Path] = None,
     max_snapshot_bytes: int = DEFAULT_MAX_SNAPSHOT_BYTES,
+    env_file_path: Optional[str | Path] = None,
+    restart_service_callback: Optional[Callable[[], Any]] = None,
+    service_name: str = 'MarketBase',
 ) -> admin.AdminSite:
-    """Attach ``/admin/database-tools/`` and an index card to ``admin_site``."""
+    """Attach ``/admin/database-tools/``, ``/admin/service-setup/``, and an index card to ``admin_site``."""
     base_get_urls = getattr(admin_site, '_market_base_orig_get_urls', admin_site.get_urls)
     admin_site._market_base_orig_get_urls = base_get_urls  # type: ignore[attr-defined]
     admin_site.index_template = 'admin/market_base/index.html'
@@ -349,6 +357,13 @@ def install_db_admin(
         backup_dir=backup_dir,
         max_snapshot_bytes=max_snapshot_bytes,
     )
+    service_view = make_service_setup_view(
+        admin_site,
+        env_file_path=env_file_path,
+        backup_dir=backup_dir,
+        restart_service_callback=restart_service_callback,
+        service_name=service_name,
+    )
 
     def get_urls():
         custom = [
@@ -356,6 +371,11 @@ def install_db_admin(
                 'database-tools/',
                 admin_site.admin_view(manager_view),
                 name=DB_MANAGER_URL_NAME,
+            ),
+            path(
+                'service-setup/',
+                admin_site.admin_view(service_view),
+                name=SERVICE_SETUP_URL_NAME,
             ),
         ]
         return custom + base_get_urls()
