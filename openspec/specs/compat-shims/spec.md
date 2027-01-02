@@ -1,7 +1,7 @@
-# Backwards-Compatibility Shims Specification
+# Backwards-Compatibility Shims (Base Store Layer / BSL) Specification
 
 ## Purpose
-Guarantees that legacy `bsl_core`, `bsl_delivery`, `bsl_messengers`, `bsl_notifications`, and `bsl_payments` import paths remain thin re-exports pointing to the canonical `market_base.*` modules without behavioral divergence.
+Guarantees that legacy Base Store Layer (BSL) compatibility shim import paths (`bsl_core`, `bsl_delivery`, `bsl_messengers`, `bsl_notifications`, and `bsl_payments`) remain thin re-exports pointing to the canonical `market_base.*` modules without behavioral divergence.
 
 ## Requirements
 
