@@ -1,93 +1,95 @@
-# Шаблон онбординга новой страны в `marketbase`
+# New Country Onboarding Template for `marketbase`
 
-> **Дата последней актуализации:** `2027-01-01`  
-> **Инструкция:** скопируйте этот файл в `docs/countries/<iso_code_lower>/legal.md`, заполните каждый раздел на основании актуальных официальных законов и подтвердите отмеченные пункты с квалифицированным локальным юристом и налоговым консультантом **до** начала разработки адаптеров.
+> 🌐 **Languages:** **English** | [Русский](../ru/countries/country-onboarding-template.md)
 
----
-
-## Паспорт страны *(заполнить при копировании)*
-
-> **Дата последней актуализации:** `YYYY-MM-DD` *(обязательное поле!)*  
-> **Страна / ISO 3166-1 alpha-2:** `<Название> (<XX>)`  
-> **Валюта (ISO 4217):** `<XXX>`  
-> **Языки интерфейса (обязательные по закону):** `<xx, yy>`  
-> **Статус в `marketbase`:** `В исследовании | В планах | В разработке | Реализовано`  
-> **Сценарии продаж:** `[ ] Кросс-бордер (РФ → XX)   [ ] Локальные продавцы (резиденты XX)`  
-> **Проверяющий локальный юрист / дата:** `<ФИО/фирма, YYYY-MM-DD>`
+> **Last updated:** `2027-01-01`  
+> **Instructions:** copy this file to `docs/countries/<iso_code_lower>/legal.md`, complete every section based on current official laws, and confirm the flagged items with a qualified local lawyer and tax advisor **before** starting adapter development.
 
 ---
 
-## 1. Налоги, НДС и фискализация
+## Country Profile *(fill in upon copying)*
 
-- [ ] Основная и пониженные ставки НДС (и дата последнего изменения).
-- [ ] Порог обязательной регистрации по НДС (в местной валюте / расчётных показателях).
-- [ ] Доступные налоговые режимы для ИП / самозанятых / ЮЛ (ограничения на перепродажу, маркировку, агентские схемы, лимиты выручки).
-- [ ] Правила кросс-бордер B2C НДС («налог на электронные услуги/товары», условная регистрация площадки, пороги освобождения, принцип страны назначения).
-- [ ] Требования к фискальному чеку / ОФД / программным кассам (локальные vs кросс-бордер продавцы, обязательные теги и язык чека).
-- [ ] Соответствие в `marketbase`:
-  - `TaxRegime` и `VatRate` коды (`core/tax.py`)
-  - Стратегия чеков (`ReceiptStrategy`)
-  - Формат и контрольная сумма налогового ID продавца (`validate_<xx>_tax_id`)
+> **Last updated:** `YYYY-MM-DD` *(required field!)*  
+> **Country / ISO 3166-1 alpha-2:** `<Name> (<XX>)`  
+> **Currency (ISO 4217):** `<XXX>`  
+> **Interface languages (legally required):** `<xx, yy>`  
+> **Status in `marketbase`:** `Research | Planned | In Development | Implemented`  
+> **Sales scenarios:** `[ ] Cross-border (RU → XX)   [ ] Local sellers (residents of XX)`  
+> **Reviewing local lawyer / date:** `<Name/firm, YYYY-MM-DD>`
 
 ---
 
-## 2. Персональные данные и локализация инфраструктуры
+## 1. Taxes, VAT, and Fiscalization
 
-- [ ] Название и номер закона о ПДн, дата актуальной редакции.
-- [ ] Уполномоченный регулятор и обязанность регистрации/уведомления оператора.
-- [ ] Обязанность локализации БД граждан страны (требуется ли физический ЦОД внутри страны?).
-- [ ] Правила трансграничной передачи (перечень адекватных стран, необходимость согласия/разрешения, уведомления для мессенджеров/SMTP/CRM/карт).
-- [ ] Требования к форме согласия (отдельное от оферты, неснятый чекбокс, двуязычие).
-- [ ] Сроки уведомления об утечках, штрафы и права субъекта (удаление, обезличивание, отзыв).
-- [ ] Обязательные требования к хостингу и доменной зоне (аналог БелГИЭ / Указа № 60).
-
----
-
-## 3. Защита прав потребителей и электронная коммерция
-
-- [ ] Основной закон о защите прав потребителей и правила дистанционной торговли.
-- [ ] Окно возврата/обмена товара надлежащего качества (и штрафное продление без письменной памятки).
-- [ ] Срок возврата денежных средств и распределение расходов на обратную доставку.
-- [ ] Исключения для авторских / изготовленных на заказ товаров (hand-made).
-- [ ] Требования к обязательному раскрытию в карточке товара и футере (реквизиты, торговые реестры, ссылки на сертификаты/декларации соответствия, возрастные/языковые отметки).
-- [ ] Порядок электронного приёма претензий и досудебного урегулирования.
+- [ ] Standard and reduced VAT rates (and date of the latest change).
+- [ ] Mandatory VAT registration threshold (in local currency / calculation units).
+- [ ] Available tax regimes for sole proprietors / self-employed / legal entities (restrictions on resale, product marking, agency models, revenue limits).
+- [ ] Cross-border B2C VAT rules ("e-services/goods tax", conditional platform registration, exemption thresholds, destination principle).
+- [ ] Fiscal receipt / OFD / software cash register requirements (local vs. cross-border sellers, mandatory tags, and receipt language).
+- [ ] Mapping in `marketbase`:
+  - `TaxRegime` and `VatRate` codes (`core/tax.py`)
+  - Receipt strategy (`ReceiptStrategy`)
+  - Seller tax ID format and checksum (`validate_<xx>_tax_id`)
 
 ---
 
-## 4. Реклама, мессенджеры и контент
+## 2. Personal Data and Infrastructure Localization
 
-- [ ] Правила маркировки интернет-рекламы (токены, реестры, отчётность, штрафы).
-- [ ] Ограничения/запреты на использование конкретных мессенджеров (вкл. передачу ПДн, уведомлений о заказах и размещение рекламы).
-- [ ] Обязательные языки для витрины, чекаута, уведомлений и поддержки.
-- [ ] Перечень запрещённых/ограниченных к онлайн-продаже категорий товаров.
-
----
-
-## 5. Платёжная инфраструктура
-
-- [ ] Основные локальные платёжные рельсы (карты, национальные ПС, QR/СБП-аналоги).
-- [ ] Возможность кросс-бордер приёма из РФ и валютные ограничения (выручка, конвертация, возвраты).
-- [ ] Допустимые модели мульти-продавецких платежей (`SeparatePayments` vs сплитование vs безопасная сделка).
-- [ ] Проверка подлинности вебхуков (CIDR allowlist, HMAC/подпись, re-fetch по API) и требования PCI DSS / модерации.
+- [ ] Name and number of the personal data law, plus date of the current edition.
+- [ ] Competent regulator and operator registration/notification obligations.
+- [ ] Database localization requirement for citizens' personal data (is a physical data center inside the country required?).
+- [ ] Cross-border transfer rules (list of adequate countries, consent/permit requirements, notifications for messengers/SMTP/CRM/maps).
+- [ ] Consent form requirements (separate from terms of service, unchecked checkbox by default, bilingualism).
+- [ ] Breach notification deadlines, penalties, and data subject rights (deletion, anonymization, withdrawal).
+- [ ] Mandatory hosting and domain zone requirements (equivalent of BelGIE / Decree No. 60).
 
 ---
 
-## 6. Логистика и таможня
+## 3. Consumer Protection and E-Commerce
 
-- [ ] Доступные службы доставки (из РФ и локальные внутри страны), статус API (прод / sandbox / deprecated).
-- [ ] Таможенный режим (ЕАЭС без пошлин vs беспошлинный порог, декларации, оператор электронной торговли, B2B-накладные).
-- [ ] Особенности форматов адресов, почтовых индексов, кодов городов/ПВЗ и телефонных масок.
-- [ ] Процесс возвратной логистики.
+- [ ] Primary consumer protection law and distance selling rules.
+- [ ] Return/exchange window for goods of proper quality (and penalty extension if no written notice is provided).
+- [ ] Refund deadline and allocation of return shipping costs.
+- [ ] Exceptions for author-created / custom-made (handmade) goods.
+- [ ] Mandatory disclosures on the product page and in the footer (business details, trade registers, links to certificates/declarations of conformity, age/language labels).
+- [ ] Procedure for electronic claims submission and pre-trial dispute resolution.
 
 ---
 
-## 7. Технический чек-лист интеграции в `marketbase`
+## 4. Advertising, Messengers, and Content
 
-- [ ] `core/tax.py`: налоговые режимы, ставки НДС, валидатор налогового ID страны.
-- [ ] `core/types.py`: валюта ISO 4217, `country_code`, формат `Address` / индекса / телефона.
-- [ ] `payments/`: реализация `PaymentProvider` + `ReceiptStrategy` + возвраты + идемпотентность.
-- [ ] `delivery/`: поддержка `country_code` в существующих адаптерах или новый `DeliveryProvider` с кешем тарифов/ПВЗ.
-- [ ] `messengers/`: доступные в стране мессенджеры, CSP `frame-ancestors`, проверка `initData` и webhook-секретов.
-- [ ] `i18n`: языковой пакет (`LANGUAGES`, `.po/.mo`, словарь JS `I18N`, локализованные юридические шаблоны).
-- [ ] **Тесты и TDD-контракты:** unit-тесты валидаторов/налогов/чеков, контрактные тесты провайдеров (mock + opt-in `integration`), тесты безопасности (IDOR/CSRF/webhook).
-- [ ] **Sign-off gate:** письменное подтверждение локального юриста и бухгалтера, актуальность `Дата последней актуализации`, пройденный security-чек-лист и тестовый платёж/возврат.
+- [ ] Online advertising labeling rules (tokens, registers, reporting, fines).
+- [ ] Restrictions/bans on specific messengers (including transmission of personal data, order notifications, and ad placement).
+- [ ] Mandatory languages for the storefront, checkout, notifications, and support.
+- [ ] List of product categories prohibited or restricted from online sale.
+
+---
+
+## 5. Payment Infrastructure
+
+- [ ] Primary local payment rails (cards, national payment systems, QR / SBP equivalents).
+- [ ] Feasibility of cross-border acceptance from Russia and currency controls (revenue, FX conversion, refunds).
+- [ ] Permitted multi-seller payment models (`SeparatePayments` vs. split payments vs. escrow).
+- [ ] Webhook authenticity verification (CIDR allowlist, HMAC/signature, API re-fetch) and PCI DSS / onboarding review requirements.
+
+---
+
+## 6. Logistics and Customs
+
+- [ ] Available delivery carriers (from Russia and domestic), API status (prod / sandbox / deprecated).
+- [ ] Customs regime (duty-free EAEU vs. duty-free threshold, declarations, e-commerce operator, B2B waybills).
+- [ ] Specifics of address formats, postal codes, city/pickup-point codes, and phone masks.
+- [ ] Return logistics process.
+
+---
+
+## 7. Technical Integration Checklist in `marketbase`
+
+- [ ] `core/tax.py`: tax regimes, VAT rates, country tax ID validator.
+- [ ] `core/types.py`: ISO 4217 currency, `country_code`, `Address` / postal code / phone format.
+- [ ] `payments/`: `PaymentProvider` + `ReceiptStrategy` implementation + refunds + idempotency.
+- [ ] `delivery/`: `country_code` support in existing adapters or a new `DeliveryProvider` with rate/pickup-point caching.
+- [ ] `messengers/`: messengers available in the country, CSP `frame-ancestors`, `initData` verification, and webhook secrets.
+- [ ] `i18n`: language pack (`LANGUAGES`, `.po/.mo`, JS `I18N` dictionary, localized legal templates).
+- [ ] **Tests and TDD contracts:** unit tests for validators/taxes/receipts, provider contract tests (mock + opt-in `integration`), security tests (IDOR/CSRF/webhook).
+- [ ] **Sign-off gate:** written confirmation from a local lawyer and accountant, current `Last updated` date, completed security checklist, and verified test payment/refund.

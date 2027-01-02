@@ -1,69 +1,71 @@
-# Руководство по управлению базами данных и миграциям (`marketbase`)
+# Database Management and Migration Guide (`marketbase`)
 
-> **Дата актуализации:** 2027-01-01 (2027 год)  
-> **Область действия:** ядро `marketbase` (`market_base.django_app.db_tools`, `market_base.django_app.db_admin`), `examples/demo_shop` и магазин `artmarket`.
+> 🌐 **Languages:** **English** | [Русский](ru/database-management-and-migration-guide.md)
+
+> **Last updated:** 2027-01-01 (2027)  
+> **Scope:** `marketbase` core (`market_base.django_app.db_tools`, `market_base.django_app.db_admin`), `examples/demo_shop`, and the `artmarket` store.
 
 ---
 
-## 1. Поддерживаемые СУБД и когда какую выбирать
+## 1. Supported DBMSs and When to Choose Each
 
-| Провайдер | Когда выбирать | Драйвер Python | Пример `DATABASE_URL` (без реального пароля) |
+| Provider | When to choose | Python driver | Example `DATABASE_URL` (no real password) |
 |---|---|---|---|
-| **SQLite** | Локальная разработка, автотесты, изолированная демо-витрина для скриншотов и модерации | встроенный `sqlite3` | `sqlite:///C:/path/to/demo_yoomoney.sqlite3` |
-| **PostgreSQL 15–17** | Боевой магазин, высокая конкурентность, несколько воркеров Gunicorn/Uvicorn, продакшен-хостинг (Beelink / Docker / VPS) | `psycopg[binary]` (рекомендуется для Django 6) | `postgresql://app_user:<ПАРОЛЬ>@127.0.0.1:5432/marketbase?sslmode=prefer` |
-| **Managed Cloud PostgreSQL** | Облачные БД (Yandex Managed Service for PostgreSQL, Timeweb Cloud, Selectel, Cloud.ru) с авто-бэкапами и SLA | `psycopg[binary]` | `postgresql://app_user:<ПАРОЛЬ>@db.host.example:6432/marketbase?sslmode=require` |
-| **MySQL / MariaDB** | Совместимость с существующей инфраструктурой хостинга, где уже развёрнут MySQL 8+ / MariaDB 10.11+ | `mysqlclient` или `PyMySQL` | `mysql://app_user:<ПАРОЛЬ>@127.0.0.1:3306/marketbase` |
+| **SQLite** | Local development, automated tests, isolated demo storefront for screenshots and moderation | built-in `sqlite3` | `sqlite:///C:/path/to/demo_yoomoney.sqlite3` |
+| **PostgreSQL 15–17** | Production store, high concurrency, multiple Gunicorn/Uvicorn workers, production hosting (Beelink / Docker / VPS) | `psycopg[binary]` (recommended for Django 6) | `postgresql://app_user:<PASSWORD>@127.0.0.1:5432/marketbase?sslmode=prefer` |
+| **Managed Cloud PostgreSQL** | Cloud databases (Yandex Managed Service for PostgreSQL, Timeweb Cloud, Selectel, Cloud.ru) with automated backups and SLA | `psycopg[binary]` | `postgresql://app_user:<PASSWORD>@db.host.example:6432/marketbase?sslmode=require` |
+| **MySQL / MariaDB** | Compatibility with existing hosting infrastructure already running MySQL 8+ / MariaDB 10.11+ | `mysqlclient` or `PyMySQL` | `mysql://app_user:<PASSWORD>@127.0.0.1:3306/marketbase` |
 
-> **Важно по безопасности:** пароли баз данных хранятся только в `.env` / секрет-хранилище сервера. Панель `/admin/database-tools/` никогда не показывает сохранённые пароли в HTML, flash-сообщениях, логах или скачиваемых шаблонах `.env`.
-
----
-
-## 2. Пошаговая инструкция по разделу «Управление базой данных» (`/admin/database-tools/`)
-
-Раздел доступен **строго суперпользователю** (`is_active=True` и `is_superuser=True`). Для обычного сотрудника (staff) возвращается `403 Forbidden`, для неавторизованного — перенаправление на форму входа.
-
-1. Откройте `/admin/`. Вверху страницы отображается карточка **«Управление базой данных»** — нажмите **«Открыть раздел БД →»**.
-2. **Блок 1. Обзор текущей базы данных**  
-   Показывает режим работы (**Демо / тестовый контур** или **Основная база**), тип СУБД, замаскированный адрес подключения, размер файла SQLite (если используется SQLite), количество применённых и ожидающих миграций, а также количество записей по каждой бизнес-модели.
-3. **Блок 2. Резервное копирование и выгрузка**
-   - **«Скачать JSON-снимок»** — скачивает переносимый `.json` снимок без временных системных таблиц (`contenttypes`, `auth.permission`, `sessions.session`, `admin.logentry`). Такой снимок подходит для переноса между SQLite, PostgreSQL и MySQL.
-   - **«Сохранить копию на сервере»** — сохраняет `.json` в каталог `MARKETBASE_DB_BACKUP_DIR` и показывает последние 10 файлов.
-   - **«Скачать файл SQLite (.sqlite3)»** — доступно только при работе на SQLite; выполняется безопасная горячая бинарная копия через `sqlite3.Connection.backup()`.
-4. **Блок 3. Восстановление из JSON-снимка**
-   - Выберите `.json` файл (лимит по умолчанию 25 МБ).
-   - Система сначала проверяет кодировку UTF-8, структуру JSON, запрет на системные таблицы и принадлежность всех моделей к зарегистрированным Django-приложениям.
-   - Перед загрузкой **автоматически создаётся страховочная копия текущей БД** (`pre-restore-*.sqlite3` или `pre-restore-*.json`) в каталоге бэкапов.
-   - Затем выполняется атомарное восстановление внутри транзакции (`transaction.atomic`) и сброс последовательностей ID для PostgreSQL/MySQL.
-5. **Блок 4. Демо-данные для проверок и витрины**
-   - Наполнение демонстрационными товарами и профилем продавца. Если в базе уже есть данные, требуется явно отметить галочку подтверждения перезаписи/дополнения.
-6. **Блок 5. Очистка тестовых заказов перед запуском**
-   - Удаляет тестовые заказы (`Order`), позиции (`OrderItem`), части оплат (`OrderPayment`), задачи НПД (`NpdIncomeRecord`), корзины (`MessengerCart`), сессии и журнал админки (`LogEntry`), сбрасывая нумерацию ID на `1`.
-   - **Товары, категории, склады и продавцы не удаляются.** Требуется явная галочка подтверждения.
-7. **Блок 6. Мастер смены провайдера и переноса данных**
-   - Выберите целевую СУБД (`PostgreSQL`, `MySQL / MariaDB`, `SQLite`), укажите хост, порт, имя базы (или путь к файлу), пользователя, пароль и `sslmode`.
-   - Нажмите **«Проверить подключение»** — инструмент проверит наличие драйвера и реальное соединение с таймаутом 5 секунд, вернёт версию СУБД и безопасную маску URL.
-   - Нажмите **«Скачать шаблон .env»** — получите готовый файл `.env.database.example` с плейсхолдером `<ПАРОЛЬ>` (реальный пароль нужно вписать на сервере вручную).
-   - При необходимости отметьте чекбокс подтверждения и нажмите **«Перенести данные и сверить таблицы»** — система создаст страховочную копию текущей БД, применит миграции на целевой БД, перенесёт переносимый JSON-снимок и выведет таблицу сверки количества строк «Источник vs Целевая БД».
+> **Security note:** Database passwords are stored only in `.env` or a server secret store. The `/admin/database-tools/` panel never exposes saved passwords in HTML, flash messages, logs, or downloaded `.env` templates.
 
 ---
 
-## 3. Схема миграций, проверка статуса и безопасный откат
+## 2. Step-by-Step Guide to the Database Management Panel (`/admin/database-tools/`)
 
-### Проверка и применение миграций (CLI)
+This section is available **strictly to superusers** (`is_active=True` and `is_superuser=True`). Regular staff users receive `403 Forbidden`, and unauthenticated users are redirected to the login form.
+
+1. Open `/admin/`. At the top of the page, find the **Database Management** card and click **Open DB panel →**.
+2. **Block 1. Current Database Overview**  
+   Displays the operating mode (**Demo / test environment** or **Primary database**), DBMS engine, masked connection string, SQLite file size (when using SQLite), counts of applied and pending migrations, and row counts per business model.
+3. **Block 2. Backup and Export**
+   - **Download JSON snapshot** — downloads a portable `.json` snapshot excluding transient system tables (`contenttypes`, `auth.permission`, `sessions.session`, `admin.logentry`). Suitable for moving data across SQLite, PostgreSQL, and MySQL.
+   - **Save backup on server** — saves a `.json` file to `MARKETBASE_DB_BACKUP_DIR` and lists the 10 most recent backups.
+   - **Download SQLite file (`.sqlite3`)** — available only when running on SQLite; creates a safe hot binary backup via `sqlite3.Connection.backup()`.
+4. **Block 3. Restore from JSON Snapshot**
+   - Choose a `.json` file (default size limit: 25 MB).
+   - The system first validates UTF-8 encoding, JSON structure, absence of restricted system tables, and that every model belongs to a registered Django app.
+   - Before loading, a **safety backup of the current DB** (`pre-restore-*.sqlite3` or `pre-restore-*.json`) is automatically created in the backup directory.
+   - An atomic restore runs inside `transaction.atomic`, followed by ID sequence resets for PostgreSQL/MySQL.
+5. **Block 4. Demo Data for Verification and Storefront Preview**
+   - Populates sample products and a seller profile. If the database already contains records, you must explicitly check the confirmation box to overwrite or append.
+6. **Block 5. Clean Up Test Orders Before Launch**
+   - Removes test orders (`Order`), line items (`OrderItem`), payment parts (`OrderPayment`), NPD income records (`NpdIncomeRecord`), carts (`MessengerCart`), sessions, and the admin log (`LogEntry`), resetting ID sequences to `1`.
+   - **Products, categories, warehouses, and sellers are not deleted.** Requires an explicit confirmation checkbox.
+7. **Block 6. Provider Switch and Data Migration Wizard**
+   - Select the target DBMS (`PostgreSQL`, `MySQL / MariaDB`, `SQLite`) and provide host, port, database name (or file path), user, password, and `sslmode`.
+   - Click **Test connection** — checks driver availability and performs a real connection test with a 5-second timeout, returning the DBMS version and a safely masked URL.
+   - Click **Download `.env` template** — downloads `.env.database.example` with a `<PASSWORD>` placeholder (fill in the real password manually on the server).
+   - If desired, check the confirmation box and click **Migrate data and verify tables** — the tool creates a safety backup of the current DB, runs migrations on the target DB, transfers the portable JSON snapshot, and renders a row-count reconciliation table ("Source vs Target DB").
+
+---
+
+## 3. Migration Schema, Status Checks, and Safe Rollback
+
+### Checking and Applying Migrations (CLI)
 
 ```powershell
-# Проверка неприменённых миграций
+# Check unapplied migrations
 python manage.py showmigrations
 python manage.py migrate --plan
 
-# Применение всех миграций
+# Apply all migrations
 python manage.py migrate
 
-# Проверка системных предупреждений Django
+# Check Django system warnings
 python manage.py check
 ```
 
-В `artmarket` те же команды выполняются через `run_django.py`:
+In `artmarket`, run the same commands through `run_django.py`:
 
 ```powershell
 python run_django.py showmigrations
@@ -71,31 +73,31 @@ python run_django.py migrate
 python run_django.py check
 ```
 
-### Безопасный откат миграции
+### Safe Migration Rollback
 
-1. **Перед любым откатом** снимите резервную копию (JSON-снимок + бинарную копию SQLite / `pg_dump`).
-2. Проверьте план отката (к примеру, для отката `marketplace` до конкретной миграции):
+1. **Before any rollback**, take a full backup (JSON snapshot + binary SQLite copy / `pg_dump`).
+2. Inspect the rollback plan (for example, rolling `marketplace` back to a specific migration):
    ```powershell
    python run_django.py migrate marketplace 0003_previous_migration --plan
    ```
-3. Если откат затрагивает удаление колонок/таблиц, сначала убедитесь, что данные сохранены в бэкапе.
-4. Выполните откат:
+3. If the rollback drops columns or tables, confirm first that your data is preserved in the backup.
+4. Execute the rollback:
    ```powershell
    python run_django.py migrate marketplace 0003_previous_migration
    ```
-5. При сбое восстановите базу из созданной копии (раздел 5).
+5. If anything fails, restore the database from the backup (Section 5).
 
 ---
 
-## 4. Переключение провайдера БД (SQLite ↔ PostgreSQL ↔ MySQL)
+## 4. Switching DB Providers (SQLite ↔ PostgreSQL ↔ MySQL)
 
-### Способ А — через Admin DB UI (`/admin/database-tools/`)
-Используйте **Блок 6 («Мастер смены провайдера и переноса данных»)**. После успешной сверки строк:
-1. Вставьте скачанный шаблон в серверный `.env` и вручную укажите реальный пароль БД.
-2. Перезапустите приложение (`systemd` / Docker Compose).
-3. Убедитесь в `/admin/database-tools/`, что в Блоке 1 отображается новая СУБД и число записей совпадает.
+### Method A — via Admin DB UI (`/admin/database-tools/`)
+Use **Block 6 (Provider Switch and Data Migration Wizard)**. After row counts match:
+1. Paste the downloaded template into the server `.env` and fill in the real database password manually.
+2. Restart the application (`systemd` / Docker Compose).
+3. Open `/admin/database-tools/` and verify in Block 1 that the new DBMS is active and record counts match.
 
-### Способ Б — через CLI (`market_base.django_app.db_tools`)
+### Method B — via CLI (`market_base.django_app.db_tools`)
 
 ```python
 from market_base.django_app.db_tools import (
@@ -104,11 +106,11 @@ from market_base.django_app.db_tools import (
     save_portable_snapshot,
 )
 
-# 1. Сохранить страховочный JSON-снимок текущей БД
+# 1. Save a safety JSON snapshot of the current DB
 backup = save_portable_snapshot(backup_dir='./db_backups')
 print('Snapshot saved:', backup)
 
-# 2. Перенести данные в целевую БД (с автоматическими migrate + сверкой счётчиков)
+# 2. Migrate data to the target DB (with automatic migrate + row-count verification)
 target_url = build_database_url(
     'postgresql',
     host='127.0.0.1',
@@ -125,43 +127,43 @@ print(report.message)
 
 ---
 
-## 5. Стратегия резервного копирования и восстановления
+## 5. Backup and Restore Strategy
 
-| Метод | Формат | Когда использовать | Команда / механизм |
+| Method | Format | When to use | Command / mechanism |
 |---|---|---|---|
-| **Переносимый JSON-снимок** | `.json` (UTF-8) | Переезд SQLite ↔ PostgreSQL ↔ MySQL, частичный аудит данных | UI «Скачать JSON-снимок» или `export_portable_snapshot()` / `save_portable_snapshot()` |
-| **Горячая копия SQLite** | `.sqlite3` | Ежедневный быстрый бэкап локальной / демо SQLite без остановки сервиса | UI «Скачать файл SQLite» или `create_sqlite_backup()` (`sqlite3.Connection.backup`) |
-| **PostgreSQL `pg_dump`** | `.dump` (custom) | Продакшен-бэкапы больших БД, включая индексы, последовательности и права | `pg_dump -Fc -U <user> -h <host> <db> > marketbase_2027-01-01.dump` |
-| **PostgreSQL `pg_restore`** | из `.dump` | Полное восстановление продакшен-БД на чистый сервер | `pg_restore --clean --if-exists -U <user> -d <db> marketbase_2027-01-01.dump` |
-| **Медиа-файлы товаров** | каталог `media/` | Обязательно вместе с бэкапом БД (фото товаров не хранятся внутри JSON) | `tar -czf media_2027-01-01.tar.gz media/` (или копирование Docker volume `shop-media`) |
+| **Portable JSON snapshot** | `.json` (UTF-8) | Moving across SQLite ↔ PostgreSQL ↔ MySQL, partial data audits | UI "Download JSON snapshot" or `export_portable_snapshot()` / `save_portable_snapshot()` |
+| **SQLite hot backup** | `.sqlite3` | Fast daily backup of local / demo SQLite without downtime | UI "Download SQLite file" or `create_sqlite_backup()` (`sqlite3.Connection.backup`) |
+| **PostgreSQL `pg_dump`** | `.dump` (custom) | Production backups of large databases including indexes, sequences, and privileges | `pg_dump -Fc -U <user> -h <host> <db> > marketbase_2027-01-01.dump` |
+| **PostgreSQL `pg_restore`** | from `.dump` | Full production database restore onto a clean server | `pg_restore --clean --if-exists -U <user> -d <db> marketbase_2027-01-01.dump` |
+| **Product media files** | `media/` directory | Mandatory alongside DB backups (product photos are not stored in JSON) | `tar -czf media_2027-01-01.tar.gz media/` (or copy Docker volume `shop-media`) |
 
-**Регламент хранения (рекомендуемый минимум):**
-- Ежедневная авто-копия БД + `media/` с глубиной 14 дней.
-- Обязательная копия перед каждым релизом и перед применением новых миграций.
-- Хранение минимум одной копии на отдельном носителе/объектном хранилище вне основного сервера.
-- Ежемесячная тестовая проверка восстановления на изолированной временной БД.
+**Retention policy (recommended minimum):**
+- Automated daily backup of DB + `media/` with 14-day retention.
+- Mandatory backup before every release and before applying new migrations.
+- Keep at least one copy on separate storage or object storage off the primary server.
+- Monthly test restore onto an isolated temporary database.
 
 ---
 
-## 6. Изолированная демо-БД на отдельном порту (тесты и скриншоты ЮKassa)
+## 6. Isolated Demo DB on a Separate Port (Testing and YooKassa Screenshots)
 
-Для тестирования витрины, обучения менеджеров и снятия скриншотов модерации ЮKassa **никогда не используйте боевую или рабочую локальную базу**. В `artmarket` предусмотрен полностью изолированный режим через переменную `MARKETBASE_DEMO_DB_PATH`.
+For storefront testing, manager training, and capturing YooKassa moderation screenshots, **never use the production or primary local database**. `artmarket` provides a fully isolated mode controlled by `MARKETBASE_DEMO_DB_PATH`.
 
-### Инициализация чистой демо-БД
+### Initializing a Clean Demo DB
 
 ```powershell
-# Вся среда (SQLite, media, бэкапы, логи) создаётся в отдельном каталоге demo-runtime\
+# The entire environment (SQLite, media, backups, logs) is created inside demo-runtime\
 python run_django.py init_demo_db `
   --db-path "C:\path\to\demo-runtime\demo_yoomoney.sqlite3" `
   --media-root "C:\path\to\demo-runtime\media" `
   --with-demo-order `
   --superuser-username demo_admin `
-  --superuser-password "<ПАРОЛЬ_ДЕМО_АДМИНА>"
+  --superuser-password "<DEMO_ADMIN_PASSWORD>"
 ```
 
-Если в указанном файле SQLite уже есть данные, команда остановится с защитной ошибкой (`DemoOverwriteProtectionError`). Для осознанного повторного запуска добавьте флаг `--confirm-overwrite`.
+If the target SQLite file already contains data, the command stops with a safeguard error (`DemoOverwriteProtectionError`). Pass `--confirm-overwrite` to re-initialize intentionally.
 
-### Запуск демо-сервера на отдельном порту (например, `:8091`)
+### Starting the Demo Server on a Separate Port (e.g., `:8091`)
 
 ```powershell
 $env:MARKETBASE_DEMO_DB_PATH = "C:\path\to\demo-runtime\demo_yoomoney.sqlite3"
@@ -172,17 +174,17 @@ $env:DEBUG = "True"
 python src\artmarket\frontend\django_project\manage.py runserver 127.0.0.1:8091 --noreload
 ```
 
-> В `artmarket` переменная `MARKETBASE_DEMO_DB_PATH` имеет **более высокий приоритет**, чем `DATABASE_URL`, и включает флаг `MARKETBASE_DEMO_MODE=True`. Поэтому в `/admin/database-tools/` сразу отображается жёлтый бейдж **«Демо / тестовый контур»**.
+> In `artmarket`, `MARKETBASE_DEMO_DB_PATH` takes **higher priority** than `DATABASE_URL` and enables `MARKETBASE_DEMO_MODE=True`. As a result, `/admin/database-tools/` displays a yellow **Demo / test environment** badge.
 
-### Сброс демо-БД
-Чтобы полностью сбросить демо-стенд, остановите процесс на `:8091`, удалите каталог `demo-runtime\` и заново выполните `init_demo_db`. Основная база и каталог `media/` при этом остаются нетронутыми.
+### Resetting the Demo DB
+To completely reset the demo instance, stop the process on `:8091`, delete the `demo-runtime\` directory, and re-run `init_demo_db`. The primary database and `media/` directory remain untouched.
 
 ---
 
-## 7. Быстрый чек-лист при сбое
+## 7. Quick Failure Checklist
 
-- **«Драйвер PostgreSQL не установлен»** → установите `psycopg[binary]` в виртуальное окружение / Docker-образ.
-- **«Драйвер MySQL/MariaDB не установлен»** → установите `mysqlclient` (или `PyMySQL`).
-- **«Снимок отклонён при проверке»** → проверьте кодировку UTF-8, размер (< 25 МБ) и убедитесь, что файл не содержит `contenttypes`, `auth.permission`, `sessions.session` или `admin.logentry`.
-- **«Целевая база данных уже содержит записи»** → вы пытаетесь инициализировать демо-БД поверх непустой базы; укажите новый путь к файлу либо явно подтвердите `--confirm-overwrite`.
-- **Расхождения строк после переноса** → не переключайте боевой `DATABASE_URL`, изучите список `mismatches` в отчёте, исходная БД и её страховочная копия не повреждены.
+- **"PostgreSQL driver is not installed"** → install `psycopg[binary]` into your virtual environment / Docker image.
+- **"MySQL/MariaDB driver is not installed"** → install `mysqlclient` (or `PyMySQL`).
+- **"Snapshot rejected during validation"** → check UTF-8 encoding, file size (< 25 MB), and confirm the file excludes `contenttypes`, `auth.permission`, `sessions.session`, and `admin.logentry`.
+- **"Target database already contains records"** → you are trying to initialize a demo DB over a non-empty database; specify a new path or explicitly pass `--confirm-overwrite`.
+- **Row-count mismatches after migration** → do not switch production `DATABASE_URL`; inspect `mismatches` in the report. The source database and its safety backup remain intact.

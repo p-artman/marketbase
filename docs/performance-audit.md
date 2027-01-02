@@ -1,97 +1,99 @@
 # Performance Audit — `marketbase` (Shared Core, Providers, ORM & Runtime)
 
-> **Дата аудита:** `2027-01-01`  
-> **Область проверки:** `p-artman/marketbase` (`435ad6d`) + измеренное профилирование эталонной витрины `p-artman/artmarket` (`c95670a`, Django `6.1.4`, Python `3.12.10`).  
-> **Связанные документы:** [`docs/security-audit.md`](./security-audit.md), [`docs/release-readiness-audit.md`](./release-readiness-audit.md), `artmarket/docs/security-and-performance-audit.md`.
+> 🌐 **Languages:** **English** | [Русский](ru/performance-audit.md)
+
+> **Audit date:** `2027-01-01`  
+> **Scope:** `p-artman/marketbase` (`435ad6d`) + measured profiling of the reference storefront `p-artman/artmarket` (`c95670a`, Django `6.1.4`, Python `3.12.10`).  
+> **Related documents:** [`docs/security-audit.md`](./security-audit.md), [`docs/release-readiness-audit.md`](./release-readiness-audit.md), `artmarket/docs/security-and-performance-audit.md`.
 
 ---
 
-## 1. Резюме профилирования (`2027-01-01`)
+## 1. Profiling Summary (`2027-01-01`)
 
-Проведено **реальное измерение** всех ключевых маршрутов витрины в изолированном видимом терминале Orca (`Stage 2B: Perf Profiling`) с одноразовой SQLite БД (`profiling/perf_temp.sqlite3`), фейковыми провайдерами оплаты/доставки и `django.test.Client` + `CaptureQueriesContext`:
-- **Стенд:** `25` товаров, `5` категорий, `2` продавца, `2` склада, корзина на `4` позиции из `4` разных категорий, `1` оплаченный мульти-продавецкий заказ (`3` позиции, `2` части `OrderPayment`), `1` ожидающий заказ.
-- **Методика:** `1` прогревочный запрос + `5` замеров на каждый маршрут (`DEBUG=False`). Примечание: в локальной SQLite БД Django округляет время каждого отдельного SQL-запроса до `0.000` с (`< 0.5 мс`), поэтому в таблице ниже приведены как `SQL (ms)`, так и точное полное время ответа сервера (`Med / Mean / Max ms`).
+We performed **live measurements** across all key storefront routes inside an isolated Orca terminal (`Stage 2B: Perf Profiling`) against a throwaway SQLite DB (`profiling/perf_temp.sqlite3`), fake payment/delivery providers, and `django.test.Client` + `CaptureQueriesContext`:
+- **Fixture:** `25` products, `5` categories, `2` sellers, `2` warehouses, a cart with `4` items across `4` distinct categories, `1` paid multi-seller order (`3` items, `2` `OrderPayment` parts), and `1` pending order.
+- **Methodology:** `1` warmup request + `5` measured requests per route (`DEBUG=False`). Note: on local SQLite, Django rounds individual SQL timings to `0.000` s (`< 0.5 ms`), so the table below shows both `SQL med (ms)` and total server response time (`Total med / max ms`).
 
-### Сводные измеренные показатели (`artmarket` на базе `marketbase`)
+### Measured Route Summary (`artmarket` on `marketbase`)
 
-| Маршрут / сценарий | HTTP | SQL-запросов | Дубли | SQL med (ms) | Total med (ms) | Total max (ms) | Размер ответа (B) | Ключевой узкий узел |
+| Route / Scenario | HTTP | SQL queries | Duplicates | SQL med (ms) | Total med (ms) | Total max (ms) | Response size (B) | Primary bottleneck |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
-| `GET /marketplace/` (пустая корзина) | 200 | **7** | 0 | 0.000 | 15.000 | 16.251 | 72 952 | Запись `django_session` (`BEGIN/UPDATE/COMMIT`) на каждый GET! |
-| `GET /marketplace/` (корзина 4 тов.) | 200 | **8** | 0 | 0.000 | **18.282** | 19.642 | 73 822 | Лишний `SELECT Product WHERE id IN (...)` + запись сессии на GET |
-| `GET /marketplace/?search=керамика&category=2` | 200 | **7** | 0 | 0.000 | 13.662 | 14.369 | 46 761 | Лишний `SELECT Product` корзины + запись сессии на GET |
-| `GET /marketplace/product/1/` (корзина 4 тов.) | 200 | **7** | 0 | 0.000 | 14.773 | 16.360 | 55 921 | Лишний `SELECT Product` корзины + запись сессии на GET |
-| `GET /marketplace/cart/` (4 тов., 4 катег.) | 200 | **9** | 0 | 0.000 | 8.942 | 9.653 | **117 165** | **N+1 по `category`** (4 запроса) в `Cart.__iter__` + ~114 КБ HTML |
-| `GET /marketplace/max/` (корзина 4 тов.) | 200 | **8** | 0 | 0.000 | 15.210 | 16.002 | 74 341 | То же, что каталог |
-| `GET /marketplace/requisites/` | 200 | **2** | 0 | 0.000 | 2.363 | 3.018 | 43 366 | `SELECT *` на `Seller` (включая `yookassa_*` поля) без кеша |
-| `GET /marketplace/offer/` | 200 | **2** | 0 | 0.000 | 1.961 | 2.297 | 45 814 | То же |
-| `GET /marketplace/privacy/` | 200 | **2** | 0 | 0.000 | 2.087 | 2.476 | 47 867 | То же |
-| `GET /marketplace/delivery-and-returns/` | 200 | **2** | 0 | 0.000 | 3.564 | 3.919 | 45 950 | То же |
-| `GET /marketplace/api/products/` (25 тов.) | 200 | **1** | 0 | 0.000 | 2.821 | 3.669 | 24 808 | **Нет пагинации / `LIMIT`** — линейный рост памяти и трафика |
-| `GET /marketplace/api/categories/` (5 катег.) | 200 | **6** | 0 | 0.000 | 2.744 | 3.354 | 1 553 | **Классический N+1** (`1 + N` `COUNT(*)`) |
-| `GET /marketplace/orders/1/` (оплаченный, 2 ч.) | 200 | **16** | **1** | 0.000 | 14.385 | **20.796** | 54 688 | `refresh_from_db()` сбрасывает `prefetch_related` → дубль `Order` + N+1 `Product` |
-| `GET /marketplace/orders/2/` (ожидает оплаты) | 200 | **13** | **1** | 0.000 | 11.824 | 13.182 | 52 618 | То же (+ внешний `get_status()` в бою добавит 150–600 мс) |
-| `GET /marketplace/healthz/` | 200 | **0** | 0 | 0.000 | 0.305 | 0.451 | 2 | Чисто |
+| `GET /marketplace/` (empty cart) | 200 | **7** | 0 | 0.000 | 15.000 | 16.251 | 72 952 | Writes `django_session` (`BEGIN/UPDATE/COMMIT`) on every GET! |
+| `GET /marketplace/` (cart, 4 items) | 200 | **8** | 0 | 0.000 | **18.282** | 19.642 | 73 822 | Extra `SELECT Product WHERE id IN (...)` + session write on GET |
+| `GET /marketplace/?search=керамика&category=2` | 200 | **7** | 0 | 0.000 | 13.662 | 14.369 | 46 761 | Extra cart `SELECT Product` + session write on GET |
+| `GET /marketplace/product/1/` (cart, 4 items) | 200 | **7** | 0 | 0.000 | 14.773 | 16.360 | 55 921 | Extra cart `SELECT Product` + session write on GET |
+| `GET /marketplace/cart/` (4 items, 4 categories) | 200 | **9** | 0 | 0.000 | 8.942 | 9.653 | **117 165** | **N+1 on `category`** (4 queries) in `Cart.__iter__` + ~114 KB HTML |
+| `GET /marketplace/max/` (cart, 4 items) | 200 | **8** | 0 | 0.000 | 15.210 | 16.002 | 74 341 | Same as catalog |
+| `GET /marketplace/requisites/` | 200 | **2** | 0 | 0.000 | 2.363 | 3.018 | 43 366 | Uncached `SELECT *` on `Seller` (including `yookassa_*` fields) |
+| `GET /marketplace/offer/` | 200 | **2** | 0 | 0.000 | 1.961 | 2.297 | 45 814 | Same |
+| `GET /marketplace/privacy/` | 200 | **2** | 0 | 0.000 | 2.087 | 2.476 | 47 867 | Same |
+| `GET /marketplace/delivery-and-returns/` | 200 | **2** | 0 | 0.000 | 3.564 | 3.919 | 45 950 | Same |
+| `GET /marketplace/api/products/` (25 items) | 200 | **1** | 0 | 0.000 | 2.821 | 3.669 | 24 808 | **No pagination / `LIMIT`** — linear memory and bandwidth growth |
+| `GET /marketplace/api/categories/` (5 categories) | 200 | **6** | 0 | 0.000 | 2.744 | 3.354 | 1 553 | **Classic N+1** (`1 + N` `COUNT(*)`) |
+| `GET /marketplace/orders/1/` (paid, 2 parts) | 200 | **16** | **1** | 0.000 | 14.385 | **20.796** | 54 688 | `refresh_from_db()` clears `prefetch_related` → duplicate `Order` + N+1 `Product` |
+| `GET /marketplace/orders/2/` (awaiting payment) | 200 | **13** | **1** | 0.000 | 11.824 | 13.182 | 52 618 | Same (+ live `get_status()` in prod adds 150–600 ms) |
+| `GET /marketplace/healthz/` | 200 | **0** | 0 | 0.000 | 0.305 | 0.451 | 2 | Clean |
 
 ---
 
-## 2. Статический аудит производительности `marketbase`
+## 2. Static Performance Audit of `marketbase`
 
-### 2.1. ORM, модели, сессии и индексы БД
+### 2.1. ORM, Models, Sessions, and DB Indexes
 
-| Узкий узел | Файл / символ (`marketbase`) | Воздействие | Рекомендация Stage 3 |
+| Bottleneck | File / Symbol (`marketbase`) | Impact | Stage 3 Recommendation |
 | :--- | :--- | :--- | :--- |
-| **Запись сессии на каждый GET** | `src/market_base/django_app/cart.py:BaseCart.__init__` (стр. 56) | `self.session[cart_session_id] = session_cart` помечает сессию изменённой (если значение было перезаписано новым `dict` даже при отсутствии изменений — `django.contrib.sessions` в сочетании с `dict` присваиванием вызывает `BEGIN / UPDATE django_session / COMMIT` = **3 write-запроса на каждый read-only GET**!). На SQLite это вызывает блокировки записи (`database is locked`), на PostgreSQL — лишний WAL и vacuum bloat. | Сохранять `self.session[cart_session_id]` **только** при реальном изменении содержимого (`if raw_cart != session_cart:`), а для чистого чтения корзины не перезаписывать ключ в сессии. |
-| **Отсутствие `select_related` в `BaseCart.__iter__`** | `src/market_base/django_app/cart.py:BaseCart.__iter__` (стр. 113–117) | `self.product_model.objects.filter(id__in=...)` вызывает **N+1** при доступе к `product.category`, `product.warehouse`, `product.seller`/`legal_seller` (подтверждено замером: **+4 SQL-запроса** на странице корзины из 4 категорий). | Добавить опциональный `select_related` (`category`, `warehouse`) или настраиваемый `cart_select_related` на `BaseCart`. |
-| **Отсутствие индексов на `payment_id` и hot-путях** | `src/market_base/django_app/models.py`: `AbstractOrder.payment_id` (стр. 483), `AbstractOrderPayment.payment_id` (стр. 663), `AbstractNpdIncomeRecord.payment_id` (стр. 744) | Вебхуки ЮKassa и идемпотентность НПД делают `filter(payment_id=...)` — без индекса это полный table scan по растущим таблицам платежей и заказов. | `db_index=True` на `AbstractOrder.payment_id` и `AbstractOrderPayment.payment_id`; `unique=True` (с индексом) на `AbstractNpdIncomeRecord.payment_id`. Добавить составные индексы `(is_active, created_at)` и `(is_active, category)` на `AbstractProduct` и `(is_active, is_default)` на `Seller`. |
-| **`AbstractOrder.recalculate_status_from_parts`** | `src/market_base/django_app/models.py` (стр. 512–526) | При каждом вебхуке/синхронизации заново загружает `list(manager.all())` без кэширования уже полученных частей. | Передавать уже загруженный `parts` из обработчика вебхука/синка. |
-| **Безотложенная отправка email / Telegram в теле вебхука** | `src/market_base/django_app/views.py:yookassa_webhook_handler`, `notify_order_paid` | Синхронный SMTP (таймаут 15 с) и HTTP в Telegram/MAX (таймаут 15 с + retry до 5 с) выполняются внутри HTTP-ответа на вебхук ЮKassa. При медленном SMTP ЮKassa получит таймаут и начнёт ретраи вебхуков. | Вынести отправку уведомлений и email в `transaction.on_commit(...)` + лёгкую очередь задач (Celery / Dramatiq / `django-tasks` в Django 6.x!) или фоновый worker. |
+| **Session write on every GET** | `src/market_base/django_app/cart.py:BaseCart.__init__` (line 56) | `self.session[cart_session_id] = session_cart` marks the session modified (reassigning a new `dict` even when nothing changed causes `django.contrib.sessions` to emit `BEGIN / UPDATE django_session / COMMIT` = **3 write queries on every read-only GET**!). On SQLite this triggers write locks (`database is locked`); on PostgreSQL it causes unnecessary WAL and vacuum bloat. | Write `self.session[cart_session_id]` **only** when the payload actually changes (`if raw_cart != session_cart:`), and avoid reassigning the session key during read-only access. |
+| **Missing `select_related` in `BaseCart.__iter__`** | `src/market_base/django_app/cart.py:BaseCart.__iter__` (lines 113–117) | `self.product_model.objects.filter(id__in=...)` triggers **N+1** queries when accessing `product.category`, `product.warehouse`, and `product.seller`/`legal_seller` (confirmed by profiling: **+4 SQL queries** on a cart across 4 categories). | Add optional `select_related` (`category`, `warehouse`) or a configurable `cart_select_related` attribute on `BaseCart`. |
+| **Missing indexes on `payment_id` and hot paths** | `src/market_base/django_app/models.py`: `AbstractOrder.payment_id` (line 483), `AbstractOrderPayment.payment_id` (line 663), `AbstractNpdIncomeRecord.payment_id` (line 744) | YooKassa webhooks and NPD idempotency query `filter(payment_id=...)` — without an index, these become full table scans as orders and payments grow. | Add `db_index=True` on `AbstractOrder.payment_id` and `AbstractOrderPayment.payment_id`; `unique=True` (indexed) on `AbstractNpdIncomeRecord.payment_id`. Add composite indexes `(is_active, created_at)` and `(is_active, category)` on `AbstractProduct`, and `(is_active, is_default)` on `Seller`. |
+| **`AbstractOrder.recalculate_status_from_parts`** | `src/market_base/django_app/models.py` (lines 512–526) | Reloads `list(manager.all())` on every webhook/sync without reusing already-fetched parts. | Accept already-loaded `parts` from the webhook/sync handler. |
+| **Inline email / Telegram sending inside webhook requests** | `src/market_base/django_app/views.py:yookassa_webhook_handler`, `notify_order_paid` | Synchronous SMTP (15 s timeout) and Telegram/MAX HTTP calls (15 s timeout + up to 5 s retry) execute inside the YooKassa webhook HTTP request. Slow SMTP causes YooKassa to time out and retry webhooks. | Defer emails and messenger notifications to `transaction.on_commit(...)` + a lightweight task queue (Celery / Dramatiq / `django-tasks` in Django 6.x!) or background worker. |
 
-### 2.2. Внешние HTTP-провайдеры, connection pooling и кеширование
+### 2.2. External HTTP Providers, Connection Pooling, and Caching
 
 1. **`CdekProvider` (`src/market_base/delivery/cdek.py`):**
-   - **Нет `requests.Session()`** — каждый запрос (`oauth/token`, `location/suggest/cities`, `deliverypoints`, `calculator/tarifflist`) заново устанавливает TCP + TLS соединение (+50–150 мс на вызов).
-   - **Двойной `find_city_code()` в `calculate_rates()`** (стр. 253–261): вызывает `find_city_code(to_address.city)` и `find_city_code(from_address.city)` на **каждый расчёт доставки**, даже для `Москва`/`Нальчик`, без кеша!
-   - **3 последовательных HTTP-запроса в `get_pickup_points()`** (стр. 176–226): `find_city_code` → `integration.cdek.ru/pvzlist/v1/json` (timeout 5 с) → `api.cdek.ru/v2/deliverypoints` (timeout 30 с!). При деградации второго эндпоинта пользователь ждёт **до 35 секунд**.
-   - **OAuth-токен хранится только в памяти процесса** (`self._token`): при N воркерах Gunicorn каждый воркер запрашивает токен независимо.
-   - **Спецификация оптимизации Stage 3:**
-     - Использовать переиспользуемый `requests.Session()` с `HTTPAdapter(pool_connections=10, pool_maxsize=20)` и явными `(connect_timeout=3.0, read_timeout=8.0)`.
-     - Кешировать через Django `cache` (`django.core.cache.cache`):
-       - OAuth-токен СДЭК (ключ `cdek:oauth:{env}`, TTL = `expires_in - 60`).
-       - `find_city_code` / `autocomplete_cities` (TTL = 7 дней / 24 часа).
-       - `get_pickup_points` по `(country_code, city_code)` (TTL = 6 часов).
-       - `calculate_rates` по `(from_code, to_code, is_pvz, rounded_weight_bucket)` (TTL = 10 минут).
+   - **No `requests.Session()`** — every call (`oauth/token`, `location/suggest/cities`, `deliverypoints`, `calculator/tarifflist`) performs a fresh TCP + TLS handshake (+50–150 ms per request).
+   - **Duplicate `find_city_code()` in `calculate_rates()`** (lines 253–261): calls `find_city_code(to_address.city)` and `find_city_code(from_address.city)` on **every delivery calculation**, even for common cities like Moscow or Nalchik, with zero caching!
+   - **3 sequential HTTP calls in `get_pickup_points()`** (lines 176–226): `find_city_code` → `integration.cdek.ru/pvzlist/v1/json` (5 s timeout) → `api.cdek.ru/v2/deliverypoints` (30 s timeout!). If the second endpoint degrades, users wait **up to 35 seconds**.
+   - **In-memory OAuth token only** (`self._token`): across N Gunicorn workers, each worker fetches its token independently.
+   - **Stage 3 optimization spec:**
+     - Reuse a `requests.Session()` with `HTTPAdapter(pool_connections=10, pool_maxsize=20)` and explicit `(connect_timeout=3.0, read_timeout=8.0)`.
+     - Cache via Django `cache` (`django.core.cache.cache`):
+       - CDEK OAuth token (key `cdek:oauth:{env}`, TTL = `expires_in - 60`).
+       - `find_city_code` / `autocomplete_cities` (TTL = 7 days / 24 hours).
+       - `get_pickup_points` keyed by `(country_code, city_code)` (TTL = 6 hours).
+       - `calculate_rates` keyed by `(from_code, to_code, is_pvz, rounded_weight_bucket)` (TTL = 10 minutes).
 2. **`BoxberryProvider` (`src/market_base/delivery/boxberry.py`) — deprecated:**
-   - При наличии `BOXBERRY_TOKEN` выполняет синхронный HTTP-запрос с `timeout=10` на нерабочую/закрывающуюся сеть Boxberry перед fallback. В Stage 3 отключить из активного опроса и заменить на `YandexDeliveryProvider`.
-3. **`FivePostProvider` (`src/market_base/delivery/fivepost.py`) — заглушка:**
-   - Пока не делает сетевых вызовов, но участвует в циклах фильтрации и выдачи фейковых тарифов в `artmarket`. Включать только после реальной интеграции с кешем ПВЗ.
+   - When `BOXBERRY_TOKEN` is set, makes a synchronous HTTP call (`timeout=10`) to the shut-down Boxberry network before falling back. Disable from active polling in Stage 3 and replace with `YandexDeliveryProvider`.
+3. **`FivePostProvider` (`src/market_base/delivery/fivepost.py`) — stub:**
+   - Makes no network calls yet, but still participates in filtering loops and synthetic tariff responses in `artmarket`. Enable only after integrating the real cached pickup-point API.
 4. **`YooKassaProvider` (`src/market_base/payments/yookassa.py`):**
-   - **`_SDK_CONFIG_LOCK` (стр. 52):** глобальный `threading.RLock()` удерживается на **всё время сетевого HTTP-запроса** в `Payment.create()`, `Payment.find_one()`, `Refund.create()` (по 200–1500 мс)! При запуске Gunicorn с `--threads 4+` в мульти-продавецком режиме все потоки будут сериализованы в очередь за этим локом.
-   - **Решение Stage 3:** заменить глобальный SDK-вызов (с мутируемым `Configuration`) на лёгкий per-shop `requests.Session()` с `HTTPBasicAuth(shop_id, secret_key)` и `Idempotence-Key` к официальному REST API `https://api.yookassa.ru/v3/` — это полностью устраняет `_SDK_CONFIG_LOCK` и добавляет connection pooling + явные таймауты!
+   - **`_SDK_CONFIG_LOCK` (line 52):** a global `threading.RLock()` is held for the **entire duration of network HTTP calls** inside `Payment.create()`, `Payment.find_one()`, and `Refund.create()` (200–1500 ms each)! Under Gunicorn `--threads 4+` in multi-seller mode, all threads serialize behind this lock.
+   - **Stage 3 fix:** replace the global SDK call (with mutable `Configuration`) with a lightweight per-shop `requests.Session()` using `HTTPBasicAuth(shop_id, secret_key)` and `Idempotence-Key` against the official REST API `https://api.yookassa.ru/v3/` — eliminating `_SDK_CONFIG_LOCK` and adding connection pooling plus explicit timeouts!
 5. **`max_ssl._ca_bundle_path()` (`src/market_base/messengers/max_ssl.py`):**
-   - Собирает временный `.pem`-файл один раз на процесс (`@lru_cache(maxsize=1)`), но при перезапуске/многопроцессном Gunicorn создаёт N копий в `/tmp`. Лучше генерировать объединённый CA bundle на этапе сборки Docker-образа и передавать через `MAX_SSL_CA_BUNDLE`.
+   - Builds a temporary `.pem` file once per process (`@lru_cache(maxsize=1)`), creating N copies in `/tmp` across multi-worker Gunicorn restarts. Better to generate the combined CA bundle at Docker image build time and pass it via `MAX_SSL_CA_BUNDLE`.
 
-### 2.3. Инфраструктура, Gunicorn, БД и кеш
+### 2.3. Infrastructure, Gunicorn, Database, and Cache
 
-- **Gunicorn (sync workers):** `deploy/Dockerfile` запускает `--workers 2` (синхронные воркеры без потоков). Два медленных запроса к СДЭК/ЮKassa полностью блокируют весь сайт и вебхуки! Рекомендация: `--worker-class gthread --workers 2 --threads 4 --timeout 30 --keep-alive 5` (плюс отдельный пул/очередь для вебхуков/задач).
+- **Gunicorn (sync workers):** `deploy/Dockerfile` runs `--workers 2` (synchronous workers without threads). Two slow calls to CDEK/YooKassa stall the entire site and webhooks! Recommendation: `--worker-class gthread --workers 2 --threads 4 --timeout 30 --keep-alive 5` (plus a dedicated pool/queue for webhooks and background jobs).
 - **SQLite vs PostgreSQL:**
-  - Для dev/малого односерверного SQLite обязательно включить `PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA busy_timeout=5000;` (через сигнал `connection_created`).
-  - Для PostgreSQL в проде (`lizart/settings.py`): к `conn_max_age=600` обязательно добавить `CONN_HEALTH_CHECKS=True` (иначе после рестарта БД пул раздаст «мёртвые» соединения → серия HTTP 500).
+  - For dev or small single-server SQLite deployments, enable `PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA busy_timeout=5000;` (via the `connection_created` signal).
+  - For production PostgreSQL (`lizart/settings.py`), pair `conn_max_age=600` with `CONN_HEALTH_CHECKS=True` (otherwise, after a DB restart, the pool hands out dead connections and triggers a burst of HTTP 500s).
 - **Cache & Sessions:**
-  - Сейчас `CACHES` не настроен (дефолт Django — `LocMemCache`, не разделяется между воркерами Gunicorn). Рекомендация Stage 3: подключить **Redis** (в `docker-compose.yml`), перевести `SESSION_ENGINE = 'django.contrib.sessions.backends.cached_db'` и использовать Redis для кеша СДЭК/каталога/юридических страниц и rate-limiting.
+  - `CACHES` is currently unconfigured (defaulting to per-process `LocMemCache`, unshared across Gunicorn workers). Stage 3 recommendation: add **Redis** (in `docker-compose.yml`), switch `SESSION_ENGINE = 'django.contrib.sessions.backends.cached_db'`, and use Redis for CDEK/catalog/legal-page caching and rate limiting.
 
 ---
 
-## 3. План оптимизаций и статус Stage 3A (`2027-01-01`)
+## 3. Optimization Plan and Stage 3A Status (`2027-01-01`)
 
-| Приоритет | Оптимизация | Ожидаемый эффект | Статус (`2027-01-01`) |
+| Priority | Optimization | Expected Impact | Status (`2027-01-01`) |
 | :---: | :--- | :--- | :---: |
-| **P0** | Убрать безусловную запись `django_session` в `Cart.__init__` / `BaseCart.__init__` | −3 SQL write-запроса на **каждый** GET витрины, убирает блокировки SQLite и WAL-нагрузку PostgreSQL | **Fixed in Stage 3A** |
-| **P0** | Убрать внешние HTTP-запросы (ЮKassa) изнутри `transaction.atomic()` + `select_for_update()` (см. `artmarket` отчёт) | Снижает удержание DB-блокировок с 1–5 с до < 20 мс; убирает дедлоки/таймауты на чекауте | **Fixed in Stage 3A** |
-| **P0** | Перевести Gunicorn на `gthread` (`--workers 2 --threads 4`) + добавить `CONN_HEALTH_CHECKS=True` | Устраняет полную блокировку сайта при двух медленных запросах к СДЭК/ЮKassa | **Fixed in Stage 3A** |
-| **P1** | `requests.Session()` + TTL-кеш в `CdekProvider` (`city_code`, `pvz`) — **Fixed in Stage 3A**; Redis-кеш и `oauth`/`tariffs` — **Deferred / Planned** | Убирает повторные TCP/TLS handshake и дубли запросов городов/ПВЗ | **Fixed in Stage 3A** (in-process) / **Deferred / Planned** (Redis) |
-| **P1** | `select_related('category', 'legal_seller', 'warehouse')` в `BaseCart`/`Cart.__iter__` и `Count` annotate в `api_categories` + пагинация `api_products` | `cart/`: 9 → ≤3 SQL; `api/categories/`: `1+N` → ≤2 SQL; ограниченная память `api/products/` | **Fixed in Stage 3A** |
-| **P1** | DB-индексы на `payment_id` (вкл. `unique=True` на `NpdIncomeRecord.payment_id`) | O(log N) вместо full table scan при росте заказов/платежей (составные индексы `Product` — **Deferred / Planned**) | **Fixed in Stage 3A** |
-| **P1** | Замена Boxberry на Yandex Delivery (`BoxberryProvider` deprecated) | Убирает лишний HTTP fallback на закрытую сеть ПВЗ | **Deferred / Planned** |
-| **P1** | Заменить `_SDK_CONFIG_LOCK` + мутируемый `yookassa.Configuration` на прямой REST client с `requests.Session` | Убирает сериализацию платежей между потоками/продавцами | **Deferred / Planned** |
-| **P2** | Асинхронная отправка email / Telegram / MAX через `django-tasks` / очередь после `transaction.on_commit` | Вебхуки ЮKassa отвечают < 50 мс вместо секунд при лаге SMTP/мессенджеров | **Deferred / Planned** |
-| **P2** | Redis (`CACHES` + `cached_db` sessions) и кеширование юридических страниц (`only(...)`) | Убирает 1 DB-запрос на каждый просмотр оферты/политики/реквизитов | **Deferred / Planned** |
+| **P0** | Eliminate unconditional `django_session` writes in `Cart.__init__` / `BaseCart.__init__` | −3 SQL write queries on **every** storefront GET; eliminates SQLite locking and PostgreSQL WAL churn | **Fixed in Stage 3A** |
+| **P0** | Move external HTTP calls (YooKassa) outside `transaction.atomic()` + `select_for_update()` (see `artmarket` report) | Drops DB lock duration from 1–5 s to < 20 ms; prevents checkout deadlocks and timeouts | **Fixed in Stage 3A** |
+| **P0** | Switch Gunicorn to `gthread` (`--workers 2 --threads 4`) + enable `CONN_HEALTH_CHECKS=True` | Eliminates full-site stalls when two requests wait on CDEK/YooKassa | **Fixed in Stage 3A** |
+| **P1** | `requests.Session()` + TTL cache in `CdekProvider` (`city_code`, `pvz`) — **Fixed in Stage 3A**; Redis cache and `oauth`/`tariffs` — **Deferred / Planned** | Removes repeated TCP/TLS handshakes and duplicate city/pickup lookups | **Fixed in Stage 3A** (in-process) / **Deferred / Planned** (Redis) |
+| **P1** | `select_related('category', 'legal_seller', 'warehouse')` in `BaseCart`/`Cart.__iter__`, `Count` annotate in `api_categories`, and pagination in `api_products` | `cart/`: 9 → ≤3 SQL; `api/categories/`: `1+N` → ≤2 SQL; bounded memory in `api/products/` | **Fixed in Stage 3A** |
+| **P1** | DB indexes on `payment_id` (incl. `unique=True` on `NpdIncomeRecord.payment_id`) | O(log N) instead of full table scans as orders/payments grow (composite `Product` indexes — **Deferred / Planned**) | **Fixed in Stage 3A** |
+| **P1** | Replace Boxberry with Yandex Delivery (`BoxberryProvider` deprecated) | Removes wasted HTTP fallback against a shut-down pickup network | **Deferred / Planned** |
+| **P1** | Replace `_SDK_CONFIG_LOCK` + mutable `yookassa.Configuration` with a direct REST client using `requests.Session` | Eliminates payment serialization across threads and sellers | **Deferred / Planned** |
+| **P2** | Async email / Telegram / MAX dispatch via `django-tasks` / queue after `transaction.on_commit` | YooKassa webhooks respond in < 50 ms instead of seconds when SMTP/messengers lag | **Deferred / Planned** |
+| **P2** | Redis (`CACHES` + `cached_db` sessions) and caching legal pages (`only(...)`) | Eliminates 1 DB query on every Offer/Privacy/Requisites view | **Deferred / Planned** |

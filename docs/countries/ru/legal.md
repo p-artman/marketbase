@@ -1,136 +1,138 @@
-# Правовые требования: Россия (`RU`)
+# Legal Requirements: Russia (`RU`)
 
-> **Дата последней актуализации:** `2027-01-01`  
-> **Статус поддержки в `marketbase` / `artmarket`:** **Реализовано** (базовый рынок Stage 1; отдельные доработки запланированы на Stage 2–3).  
-> **Правовой дисклеймер:** документ подготовлен как техническая карта соответствия для разработчиков и владельца площадки на базе актуальных норм законодательства РФ на **2027-01-01**. Не является юридической или налоговой консультацией; перед промышленным запуском и при смене налогового режима продавца обязательно согласование с российским юристом и бухгалтером (см. раздел 8).
+> 🌐 **Languages:** **English** | [Русский](../../ru/countries/ru/legal.md)
+
+> **Last updated:** `2027-01-01`  
+> **Support status in `marketbase` / `artmarket`:** **Implemented** (primary Stage 1 market; select enhancements scheduled for Stages 2–3).  
+> **Legal disclaimer:** this document is prepared as a technical compliance map for developers and the platform owner based on Russian legislation in force as of **2027-01-01**. It does not constitute legal or tax advice; prior to production launch and whenever a seller changes tax regime, mandatory sign-off by a Russian lawyer and accountant is required (see Section 8).
 
 ---
 
-## 1. Фискализация и НДС (`54-ФЗ`, НК РФ в редакции 2026–2027 гг.)
+## 1. Fiscalization and VAT (`54-FZ`, Russian Tax Code as Amended for 2026–2027)
 
-### 1.1. Онлайн-ККТ и `tax_system_code`
-- ИП и ООО (на ОСН, УСН, ЕСХН, ПСН) обязаны применять ККТ по **Федеральному закону от 22.05.2003 № 54-ФЗ** (например, через «Чеки от ЮKassa» или облачную кассу).
-- **Самозанятые (НПД)** освобождены от ККТ (ч. 2.2 ст. 2 54-ФЗ) — **запрещено** отправлять блок `receipt` с `tax_system_code=1` для продавцов на НПД.
-- Соответствие систем налогообложения (`tax_system_code` в ЮKassa):
-  - `1` — ОСН
-  - `2` — УСН «Доходы»
-  - `3` — УСН «Доходы минус расходы»
-  - `4` — ЕНВД *(исторический код, режим отменён)*
-  - `5` — ЕСХН
-  - `6` — ПСН (Патент)
+### 1.1. Online Cash Registers (KKT) and `tax_system_code`
+- Sole proprietors (IE) and LLCs (under OSN, USN, ESKhN, or PSN) must use a fiscal cash register (KKT) under **Federal Law No. 54-FZ of 2003-05-22** (e.g., via YooKassa Receipts or a cloud cash register).
+- **Self-employed sellers (NPD)** are exempt from KKT (Art. 2(2.2) of 54-FZ) — it is **prohibited** to send a `receipt` block with `tax_system_code=1` for NPD sellers.
+- Mapping of tax systems (`tax_system_code` in YooKassa):
+  - `1` — OSN (general tax system)
+  - `2` — USN "Income"
+  - `3` — USN "Income minus Expenses"
+  - `4` — ENVD *(historical code; regime abolished)*
+  - `5` — ESKhN (unified agricultural tax)
+  - `6` — PSN (patent system)
 
-### 1.2. Ставка НДС `22%` и пороги УСН на 2027 год
-- **Основная ставка НДС (с 01.01.2026):** повышена с 20% до **22%** (расчётная ставка **22/122**). Льготные ставки **0%** и **10%** (10/110) сохранены.
-- **Освобождение от НДС на УСН (ст. 145 НК РФ, ФЗ от 04.07.2026 № 228-ФЗ):** порог доходов зафиксирован на уровне **20 млн ₽** на **2026, 2027 и 2028 годы** (ранее планировавшееся снижение до 15 млн ₽ в 2027 г. отложено). При превышении 20 млн ₽ по итогам 2026 г. обязанность платить НДС возникает с 01.01.2027; при превышении нарастающим итогом в течение 2027 г. — с 1-го числа следующего месяца. При совмещении УСН + ПСН доходы суммируются.
-- **Пониженные ставки НДС на УСН (без права на вычет входного НДС):**
-  - Коэффициент-дефлятор УСН на **2027 год** — **1,153** *(сверить финальный опубликованный приказ Минэкономразвития с бухгалтером)*.
-  - **5%** — при доходе до **288,25 млн ₽** ($250\text{ млн} \times 1{,}153$).
-  - **7%** — при доходе свыше 288,25 млн ₽ и до общего лимита УСН **518,85 млн ₽** ($450\text{ млн} \times 1{,}153$).
-- **Региональные льготы по УСН (ФЗ № 363):** с 2027 года полномочия регионов по снижению ставок УСН существенно ограничены федеральным перечнем приоритетных отраслей *(розница и ряд услуг исключены — проверить конкретный ОКВЭД продавца с бухгалтером)*.
-- **54-ФЗ администрирование:** ужесточён контроль кассовой дисциплины (включая реестры нарушителей). При переходе УСН на НДС возникают электронные счета-фактуры и декларации по ТКС.
+### 1.2. `22%` VAT Rate and 2027 USN Thresholds
+- **Standard VAT rate (effective 2026-01-01):** raised from 20% to **22%** (calculated rate **22/122**). Reduced rates of **0%** and **10%** (10/110) remain unchanged.
+- **USN VAT exemption (Art. 145 of the RF Tax Code, Federal Law No. 228-FZ of 2026-07-04):** the revenue threshold is fixed at **20M RUB** for **2026, 2027, and 2028** (the previously planned drop to 15M RUB in 2027 was postponed). If revenue exceeds 20M RUB for full-year 2026, VAT liability starts on 2027-01-01; if exceeded cumulatively during 2027, it starts on the 1st day of the following month. When combining USN + PSN, revenues are summed.
+- **Reduced USN VAT rates (without input VAT deduction rights):**
+  - The USN deflator coefficient for **2027** is **1.153** *(verify the final published Ministry of Economic Development order with an accountant)*.
+  - **5%** — for revenue up to **288.25M RUB** ($250\text{M} \times 1.153$).
+  - **7%** — for revenue above 288.25M RUB and up to the overall USN cap of **518.85M RUB** ($450\text{M} \times 1.153$).
+- **Regional USN tax relief (Federal Law No. 363):** starting in 2027, regions' authority to lower USN rates is substantially restricted to a federal list of priority sectors *(retail and several services are excluded — verify the seller's specific OKVED code with an accountant)*.
+- **54-FZ enforcement:** cash-discipline enforcement has been tightened (including registers of violators). Moving from USN exemption into VAT triggers electronic VAT invoices and electronic filing (TCS).
 
-### 1.3. Таблица `vat_code` ЮKassa (`1..12`, актуально на 2027 г.)
+### 1.3. YooKassa `vat_code` Table (`1..12`, Current for 2027)
 
-| `vat_code` | Ставка НДС | Статус на `2027-01-01` |
+| `vat_code` | VAT Rate | Status as of `2027-01-01` |
 | :---: | :--- | :--- |
-| `1` | Без НДС | Актуально (УСН до 20 млн ₽, ПСН и др. освобождённые) |
-| `2` | 0% | Актуально |
-| `3` | 10% | Актуально |
-| `4` | 20% | Историческая (до 01.01.2026; только для корректировок/зачётов) |
-| `5` | 10/110 | Актуально (авансы / расчётная) |
-| `6` | 20/120 | Историческая (до 01.01.2026; только для корректировок/зачётов) |
-| `7` | **5%** | Актуально (спецставка УСН) |
-| `8` | **7%** | Актуально (спецставка УСН) |
-| `9` | **5/105** | Актуально (расчётная спецставка УСН) |
-| `10` | **7/107** | Актуально (расчётная спецставка УСН) |
-| `11` | **22%** | **Основная ставка с 01.01.2026** |
-| `12` | **22/122** | **Основная расчётная ставка с 01.01.2026** |
+| `1` | No VAT | Active (USN up to 20M RUB, PSN, and other exempt taxpayers) |
+| `2` | 0% | Active |
+| `3` | 10% | Active |
+| `4` | 20% | Historical (prior to 2026-01-01; adjustments/offsets only) |
+| `5` | 10/110 | Active (advances / calculated rate) |
+| `6` | 20/120 | Historical (prior to 2026-01-01; adjustments/offsets only) |
+| `7` | **5%** | Active (special USN rate) |
+| `8` | **7%** | Active (special USN rate) |
+| `9` | **5/105** | Active (calculated special USN rate) |
+| `10` | **7/107** | Active (calculated special USN rate) |
+| `11` | **22%** | **Standard rate since 2026-01-01** |
+| `12` | **22/122** | **Standard calculated rate since 2026-01-01** |
 
 ---
 
-## 2. Налог на профессиональный доход / самозанятые (`422-ФЗ`)
+## 2. Professional Income Tax / Self-Employed (`422-FZ`)
 
-- **Срок эксперимента:** до **31.12.2028** (ст. 1 Федерального закона от 27.11.2018 № 422-ФЗ).
-- **Годовой лимит дохода:** **2,4 млн ₽** (не индексировался; при превышении — снятие с НПД и 20 календарных дней на выбор нового режима, напр. ИП на УСН/АУСН).
-- **Критический запрет для маркетплейсов (пп. 5 п. 2 ст. 4 422-ФЗ):** самозанятый **не вправе** действовать в роли агента, комиссионера или поверенного (собирать оплату за чужие товары и удерживать комиссию). Поэтому:
-  - Площадка на 1-м этапе работает по схеме **`SeparatePaymentsRouting`** (отдельный платёж напрямую в магазин каждого продавца).
-  - Сплитование (`SplitPaymentsRouting`) или «Безопасная сделка» требуют статуса **ИП или ООО** у владельца платформы и отдельного договора с ЮKassa.
-- **Ограничения по товарам:** только товары собственного производства (`is_resale=False`), неподакцизные (`is_excisable=False`) и не подлежащие обязательной маркировке «Честный ЗНАК» (`requires_marking=False`).
-- **Налогооблагаемая база и чеки «Мой налог»:** налог (4% с физлиц / 6% с ИП и ЮЛ) считается **со всей суммы оплаты покупателя до вычета комиссии ЮKassa**. Официальная автоматизация — услуга **«Чеки для самозанятых»** в ЮKassa с подтверждением партнёра **ООО НКО «ЮМани»** в приложении ФНС «Мой налог» (*Прочее → Партнёры*). При возврате чек аннулируется.
-
----
-
-## 3. Персональные данные (`152-ФЗ`, `420-ФЗ`, `421-ФЗ`, `156-ФЗ`, `41-ФЗ`)
-
-- **Локализация БД (ч. 5 ст. 18 152-ФЗ):** первичный сбор, запись и хранение ПДн граждан РФ обязаны физически находиться в ЦОД на территории РФ (согласие пользователя от этого требования **не освобождает**). Штраф за нарушение локализации для ЮЛ/ИП достигает **1–6 млн ₽** (при повторном — до **18 млн ₽**).
-- **Уведомление Роскомнадзора (ст. 22 152-ФЗ):** подаётся до начала обработки ПДн. Штраф за неуведомление с 30.05.2025 (**ч. 10 ст. 13.11 КоАП РФ**, ФЗ № 420-ФЗ): **100 000 – 300 000 ₽** для коммерческих ЮЛ и ИП.
-- **Отдельное согласие (ФЗ № 156-ФЗ, действует с сентября 2025 г.):** согласие на обработку ПДн должно оформляться **строго отдельно** от текста публичной оферты и политики конфиденциальности; чекбокс на форме заказа обязан быть **неснятым по умолчанию**.
-- **Уведомление об утечках и штрафы (`420-ФЗ`, действует с 30.05.2025; `421-ФЗ` — ст. 272.1 УК РФ):**
-  - Срок уведомления РКН об инциденте утечки: **24 часа** (первичное), **72 часа** (итоги внутреннего расследования).
-  - Сводка штрафов по **ст. 13.11 КоАП РФ** *(уточнять точную часть статьи и статус ИП vs ЮЛ с юристом)*:
-    - Незаконная обработка / несовместимость с целями (ч. 1): ЮЛ **150–300 тыс. ₽** (повторно — **300–500 тыс. ₽**).
-    - Утечка 1–10 тыс. субъектов: ЮЛ **3–5 млн ₽**.
-    - Утечка 10–100 тыс. субъектов: ЮЛ **5–10 млн ₽**.
-    - Утечка > 100 тыс. субъектов: ЮЛ **10–15 млн ₽**.
-    - Утечка биометрических/спецкатегорий: до **15–20 млн ₽**.
-    - **Повторная утечка:** оборотный штраф **1%–3% выручки** (от **20 млн** до **500 млн ₽**).
-    - Уголовная ответственность (**ст. 272.1 УК РФ**): за незаконный оборот/передачу баз ПДн (до 10 лет лишения свободы при отягчающих обстоятельствах).
-    - Скидка 50% на штрафы за утечки не применяется.
-- **Трансграничная передача (ст. 12 152-ФЗ) и ограничения на иностранные мессенджеры (`41-ФЗ` / `149-ФЗ`):**
-  - По разъяснениям РКН, сама по себе переписка между резидентами РФ внутри Telegram не образует трансграничную передачу, однако при использовании зарубежных серверов/CRM/email/ИИ требуется отдельное **уведомление РКН до начала передачи**.
-  - **ФЗ № 41-ФЗ (с 01.06.2025, поправки к ст. 10 149-ФЗ):** запрет передачи ПДн, чеков и статусов заказов через иностранные мессенджеры (Telegram, WhatsApp) действует для госорганов, банков, операторов связи, госкомпаний, соцсетей и **крупных маркетплейсов / агрегаторов с суточной аудиторией в РФ > 500 000 пользователей**. Обычные МСП-магазины вправе общаться с клиентами при наличии согласия по 152-ФЗ и локализации БД в РФ, но при масштабировании необходимо закладывать **MAX** и email как основной российский контур коммуникации.
+- **Experiment duration:** through **2028-12-31** (Art. 1 of Federal Law No. 422-FZ of 2018-11-27).
+- **Annual revenue cap:** **2.4M RUB** (not indexed; exceeding it results in deregistration from NPD with 20 calendar days to choose a new regime, e.g., IE under USN/AUSN).
+- **Critical restriction for marketplaces (Art. 4(2)(5) of 422-FZ):** a self-employed person **may not** act as an agent, commission agent, or attorney (collecting payment for third-party goods and retaining a commission). Therefore:
+  - In Stage 1, the platform uses **`SeparatePaymentsRouting`** (a separate direct payment to each seller's store).
+  - Split payments (`SplitPaymentsRouting`) or escrow ("Safe Deal") require the platform owner to hold **IE or LLC** status and a separate agreement with YooKassa.
+- **Product restrictions:** only self-produced goods (`is_resale=False`), non-excisable (`is_excisable=False`), and not subject to mandatory Chestny ZNAK marking (`requires_marking=False`).
+- **Taxable base and Moy Nalog (My Tax) receipts:** tax (4% from individuals / 6% from IEs and legal entities) is calculated on **the full amount paid by the buyer before deducting YooKassa's commission**. Official automation uses YooKassa's **Receipts for Self-Employed** service with partner confirmation of **YooMoney NBCO LLC** inside the Federal Tax Service **Moy Nalog (My Tax)** app (*Other → Partners*). On refund, the receipt is voided.
 
 ---
 
-## 4. Защита прав потребителей (`ЗоЗПП`, `ПП РФ № 2463`)
+## 3. Personal Data (`152-FZ`, `420-FZ`, `421-FZ`, `156-FZ`, `41-FZ`)
 
-- **Дистанционная продажа (ст. 26.1 ЗоЗПП, ПП РФ от 31.12.2020 № 2463):** обязательное раскрытие реквизитов продавца, цены (и полной цены доставки до оплаты), потребительских свойств, сроков/порядка доставки и возврата. С **01.09.2026** для товаров с обязательной сертификацией/декларированием в карточке обязательны ссылки на реестры Росаккредитации / ЕАЭС.
-- **Срок возврата товара надлежащего качества:** **7 календарных дней** после получения (при сохранении товарного вида); **3 месяца**, если информация о порядке и сроках возврата не передана покупателю **в письменной форме** в момент доставки.
-- **Возврат денег:** не позднее **10 календарных дней** с момента предъявления требования (за вычетом расходов продавца на обратную доставку).
-- **Исключение:** товары с **индивидуально-определёнными свойствами**, изготовленные на заказ под конкретного покупателя.
-- **Электронные претензии:** продавец обязан принимать претензии/заявления на возврат в электронном виде (email/форма) и соблюдать досудебный порядок урегулирования.
-- **Маркировка «Честный ЗНАК»:** для маркируемых категорий обязателен вывод товара из оборота через ККТ или ЛК «Честного ЗНАКа» (и запрет продажи таких товаров самозанятыми на НПД).
-
----
-
-## 5. Реклама (`38-ФЗ`, запрет рекламы в Telegram с `2027-01-01`)
-
-- **Общая маркировка (ст. 18.1 38-ФЗ):** любая интернет-реклама на РФ требует пометки **«Реклама»**, данных рекламодателя (наименование/ИНН/ссылка), токена **ERID** через ОРД и ежемесячной отчётности в ЕРИР. Штрафы по ст. 14.3 КоАП РФ — до **500 000 ₽** для ЮЛ.
-- **Telegram (с `2027-01-01`):** вступила в силу строгая практика ФАС по **запрету размещения рекламы в Telegram и YouTube** (ч. 10.7 ст. 5 38-ФЗ). Рекламные посевы, интеграции, промокоды и бартерные обзоры в Telegram несут риск штрафов до **500 000 ₽**. *Осторожно различать витринный/сервисный бот (`t.me/...`) и рекламные интеграции — проверить с юристом РФ.*
-- **MAX:** работает в российском правовом поле и полностью подчиняется стандартным правилам маркировки **38-ФЗ** (ERID + ОРД + ЕРИР для любых рекламных интеграций и посевов).
-
----
-
-## 6. Реквизиты, платежи и доставка
-
-- **Обязательные реквизиты на витрине:**
-  - Самозанятый (НПД): ФИО, статус, ИНН (12 цифр), email/телефон, адрес для претензий.
-  - ИП / ООО: наименование/ФИО, ИНН, ОГРНИП/ОГРН, юр. адрес и адрес для претензий, режим налогообложения, контакты.
-- **Платежи:** ЮKassa (МИР, карты РФ, СБП), обязательное указание на защищённость платежей ООО НКО «ЮМани» и размещение логотипов способов оплаты для модерации.
-- **Доставка:** СДЭК (основной живой канал); Boxberry закрыл самостоятельную сеть ПВЗ `01.10.2025` (нужна замена на Яндекс Доставку); 5Post в текущем коде — заглушка.
+- **Database localization (Art. 18(5) of 152-FZ):** initial collection, recording, and storage of Russian citizens' personal data (PD) must physically reside in a data center within Russia (user consent **does not waive** this requirement). Fines for localization violations for legal entities/IEs reach **1–6M RUB** (up to **18M RUB** for repeat offenses).
+- **Roskomnadzor (RKN) notification (Art. 22 of 152-FZ):** must be filed before processing PD. Effective 2025-05-30, the fine for failing to notify (**Art. 13.11(10) of KoAP**, Federal Law No. 420-FZ) is **100,000–300,000 RUB** for commercial legal entities and IEs.
+- **Separate consent (Federal Law No. 156-FZ, effective September 2025):** consent to PD processing must be executed **strictly separately** from the public offer (terms of service) and privacy policy; the checkout checkbox must be **unchecked by default**.
+- **Breach notifications and fines (`420-FZ`, effective 2025-05-30; `421-FZ` — Art. 272.1 of the RF Criminal Code):**
+  - RKN breach notification deadlines: **24 hours** (initial notice) and **72 hours** (results of internal investigation).
+  - Summary of fines under **Art. 13.11 of KoAP** *(confirm exact subsection and IE vs. LLC status with a lawyer)*:
+    - Unlawful processing / incompatibility with stated purposes (Part 1): legal entities **150–300k RUB** (repeat — **300–500k RUB**).
+    - Breach of 1–10k data subjects: legal entities **3–5M RUB**.
+    - Breach of 10–100k data subjects: legal entities **5–10M RUB**.
+    - Breach of > 100k data subjects: legal entities **10–15M RUB**.
+    - Breach of biometric/special categories: up to **15–20M RUB**.
+    - **Repeat breach:** turnover-based fine of **1%–3% of revenue** (**20M** to **500M RUB**).
+    - Criminal liability (**Art. 272.1 of the RF Criminal Code**): for unlawful trafficking/transfer of PD databases (up to 10 years' imprisonment with aggravating circumstances).
+    - The 50% early-payment discount does not apply to breach fines.
+- **Cross-border transfer (Art. 12 of 152-FZ) and foreign messenger restrictions (`41-FZ` / `149-FZ`):**
+  - Per RKN guidance, correspondence between Russian residents inside Telegram does not by itself constitute cross-border transfer; however, using foreign servers/CRM/email/AI requires a separate **prior RKN notification**.
+  - **Federal Law No. 41-FZ (effective 2025-06-01, amendments to Art. 10 of 149-FZ):** the ban on sending PD, receipts, and order statuses via foreign messengers (Telegram, WhatsApp) applies to government bodies, banks, telecom operators, state companies, social networks, and **large marketplaces / aggregators with > 500,000 daily Russian users**. Regular SME stores may communicate with customers given valid 152-FZ consent and Russian DB localization, but scaling plans should treat **MAX** and email as the primary domestic communication contour.
 
 ---
 
-## 7. Соответствие текущему коду `marketbase` / `artmarket` и пробелы Stage 2–3
+## 4. Consumer Protection (`ZoZPP`, `RF Government Decree No. 2463`)
 
-| Требование РФ | Где реализовано в коде | Статус | Остаточные пробелы |
+- **Distance selling (Art. 26.1 of ZoZPP, RF Government Decree No. 2463 of 2020-12-31):** mandatory disclosure of seller details, price (including full delivery price prior to payment), consumer properties, and delivery/return timelines and terms. Effective **2026-09-01**, products subject to mandatory certification/declaration must include links to the Rosakkreditatsiya / EAEU registers on the product page.
+- **Return window for goods of proper quality:** **7 calendar days** after receipt (if salable condition is preserved); **3 months** if return procedures and deadlines were not provided to the buyer **in writing** upon delivery.
+- **Refund deadline:** no later than **10 calendar days** from the date the claim is submitted (minus the seller's return shipping costs).
+- **Exception:** goods with **individually defined properties**, custom-made for a specific buyer.
+- **Electronic claims:** sellers must accept claims/return requests electronically (email/form) and observe pre-trial dispute resolution procedures.
+- **Chestny ZNAK marking:** marked product categories must be withdrawn from circulation via KKT or the Chestny ZNAK portal (and self-employed NPD sellers are prohibited from selling such goods).
+
+---
+
+## 5. Advertising (`38-FZ`, Ban on Telegram Advertising Effective `2027-01-01`)
+
+- **General labeling (Art. 18.1 of 38-FZ):** all online advertising targeting Russia requires an **Ad / Advertisement** label, advertiser details (name/TIN/link), an **ERID** token issued via an ORD, and monthly reporting to ERIR. Fines under Art. 14.3 of KoAP reach **500,000 RUB** for legal entities.
+- **Telegram (effective `2027-01-01`):** strict **FAS** enforcement took effect prohibiting **advertising placements on Telegram and YouTube** (Art. 5(10.7) of 38-FZ). Sponsored posts, integrations, promo codes, and barter reviews on Telegram carry fines up to **500,000 RUB**. *Distinguish carefully between a storefront/service bot (`t.me/...`) and paid ad integrations — confirm with a Russian lawyer.*
+- **MAX:** operates within the Russian legal framework and is fully governed by standard **38-FZ** labeling rules (ERID + ORD + ERIR for all ad integrations and sponsored placements).
+
+---
+
+## 6. Legal Disclosures, Payments, and Delivery
+
+- **Mandatory storefront disclosures:**
+  - Self-employed (NPD): full name, status, TIN (INN, 12 digits), email/phone, address for claims.
+  - IE / LLC: legal/full name, TIN (INN), OGRNIP/OGRN, registered address and address for claims, tax regime, contact details.
+- **Payments:** YooKassa (Mir, RF cards, SBP), mandatory statement that payments are secured by YooMoney NBCO LLC, and display of payment-method logos for onboarding review.
+- **Delivery:** CDEK (primary live carrier); Boxberry shut down its standalone pickup-point network on `2025-10-01` (needs replacement with Yandex Delivery); 5Post is currently a stub in code.
+
+---
+
+## 7. Compliance with Current `marketbase` / `artmarket` Code and Stage 2–3 Gaps
+
+| Russian Requirement | Where Implemented in Code | Status | Remaining Gaps |
 | :--- | :--- | :---: | :--- |
-| `vat_code` ЮKassa `1..12` (22%, 5%, 7%) | `market_base/core/tax.py:DEFAULT_YOOKASSA_VAT_CODES` | **Готово** | Сверить расчётные ставки при введении предоплат/зачётов (сейчас `full_payment`). |
-| `tax_system_code` (1..6) и запрет `receipt` для НПД | `market_base/payments/receipts.py:Fz54ReceiptStrategy`, `NpdReceiptStrategy` | **Готово** | Подключить авточеки «Мой налог» в ЛК ЮKassa на Stage 2. |
-| Запрет перепродажи/акциза/маркировки для НПД | `AbstractProduct.clean()`, `artmarket/models.py:Product.clean()` | **Готово** | — |
-| `SeparatePaymentsRouting` (без агентской схемы НПД) | `market_base/payments/routing.py` | **Готово** | При переходе на ООО/ИП — `SplitPaymentsRouting` + договор с ЮKassa. |
-| Неснятый чекбокс согласия 152-ФЗ + фиксация времени | `cart.html`, `views.py:create_order`, `Order.pd_consent_at` | **Готово** | Вынести отдельную страницу «Согласие на обработку ПДн» (156-ФЗ) отдельно от текста Политики. |
-| Защита ПДн в `/orders/<id>/` (152-ФЗ) | `artmarket/views.py:order_status` | **Пробел (High)** | **IDOR** — закрыть токеном в Stage 3 (`AM-SEC-02`, `MB-SEC-01`). |
-| Минимизация ПДн в чате и логах | `artmarket/views.py:_format_order_message`; `market_base` | **Частично** | В `market_base/django_app/views.py:notify_order_paid` ещё передаётся адрес; в `django_smtp.py`/`receipts.py` логируется email (`MB-SEC-06`). |
-| Юридические страницы (Оферта, Политика, Доставка/Возврат, Реквизиты) | `templates/marketplace/*.html` | **Частично** | В демо-БД не создан `Seller` (`seed_demo_store`); нет логотипов МИР/СБП; нет полей для ссылок на сертификаты Росаккредитации в `Product`. |
-| Локализация БД в РФ + подача уведомлений в РКН | Операционный контур | **Вне кода** | Разместить прод в ЦОД РФ (`deploy/cloud.ru.md`), подать уведомление РКН, проверить трансграничную передачу (SMTP/Telegram/DaData/OSM). |
+| YooKassa `vat_code` `1..12` (22%, 5%, 7%) | `market_base/core/tax.py:DEFAULT_YOOKASSA_VAT_CODES` | **Done** | Verify calculated rates when adding prepayments/offsets (currently `full_payment`). |
+| `tax_system_code` (1..6) and forbidding `receipt` for NPD | `market_base/payments/receipts.py:Fz54ReceiptStrategy`, `NpdReceiptStrategy` | **Done** | Enable automated Moy Nalog (My Tax) receipts in the YooKassa dashboard in Stage 2. |
+| Ban on resale/excise/marking for NPD | `AbstractProduct.clean()`, `artmarket/models.py:Product.clean()` | **Done** | — |
+| `SeparatePaymentsRouting` (no NPD agency scheme) | `market_base/payments/routing.py` | **Done** | When switching to LLC/IE — `SplitPaymentsRouting` + YooKassa agreement. |
+| Unchecked 152-FZ consent checkbox + timestamp | `cart.html`, `views.py:create_order`, `Order.pd_consent_at` | **Done** | Extract a dedicated "Consent to Personal Data Processing" page (156-FZ) separate from the Privacy Policy text. |
+| PD protection in `/orders/<id>/` (152-FZ) | `artmarket/views.py:order_status` | **Gap (High)** | **IDOR** — close with a signed token in Stage 3 (`AM-SEC-02`, `MB-SEC-01`). |
+| PD minimization in chat messages and logs | `artmarket/views.py:_format_order_message`; `market_base` | **Partial** | `market_base/django_app/views.py:notify_order_paid` still includes the address; `django_smtp.py`/`receipts.py` log email addresses (`MB-SEC-06`). |
+| Legal pages (Offer, Policy, Delivery/Returns, Details) | `templates/marketplace/*.html` | **Partial** | No `Seller` exists in the demo DB (`seed_demo_store`); missing Mir/SBP logos; no fields for Rosakkreditatsiya certificate links on `Product`. |
+| DB localization in Russia + RKN notifications | Operations contour | **Outside code** | Deploy production in a Russian data center (`deploy/cloud.ru.md`), file RKN notification, verify cross-border transfers (SMTP/Telegram/DaData/OSM). |
 
 ---
 
-## 8. Вопросы на обязательную проверку российским юристом / бухгалтером
+## 8. Questions Requiring Mandatory Review by a Russian Lawyer / Accountant
 
-1. Подтвердить статус оператора в РКН (уведомление об обработке ПДн + оценка трансграничной передачи для Telegram-бота, OpenStreetMap Nominatim fallback и выбранного SMTP-провайдера).
-2. Проверить финальный коэффициент-дефлятор УСН на 2027 год (в расчётах использован `1,153`), право на региональные льготы по УСН по конкретному ОКВЭД после ФЗ № 363 и режим перехода по НДС 20 млн ₽.
-3. Согласовать отдельную форму текста **Согласия на обработку ПДн** (по 156-ФЗ, отдельно от оферты и политики) и **письменную памятку о возврате** при дистанционной доставке (чтобы действовал 7-дневный, а не 3-месячный срок по ст. 26.1 ЗоЗПП).
-4. Уточнить границу между информационным/сервисным использованием собственного Telegram-бота/канала и запрещённой рекламой в Telegram по позиции ФАС с `2027-01-01`.
-5. Проверить, какие конкретные товары каталога требуют ссылок на реестр Росаккредитации / деклараций ЕАЭС (правило с 01.09.2026) или маркировки «Честный ЗНАК».
+1. Confirm operator status with RKN (PD processing notification + cross-border transfer assessment for the Telegram bot, OpenStreetMap Nominatim fallback, and chosen SMTP provider).
+2. Verify the final 2027 USN deflator coefficient (`1.153` used in calculations), eligibility for regional USN relief for the specific OKVED code after Federal Law No. 363, and the 20M RUB VAT transition rules.
+3. Approve a standalone **Personal Data Processing Consent** text (under 156-FZ, separate from the offer and privacy policy) and a **written return notice** included with distance deliveries (so the 7-day rather than 3-month window under Art. 26.1 of ZoZPP applies).
+4. Clarify the boundary between informational/service use of the store's own Telegram bot/channel and prohibited Telegram advertising under FAS guidance effective `2027-01-01`.
+5. Confirm which specific catalog products require links to the Rosakkreditatsiya register / EAEU declarations (rule effective 2026-09-01) or Chestny ZNAK marking.

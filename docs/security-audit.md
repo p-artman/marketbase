@@ -1,52 +1,54 @@
 # Security Audit — `marketbase` (and Shared Integration Contracts)
 
-> **Дата аудита:** `2027-01-01`  
-> **Область проверки:** `p-artman/marketbase` (ветка `feat/release-readiness-admin-db-audits-sdd-tdd`, коммит `435ad6d`) во взаимодействии с эталонным потребителем `p-artman/artmarket` (`c95670a`).  
-> **Характер документа:** исключительно оборонительный аудит исходного кода, оценка архитектурных рисков и спецификации исправлений для Этапа 3 (Stage 3). Оружие/эксплойты не приводятся.  
-> **Связанные документы:** [`docs/release-readiness-audit.md`](./release-readiness-audit.md), [`docs/performance-audit.md`](./performance-audit.md), `artmarket/docs/security-and-performance-audit.md`.
+> 🌐 **Languages:** **English** | [Русский](ru/security-audit.md)
+
+> **Audit date:** `2027-01-01`  
+> **Scope:** `p-artman/marketbase` (branch `feat/release-readiness-admin-db-audits-sdd-tdd`, commit `435ad6d`) interacting with the reference consumer `p-artman/artmarket` (`c95670a`).  
+> **Document nature:** Strictly defensive source-code audit, architectural risk assessment, and remediation specifications for Stage 3. No exploits or weaponized payloads are included.  
+> **Related documents:** [`docs/release-readiness-audit.md`](./release-readiness-audit.md), [`docs/performance-audit.md`](./performance-audit.md), `artmarket/docs/security-and-performance-audit.md`.
 
 ---
 
-## 1. Исполнительное резюме
+## 1. Executive Summary
 
-Пакет `marketbase` реализует базовые абстрактные модели (`django_app/models.py`), middleware для мини-приложений (`django_app/middleware.py`), адаптеры оплаты (`payments/yookassa.py`, `receipts.py`, `routing.py`), мессенджеров (`messengers/telegram.py`, `max_platform.py`, `max_ssl.py`), доставки (`delivery/cdek.py`, `boxberry.py`, `fivepost.py`) и уведомлений (`notifications/django_smtp.py`).
+`marketbase` implements reusable abstract models (`django_app/models.py`), Mini App middleware (`django_app/middleware.py`), payment adapters (`payments/yookassa.py`, `receipts.py`, `routing.py`), messenger adapters (`messengers/telegram.py`, `max_platform.py`, `max_ssl.py`), delivery providers (`delivery/cdek.py`, `boxberry.py`, `fivepost.py`), and notification services (`notifications/django_smtp.py`).
 
-В **Stage 1 (`435ad6d`)** закрыты несколько критических дефектов:
-- В `MiniAppSecurityHeadersMiddleware` восстановлена защита от clickjacking на `/admin/` (`X-Frame-Options: DENY` и `CSP frame-ancestors 'none'`) и задан явный allowlist `frame-ancestors` для Telegram и MAX.
-- В `YooKassaProvider._extract_client_ip()` устранён обход проверки IP через подделку `X-Forwarded-For` при прямом подключении с публичного IP.
-- В `TelegramPlatform` и `MaxPlatform` добавлены строгая проверка `auth_date` (запрет отсутствия, нулевого значения, истечения и сдвига в будущее > 300 с), безопасный парсинг JSON `user`, `verify_webhook_secret()` на базе `hmac.compare_digest` и убран двойной `unquote` в MAX.
-- В `ManualNpdRegistrar.register_income()` добавлена идемпотентность по `payment_id` (на прикладном уровне).
+**Stage 1 (`435ad6d`)** resolved several critical defects:
+- `MiniAppSecurityHeadersMiddleware` restored clickjacking protection on `/admin/` (`X-Frame-Options: DENY` and `CSP frame-ancestors 'none'`) and defined an explicit `frame-ancestors` allowlist for Telegram and MAX.
+- `YooKassaProvider._extract_client_ip()` eliminated the IP-verification bypass via spoofed `X-Forwarded-For` headers on direct public connections.
+- `TelegramPlatform` and `MaxPlatform` gained strict `auth_date` checks (rejecting missing, zero, expired, and future-skewed timestamps > 300 s), safe JSON `user` parsing, `hmac.compare_digest`-based `verify_webhook_secret()`, and removal of double `unquote` in MAX.
+- `ManualNpdRegistrar.register_income()` gained application-level idempotency keyed by `payment_id`.
 
-Вместе с тем остаются **существенные открытые риски для Stage 3**: отсутствие токена владения заказом в `AbstractOrder` (что приводит к IDOR в приложениях-потребителях вроде `artmarket`), отсутствие атомарной блокировки строк (`select_for_update`) и DB-уникальности `NpdIncomeRecord.payment_id` при конкурентных вебхуках, утечка `order.shipping_address` в сообщениях `notify_order_paid()` и email в логах (`152-ФЗ`), широкий replay-окно `initData` по умолчанию в Telegram (24 часа), возврат `str(e)` в API-ответе `quote_delivery`, отключение проверок TLS через `MAX_SSL_VERIFY=false` без запрета в prod и несовместимость `EMAIL_*` с Django 2028 (`MAILERS`).
+However, **significant open risks remained for Stage 3**: missing order ownership tokens on `AbstractOrder` (causing IDOR in downstream consumers like `artmarket`), missing row locks (`select_for_update`) and DB uniqueness on `NpdIncomeRecord.payment_id` under concurrent webhooks, leakage of `order.shipping_address` in `notify_order_paid()` messages and plaintext emails in logs (`152-FZ`), a wide 24-hour default Telegram `initData` replay window, returning `str(e)` inside the `quote_delivery` API response, disabling TLS verification via `MAX_SSL_VERIFY=false` without a production block, and `EMAIL_*` incompatibility with Django 2028 (`MAILERS`).
 
 ---
 
-## 2. Матрица находок по критичности (`2027-01-01`)
+## 2. Finding Matrix by Severity (`2027-01-01`)
 
-| ID | Критичность | Область | Файл / символ (`marketbase`) | Статус | Краткое описание риска | Цель исправления |
+| ID | Severity | Area | File / Symbol (`marketbase`) | Status | Summary of Risk | Remediation Target |
 | :--- | :---: | :--- | :--- | :---: | :--- | :--- |
-| **MB-SEC-01** | **High** | IDOR / Контроль доступа | `src/market_base/django_app/models.py:AbstractOrder` | **Fixed in Stage 3A** | Добавлены `generate_order_access_token()`, `AbstractOrder.access_token` (`unique=True, db_index=True, editable=False`) и constant-time `verify_access_token()`, миграция `demo_shop/0002`. | Done (`2027-01-01`) |
-| **MB-SEC-02** | **High** | Вебхуки / Гонки | `src/market_base/django_app/views.py:yookassa_webhook_handler`, `_apply_webhook_to_order_part`; `models.py:AbstractNpdIncomeRecord` | **Fixed in Stage 3A** | Добавлены `transaction.atomic()` + `select_for_update()` на `OrderPayment`/`Order`, `db_index=True` на `payment_id`, `unique=True` на `AbstractNpdIncomeRecord.payment_id` и `get_or_create` + `IntegrityError` в `ManualNpdRegistrar`. | Done (`2027-01-01`) |
-| **MB-SEC-03** | **High** | Вебхуки / IP allowlist | `src/market_base/payments/yookassa.py:YooKassaProvider.__init__`, `_extract_client_ip` | **Fixed in Stage 3A** (proxy nets — **Deferred / Planned**) | `YOOKASSA_VERIFY_WEBHOOK_IP` теперь по умолчанию `True` при `DEBUG=False`; список `TRUSTED_PROXY_NETS` вынесен на следующий этап инфраструктуры. | Done (core) / Deferred (proxy list) |
-| **MB-SEC-04** | **Medium** | Replay / `initData` | `src/market_base/messengers/telegram.py:TelegramPlatform.__init__` | **Partial / Deferred** (`auth_date` fixed in Stage 1) | Окно жизни `auth_max_age_seconds=86400` (24 часа) и optional single-use nonce-кеш запланированы на следующий этап. | Deferred / Planned |
-| **MB-SEC-05** | **Medium** | CSRF / Сессии | `src/market_base/django_app/views.py:bind_messenger` | **Fixed in Stage 3A** | При смене `(platform, user_id)` вызывается `request.session.cycle_key()` и сбрасывается `bsl_messenger_cart_loaded`, устраняя session fixation и смешение корзин. | Done (`2027-01-01`) |
-| **MB-SEC-06** | **Medium** | 152-ФЗ / Утечка ПДн | `src/market_base/django_app/views.py:notify_order_paid`; `notifications/django_smtp.py:_send`; `payments/receipts.py:ManualNpdRegistrar` | **Fixed in Stage 3A** | `shipping_address` убран из уведомления в чат; добавлен `mask_email()`, email маскируется в логах `django_smtp.py` и `receipts.py`. | Done (`2027-01-01`) |
-| **MB-SEC-07** | **Medium** | Утечка ошибок / DoS | `src/market_base/django_app/views.py:quote_delivery` | **Fixed in Stage 3A** | Введена валидация `weight_grams` (целое `1..500000` → HTTP `400`), убран `'detail': str(e)` из HTTP `502` ответа. | Done (`2027-01-01`) |
-| **MB-SEC-08** | **Medium** | TLS / Конфигурация | `src/market_base/messengers/max_ssl.py:ssl_verify_arg`; `delivery/cdek.py:CdekProvider.__init__` | **Deferred / Planned** | Fail-closed запрет `MAX_SSL_VERIFY=false` при `DEBUG=False` и отказ от дефолтных sandbox-ключей `CDEK_TEST=true` запланированы для prod hardening. | Deferred / Planned |
-| **MB-SEC-09** | **Medium** | Секреты (env var) | `src/market_base/django_app/models.py:AbstractSeller.get_yookassa_secret_key` | **Deferred / Planned** | Allowlist-префикс для `yookassa_secret_env_var` (`YOOKASSA_`, `YOOMONEY_`) запланирован на следующий этап. | Deferred / Planned |
-| **MB-SEC-10** | **Medium** | Clickjacking / CSP | `src/market_base/django_app/middleware.py:MiniAppSecurityHeadersMiddleware` | **Fixed in Stage 3A** (`form-action` — **Deferred / Planned**) | Заменена проверка на `path == '/admin' or path.startswith('/admin/')` и добавлены директивы `object-src 'none'; base-uri 'self'`. | Done (`2027-01-01`) |
-| **MB-SEC-11** | **Low** | Совместимость / Django 6.1+ | `src/market_base/notifications/django_smtp.py:DjangoEmailNotifier._send` | **Fixed in Stage 3B** | Добавлена поддержка `settings.MAILERS` и `using=` (без deprecated `fail_silently`) в `DjangoEmailNotifier`; `demo_shop` и `tests/conftest.py` переведены на `MAILERS`. | Done (`2027-01-01`) |
-| **MB-SEC-12** | **Low** | Целостность логирования | `src/market_base/payments/yookassa.py:YooKassaProvider.create_payment`; `messengers/max_platform.py:_request` | **Partial (`Fixed in Stage 3A` for YooKassa webhook)** | `yookassa_webhook_handler` больше не возвращает `str(exc)` в HTTP `403`; усечение `response.text` в `MaxApiError` — **Deferred / Planned**. | Partial / Deferred |
-| **MB-SEC-13** | **Low** | Переопределение webhook-логики | `src/market_base/messengers/max_platform.py:MaxPlatform.verify_webhook_secret`; `telegram.py:TelegramPlatform.verify_webhook_secret` | **Fixed in Stage 1** | Constant-time проверка секретов `hmac.compare_digest` реализована и отказывает при пустых значениях (fail-closed). | Done |
-| **MB-SEC-14** | **Low** | Cookie flags | `src/market_base/django_app/middleware.py:AdaptiveCookieMiddleware` | **Fixed in Stage 1** (с оговоркой) | Корректно снимает `Secure` и понижает `SameSite=None → Lax` на plain HTTP. При этом необходимо следить, чтобы в проде за TLS-прокси `SECURE_PROXY_SSL_HEADER` доверялся только от внутреннего адреса прокси. | Stage 3 (инфра) |
+| **MB-SEC-01** | **High** | IDOR / Access control | `src/market_base/django_app/models.py:AbstractOrder` | **Fixed in Stage 3A** | Added `generate_order_access_token()`, `AbstractOrder.access_token` (`unique=True, db_index=True, editable=False`), and constant-time `verify_access_token()`, plus migration `demo_shop/0002`. | Done (`2027-01-01`) |
+| **MB-SEC-02** | **High** | Webhooks / Race conditions | `src/market_base/django_app/views.py:yookassa_webhook_handler`, `_apply_webhook_to_order_part`; `models.py:AbstractNpdIncomeRecord` | **Fixed in Stage 3A** | Added `transaction.atomic()` + `select_for_update()` on `OrderPayment`/`Order`, `db_index=True` on `payment_id`, `unique=True` on `AbstractNpdIncomeRecord.payment_id`, and `get_or_create` + `IntegrityError` handling in `ManualNpdRegistrar`. | Done (`2027-01-01`) |
+| **MB-SEC-03** | **High** | Webhooks / IP allowlist | `src/market_base/payments/yookassa.py:YooKassaProvider.__init__`, `_extract_client_ip` | **Fixed in Stage 3A** (proxy nets — **Deferred / Planned**) | `YOOKASSA_VERIFY_WEBHOOK_IP` now defaults to `True` when `DEBUG=False`; configurable `TRUSTED_PROXY_NETS` is deferred to the next infrastructure phase. | Done (core) / Deferred (proxy list) |
+| **MB-SEC-04** | **Medium** | Replay / `initData` | `src/market_base/messengers/telegram.py:TelegramPlatform.__init__` | **Partial / Deferred** (`auth_date` fixed in Stage 1) | Tightening `auth_max_age_seconds=86400` (24 hours) and adding an optional single-use nonce cache are planned for the next phase. | Deferred / Planned |
+| **MB-SEC-05** | **Medium** | CSRF / Sessions | `src/market_base/django_app/views.py:bind_messenger` | **Fixed in Stage 3A** | Calls `request.session.cycle_key()` and resets `bsl_messenger_cart_loaded` whenever `(platform, user_id)` changes, preventing session fixation and cart mixing. | Done (`2027-01-01`) |
+| **MB-SEC-06** | **Medium** | 152-FZ / PII leakage | `src/market_base/django_app/views.py:notify_order_paid`; `notifications/django_smtp.py:_send`; `payments/receipts.py:ManualNpdRegistrar` | **Fixed in Stage 3A** | Removed `shipping_address` from chat notifications; added `mask_email()` to mask email addresses in `django_smtp.py` and `receipts.py` logs. | Done (`2027-01-01`) |
+| **MB-SEC-07** | **Medium** | Error leakage / DoS | `src/market_base/django_app/views.py:quote_delivery` | **Fixed in Stage 3A** | Added `weight_grams` validation (integer `1..500000` → HTTP `400`) and removed `'detail': str(e)` from HTTP `502` responses. | Done (`2027-01-01`) |
+| **MB-SEC-08** | **Medium** | TLS / Configuration | `src/market_base/messengers/max_ssl.py:ssl_verify_arg`; `delivery/cdek.py:CdekProvider.__init__` | **Deferred / Planned** | Fail-closed rejection of `MAX_SSL_VERIFY=false` when `DEBUG=False` and removing default sandbox credentials when `CDEK_TEST=true` are planned for prod hardening. | Deferred / Planned |
+| **MB-SEC-09** | **Medium** | Secrets (env var) | `src/market_base/django_app/models.py:AbstractSeller.get_yookassa_secret_key` | **Deferred / Planned** | Allowlist prefix check for `yookassa_secret_env_var` (`YOOKASSA_`, `YOOMONEY_`) is planned for the next phase. | Deferred / Planned |
+| **MB-SEC-10** | **Medium** | Clickjacking / CSP | `src/market_base/django_app/middleware.py:MiniAppSecurityHeadersMiddleware` | **Fixed in Stage 3A** (`form-action` — **Deferred / Planned**) | Replaced path check with `path == '/admin' or path.startswith('/admin/')` and added `object-src 'none'; base-uri 'self'`. | Done (`2027-01-01`) |
+| **MB-SEC-11** | **Low** | Compatibility / Django 6.1+ | `src/market_base/notifications/django_smtp.py:DjangoEmailNotifier._send` | **Fixed in Stage 3B** | Added `settings.MAILERS` and `using=` support (without deprecated `fail_silently`) in `DjangoEmailNotifier`; migrated `demo_shop` and `tests/conftest.py` to `MAILERS`. | Done (`2027-01-01`) |
+| **MB-SEC-12** | **Low** | Logging integrity | `src/market_base/payments/yookassa.py:YooKassaProvider.create_payment`; `messengers/max_platform.py:_request` | **Partial (`Fixed in Stage 3A` for YooKassa webhook)** | `yookassa_webhook_handler` no longer exposes `str(exc)` on HTTP `403`; truncating `response.text` inside `MaxApiError` is **Deferred / Planned**. | Partial / Deferred |
+| **MB-SEC-13** | **Low** | Webhook secret verification | `src/market_base/messengers/max_platform.py:MaxPlatform.verify_webhook_secret`; `telegram.py:TelegramPlatform.verify_webhook_secret` | **Fixed in Stage 1** | Constant-time `hmac.compare_digest` verification implemented and fails closed on empty values. | Done |
+| **MB-SEC-14** | **Low** | Cookie flags | `src/market_base/django_app/middleware.py:AdaptiveCookieMiddleware` | **Fixed in Stage 1** (with caveat) | Properly strips `Secure` and downgrades `SameSite=None → Lax` on plain HTTP. In production behind a TLS proxy, ensure `SECURE_PROXY_SSL_HEADER` is trusted only from the proxy's internal address. | Stage 3 (infra) |
 
 ---
 
-## 3. Детальный разбор ключевых областей и спецификации исправлений (Stage 3)
+## 3. Detailed Breakdown of Key Areas and Fix Specifications (Stage 3)
 
-### 3.1. IDOR-защита в базовой модели заказа (`MB-SEC-01`)
+### 3.1. IDOR Protection in the Base Order Model (`MB-SEC-01`)
 
-Сейчас `AbstractOrder` (`src/market_base/django_app/models.py`) не содержит непрогнозируемого идентификатора доступа. Рекомендуется добавить в `AbstractOrder` обязательный контракт токена доступа, чтобы все проекты на базе `marketbase` (включая `artmarket`) получали защиту «из коробки»:
+Previously, `AbstractOrder` (`src/market_base/django_app/models.py`) lacked an unguessable access token. Adding a mandatory access-token contract ensures every project built on `marketbase` (including `artmarket`) receives out-of-the-box protection:
 
 ```python
 # src/market_base/django_app/models.py (AbstractOrder)
@@ -54,7 +56,7 @@ import hmac
 import secrets
 
 def generate_order_access_token() -> str:
-    # 24 случайных байта = 32 URL-safe символа (~192 бита энтропии)
+    # 24 random bytes = 32 URL-safe characters (~192 bits of entropy)
     return secrets.token_urlsafe(24)
 
 class AbstractOrder(models.Model):
@@ -65,7 +67,7 @@ class AbstractOrder(models.Model):
         db_index=True,
         default=generate_order_access_token,
         editable=False,
-        verbose_name='Токен доступа к заказу',
+        verbose_name='Order access token',
     )
 
     def verify_access_token(self, candidate: str | None) -> bool:
@@ -77,63 +79,63 @@ class AbstractOrder(models.Model):
         )
 ```
 
-Полная схема проверки владения, обратной совместимости с URL возврата ЮKassa, ссылками из Telegram/MAX и email приведена в `artmarket/docs/security-and-performance-audit.md` (раздел 2.1).
+The complete ownership check design and backwards compatibility with YooKassa return URLs, Telegram/MAX links, and emails are documented in `artmarket/docs/security-and-performance-audit.md` (Section 2.1).
 
-### 3.2. Аутентификация, сессии, CSRF, CORS, CSP и clickjacking (`MB-SEC-04`, `MB-SEC-05`, `MB-SEC-10`, `MB-SEC-14`)
+### 3.2. Authentication, Sessions, CSRF, CORS, CSP, and Clickjacking (`MB-SEC-04`, `MB-SEC-05`, `MB-SEC-10`, `MB-SEC-14`)
 
 - **Telegram & MAX `initData`:**
-  - `TelegramPlatform.validate_init_data()` и `MaxPlatform.validate_init_data()` используют HMAC-SHA256 с ключом `HMAC-SHA256(b'WebAppData', bot_token)` и `hmac.compare_digest`.
-  - Рекомендация: снизить дефолт `TelegramPlatform.auth_max_age_seconds` с `86400` до `3600` (и сделать настраиваемым через `TELEGRAM_INIT_DATA_MAX_AGE_SECONDS`, а для чекаута — `900` с / 15 мин).
-- **Session Fixation & Cart Isolation в `market_base.django_app.views.bind_messenger`:**
-  - В отличие от `artmarket`, базовая `bind_messenger` **правильно требует** непустой `init_data` и отклоняет невалидную подпись с HTTP `401`.
-  - Доработать: при смене `(platform, user_id)` относительно текущего значения `request.session['bsl_messenger_user']` вызывать `request.session.cycle_key()` и удалять `MESSENGER_CART_LOADED_KEY` (`request.session.pop('bsl_messenger_cart_loaded', None)`), чтобы исключить смешение корзин при смене аккаунта в одном браузере/WebView.
+  - `TelegramPlatform.validate_init_data()` and `MaxPlatform.validate_init_data()` use HMAC-SHA256 keyed with `HMAC-SHA256(b'WebAppData', bot_token)` and `hmac.compare_digest`.
+  - Recommendation: lower the default `TelegramPlatform.auth_max_age_seconds` from `86400` to `3600` (configurable via `TELEGRAM_INIT_DATA_MAX_AGE_SECONDS`, and `900` s / 15 min for checkout).
+- **Session Fixation & Cart Isolation in `market_base.django_app.views.bind_messenger`:**
+  - Unlike `artmarket`, the base `bind_messenger` **properly requires** a non-empty `init_data` and rejects invalid signatures with HTTP `401`.
+  - Enhancement: when `(platform, user_id)` changes relative to `request.session['bsl_messenger_user']`, call `request.session.cycle_key()` and remove `MESSENGER_CART_LOADED_KEY` (`request.session.pop('bsl_messenger_cart_loaded', None)`) to prevent cart bleed when switching accounts in the same browser/WebView.
 - **CSP (`MiniAppSecurityHeadersMiddleware`):**
-  - Заменить `path.startswith('/admin')` на `path == '/admin' or path.startswith('/admin/')`.
-  - Добавить к политике базовые директивы, не ломающие работу Mini App: `object-src 'none'; base-uri 'self'; form-action 'self' https://yookassa.ru https://yoomoney.ru`.
-  - `DEFAULT_MINIAPP_FRAME_ANCESTORS` (`'self'`, `https://web.telegram.org`, `https://*.telegram.org`, `https://t.me`, `https://web.max.ru`, `https://*.max.ru`) актуален и безопасен.
+  - Replace `path.startswith('/admin')` with `path == '/admin' or path.startswith('/admin/')`.
+  - Add baseline directives that do not break Mini App behavior: `object-src 'none'; base-uri 'self'; form-action 'self' https://yookassa.ru https://yoomoney.ru`.
+  - `DEFAULT_MINIAPP_FRAME_ANCESTORS` (`'self'`, `https://web.telegram.org`, `https://*.telegram.org`, `https://t.me`, `https://web.max.ru`, `https://*.max.ru`) is current and safe.
 
-### 3.3. Подлинность вебхуков и защита от гонок/повторов (`MB-SEC-02`, `MB-SEC-03`, `MB-SEC-13`)
+### 3.3. Webhook Authenticity and Race/Replay Protection (`MB-SEC-02`, `MB-SEC-03`, `MB-SEC-13`)
 
-- **ЮKassa:**
-  - Положительная сторона (выполнено): `parse_webhook()` не доверяет телу уведомления и всегда перепроверяет `Payment.find_one(payment_id)` / `Refund.find_one(refund_id)` через официальный API ЮKassa, сверяя статус, сумму, валюту и `metadata.order_id`.
-  - Открытые доработки Stage 3:
-    1. В `AbstractOrderPayment` добавить `db_index=True` на `payment_id`; в `AbstractNpdIncomeRecord` добавить `unique=True` на `payment_id` (или `UniqueConstraint(fields=['payment_id'])` с обработкой `IntegrityError`).
-    2. Обернуть обработку статуса в `yookassa_webhook_handler()` и `_apply_webhook_to_order_part()` в `transaction.atomic()` с `select_for_update()` на `part` и `order`, а отправку email и уведомлений в мессенджер вынести в `transaction.on_commit(...)`.
-    3. В `YooKassaProvider.__init__`: при `not DEBUG` (когда `django.conf.settings.configured` и `settings.DEBUG is False`) по умолчанию включать `verify_webhook_ip=True`, если явное значение не передано.
-    4. Добавить поддержку `YOOKASSA_TRUSTED_PROXY_NETS` (по умолчанию loopback/RFC1918), чтобы `_extract_client_ip()` учитывал `X-Forwarded-For` только когда `REMOTE_ADDR` входит в доверенные сети прокси, а не просто любой приватный IP.
+- **YooKassa:**
+  - Positive baseline (already done): `parse_webhook()` does not trust the payload body and always re-queries `Payment.find_one(payment_id)` / `Refund.find_one(refund_id)` via the official YooKassa API, verifying status, amount, currency, and `metadata.order_id`.
+  - Open Stage 3 items:
+    1. Add `db_index=True` on `AbstractOrderPayment.payment_id`; add `unique=True` on `AbstractNpdIncomeRecord.payment_id` (or `UniqueConstraint(fields=['payment_id'])` with `IntegrityError` handling).
+    2. Wrap status handling in `yookassa_webhook_handler()` and `_apply_webhook_to_order_part()` in `transaction.atomic()` with `select_for_update()` on `part` and `order`, and defer email and messenger notifications to `transaction.on_commit(...)`.
+    3. In `YooKassaProvider.__init__`: when `not DEBUG` (`django.conf.settings.configured` and `settings.DEBUG is False`), default `verify_webhook_ip=True` if not explicitly passed.
+    4. Support `YOOKASSA_TRUSTED_PROXY_NETS` (defaulting to loopback/RFC1918) so `_extract_client_ip()` trusts `X-Forwarded-For` only when `REMOTE_ADDR` belongs to explicitly trusted proxy subnets rather than any private IP.
 - **Telegram / MAX webhooks:**
-  - `TelegramPlatform.verify_webhook_secret()` и `MaxPlatform.verify_webhook_secret()` используют `hmac.compare_digest` и возвращают `False` при пустых секретах.
-  - Добавить переиспользуемую view `telegram_webhook_handler` в `market_base/django_app/views.py` по аналогии с `yookassa_webhook_handler`.
+  - `TelegramPlatform.verify_webhook_secret()` and `MaxPlatform.verify_webhook_secret()` use `hmac.compare_digest` and return `False` on empty secrets.
+  - Add a reusable `telegram_webhook_handler` view in `market_base/django_app/views.py` matching `yookassa_webhook_handler`.
 
-### 3.4. Валидация ввода, секреты и 152-ФЗ логирование (`MB-SEC-06`, `MB-SEC-07`, `MB-SEC-08`, `MB-SEC-09`)
+### 3.4. Input Validation, Secrets, and 152-FZ Logging (`MB-SEC-06`, `MB-SEC-07`, `MB-SEC-08`, `MB-SEC-09`)
 
-1. **Ограничение `yookassa_secret_env_var` (`AbstractSeller.get_yookassa_secret_key`):**
+1. **Restricting `yookassa_secret_env_var` (`AbstractSeller.get_yookassa_secret_key`):**
    ```python
    ALLOWED_SECRET_ENV_PREFIXES = ('YOOKASSA_', 'YOOMONEY_')
    if not env_var.startswith(ALLOWED_SECRET_ENV_PREFIXES):
        raise ValueError(
-           f'Имя переменной окружения {env_var!r} должно начинаться с {ALLOWED_SECRET_ENV_PREFIXES}.'
+           f'Environment variable name {env_var!r} must start with {ALLOWED_SECRET_ENV_PREFIXES}.'
        )
    ```
-   Применить ту же проверку к `env://` в `yookassa_secret_ref`.
-2. **Валидация `quote_delivery` (`django_app/views.py`):**
-   - Обернуть парсинг `weight_grams` в `try/except (TypeError, ValueError)` и ограничить диапазон `1 <= weight_grams <= 500_000`.
-   - Убрать `'detail': str(e)` из HTTP 502 ответа (логировать исключение на сервере с `request_id`).
-3. **Fail-closed защита от dev-режимов в prod:**
-   - `max_ssl.py:ssl_verify_arg()`: если `MAX_SSL_VERIFY=false` и Django `settings.configured and not settings.DEBUG`, выбрасывать `RuntimeError` (не позволять случайно отключить проверку TLS в проде).
-   - `cdek.py:CdekProvider.__init__()`: не подставлять публичные sandbox-ключи, если `CDEK_TEST` явно не включён; рекомендуемый дефолт в библиотеке — `CDEK_TEST=false` (или требовать явного `CDEK_TEST=true` без fallback при пустых ключах).
-4. **Минимизация ПДн и маскирование в логах (152-ФЗ):**
-   - В `market_base/django_app/views.py:notify_order_paid()` убрать `order.shipping_address` из текста сообщения в Telegram/MAX (оставить только номер заказа, сумму и ссылку на защищённую страницу заказа — аналогично исправлению Stage 1 в `artmarket`).
-   - Добавить helper `mask_email(email: str) -> str` (например `a***@domain.ru`) и заменить логирование открытых email в `notifications/django_smtp.py:_send` и `payments/receipts.py:ManualNpdRegistrar`.
-   - В `MaxPlatform._request` обрезать `response.text[:300]` и редактировать потенциальные заголовки/секреты перед включением в `MaxApiError`.
-5. **SQLi и экранирование:**
-   - В `src/market_base/django_app/` отсутствуют вызовы `.raw()`, `.extra()` и `cursor.execute()` — все запросы параметризованы через Django ORM.
-   - `BaseProductAdmin.image_preview()` использует `format_html()`, а не `mark_safe()`.
+   Apply the same check to `env://` references in `yookassa_secret_ref`.
+2. **Validating `quote_delivery` (`django_app/views.py`):**
+   - Wrap `weight_grams` parsing in `try/except (TypeError, ValueError)` and restrict the range to `1 <= weight_grams <= 500_000`.
+   - Remove `'detail': str(e)` from HTTP `502` responses (log the exception server-side with `request_id`).
+3. **Fail-closed protection against dev modes in production:**
+   - `max_ssl.py:ssl_verify_arg()`: raise `RuntimeError` if `MAX_SSL_VERIFY=false` when Django `settings.configured and not settings.DEBUG` (preventing accidental TLS verification bypass in production).
+   - `cdek.py:CdekProvider.__init__()`: avoid falling back to public sandbox credentials unless `CDEK_TEST` is explicitly enabled; the recommended library default is `CDEK_TEST=false` (or require explicit `CDEK_TEST=true` with no fallback on empty keys).
+4. **PII minimization and log masking (152-FZ):**
+   - Remove `order.shipping_address` from Telegram/MAX messages in `market_base/django_app/views.py:notify_order_paid()` (include only order number, total, and link to the protected order page — matching Stage 1 in `artmarket`).
+   - Add a `mask_email(email: str) -> str` helper (e.g., `a***@domain.ru`) and replace plaintext email logging in `notifications/django_smtp.py:_send` and `payments/receipts.py:ManualNpdRegistrar`.
+   - Truncate `response.text[:300]` in `MaxPlatform._request` and redact potential headers/secrets before including it in `MaxApiError`.
+5. **SQLi and output escaping:**
+   - `src/market_base/django_app/` contains no `.raw()`, `.extra()`, or `cursor.execute()` calls — all queries are parameterized via Django ORM.
+   - `BaseProductAdmin.image_preview()` uses `format_html()` rather than `mark_safe()`.
 
-### 3.5. Совместимость с Django `6.1.4` (`EMAIL_*` → `MAILERS`) и гигиена зависимостей (`MB-SEC-11`)
+### 3.5. Django `6.1.4` Compatibility (`EMAIL_*` → `MAILERS`) and Dependency Hygiene (`MB-SEC-11`)
 
-- Текущее окружение использует **Django `6.1.4`**, в котором глобальные настройки `EMAIL_BACKEND`, `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_USE_TLS`, `EMAIL_USE_SSL`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD` объявлены устаревшими (`RemovedInDjango2028Warning`) и будут удалены в **Django 2028** (ранее нумеровалось как Django 7.0).
-- Рекомендуется подготовить `DjangoEmailNotifier` к настройке `MAILERS`:
+- The current environment runs **Django `6.1.4`**, where global `EMAIL_BACKEND`, `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_USE_TLS`, `EMAIL_USE_SSL`, `EMAIL_HOST_USER`, and `EMAIL_HOST_PASSWORD` settings are deprecated (`RemovedInDjango2028Warning`) and will be removed in **Django 2028** (previously numbered Django 7.0).
+- Prepare `DjangoEmailNotifier` for `MAILERS`:
   ```python
   # market_base/notifications/django_smtp.py
   def __init__(self, using: str = 'default') -> None:
@@ -148,11 +150,11 @@ class AbstractOrder(models.Model):
           kwargs['using'] = using
       send_mail(subject, body, from_email, [recipient], **kwargs)
   ```
-- В `marketbase/pyproject.toml` используется широкий нижний диапазон (`django>=6.0.0`, `requests>=2.31.0`, `yookassa>=3.3.0`). Для продакшена на стороне `artmarket` необходимо фиксировать версии через `uv.lock` и проверять уязвимости зависимостей (`pip-audit` / `uv audit`) в CI.
+- `marketbase/pyproject.toml` uses open lower bounds (`django>=6.0.0`, `requests>=2.31.0`, `yookassa>=3.3.0`). For production deployments in `artmarket`, pin versions via `uv.lock` and run dependency vulnerability audits (`pip-audit` / `uv audit`) in CI.
 
 ---
 
-## 4. Статус исправлений Stage 3A (`2027-01-01`)
+## 4. Stage 3A Fix Status (`2027-01-01`)
 
-- **Исправлено в Stage 3A (`Fixed in Stage 3A`):** `MB-SEC-01` (`AbstractOrder.access_token` + `verify_access_token` + миграция `demo_shop/0002`), `MB-SEC-02` (`transaction.atomic()` + `select_for_update()` + `unique=True` на `AbstractNpdIncomeRecord.payment_id` + `IntegrityError` handling), `MB-SEC-03` (дефолт `YOOKASSA_VERIFY_WEBHOOK_IP=True` при `DEBUG=False`), `MB-SEC-05` (`cycle_key()` и сброс `bsl_messenger_cart_loaded`), `MB-SEC-06` (`mask_email()` и удаление `shipping_address` из чат-уведомлений), `MB-SEC-07` (валидация `weight_grams` и скрытие `str(e)` на HTTP `502`), `MB-SEC-10` (точная проверка `/admin/` + `object-src 'none'; base-uri 'self'`), и `MB-SEC-12` (скрытие `str(exc)` в HTTP `403` `yookassa_webhook_handler`).
-- **Отложено (`Deferred / Planned`):** `TRUSTED_PROXY_NETS` (часть `MB-SEC-03`), сокращение replay-окна `TelegramPlatform` и nonce-кеш (`MB-SEC-04`), fail-closed `MAX_SSL_VERIFY` / отказ от дефолтных ключей `CDEK_TEST` (`MB-SEC-08`), allowlist-префикс `yookassa_secret_env_var` (`MB-SEC-09`), усечение `MaxApiError` (часть `MB-SEC-12`). `MB-SEC-11` (`EMAIL_*` → `MAILERS`) закрыт в **Stage 3B**.
+- **Fixed in Stage 3A:** `MB-SEC-01` (`AbstractOrder.access_token` + `verify_access_token` + migration `demo_shop/0002`), `MB-SEC-02` (`transaction.atomic()` + `select_for_update()` + `unique=True` on `AbstractNpdIncomeRecord.payment_id` + `IntegrityError` handling), `MB-SEC-03` (default `YOOKASSA_VERIFY_WEBHOOK_IP=True` when `DEBUG=False`), `MB-SEC-05` (`cycle_key()` and resetting `bsl_messenger_cart_loaded`), `MB-SEC-06` (`mask_email()` and removing `shipping_address` from chat notifications), `MB-SEC-07` (`weight_grams` validation and hiding `str(e)` on HTTP `502`), `MB-SEC-10` (exact `/admin/` check + `object-src 'none'; base-uri 'self'`), and `MB-SEC-12` (hiding `str(exc)` on HTTP `403` in `yookassa_webhook_handler`).
+- **Deferred / Planned:** `TRUSTED_PROXY_NETS` (part of `MB-SEC-03`), shorter `TelegramPlatform` replay window and nonce cache (`MB-SEC-04`), fail-closed `MAX_SSL_VERIFY` / removing default `CDEK_TEST` credentials (`MB-SEC-08`), `yookassa_secret_env_var` prefix allowlist (`MB-SEC-09`), and truncating `MaxApiError` (part of `MB-SEC-12`). `MB-SEC-11` (`EMAIL_*` → `MAILERS`) was closed in **Stage 3B**.

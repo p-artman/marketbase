@@ -1,161 +1,163 @@
-# Аудит готовности к релизу (Part 1 Release-Readiness Audit) — `marketbase` и `artmarket`
+# Part 1 Release-Readiness Audit — `marketbase` and `artmarket`
 
-> **Дата аудита:** `2027-01-01` (2027 год)  
-> **Ветка:** `feat/release-readiness-admin-db-audits-sdd-tdd` (от `origin/main`)  
-> **Базовые коммиты:** `marketbase` `b95fdb1` (включает PR #3), `artmarket` `900fe9d` (включает PR #6 и PR #7)  
-> **Связанные документы:** [`docs/legal-and-yookassa-guide.md`](./legal-and-yookassa-guide.md), `artmarket/docs/integrations-audit-delivery-and-payments.md`, `artmarket/docs/DEMO_STORE_PREPARATION.md`
+> 🌐 **Languages:** **English** | [Русский](ru/release-readiness-audit.md)
 
----
-
-## 1. Краткое резюме для владельца (Паша)
-
-Мы провели полную предрелизную проверку всех сервисов платформы: почтовых уведомлений, ботов и мини-приложений **Telegram** и **MAX**, платёжного контура **ЮKassa / ЮMoney** (с учётом НДС и правил 2027 года), служб доставки (**СДЭК, Boxberry, 5Post**), а также основного веб-сайта и настроек деплоя.
-
-Все критические блокеры Этапа 1, которые можно безопасно закрыть без изменения схемы базы данных, исправлены и покрыты регрессионными тестами. В частности: усилена проверка подлинности `initData` в Telegram и MAX (строгий контроль `auth_date` и защита от повторов), добавлена защита фреймов (CSP `frame-ancestors` для мини-приложений и `X-Frame-Options: DENY` для админки), исправлен сбой регистрации вебхука MAX, исправлены дублирующиеся и нулевые записи НПД в `marketbase`, закрыт обход проверки IP ЮKassa через поддельный заголовок `X-Forwarded-For`, добавлен безопасный переход к оплате в MAX (через клик пользователя) и добавлены страницы ошибок `404`/`500`.
-
-При этом перед боевым запуском остаются важные задачи для следующих этапов: замена закрытой сети **Boxberry** на **Яндекс Доставку**, подключение реального API **5Post** (или временное отключение заглушки в проде), заполнение реальных реквизитов продавца в демо-БД и прохождение модерации ЮKassa (Этап 2), защита страниц статуса заказа токеном и настройка раздачи static/media в Docker/Caddy (Этап 3), а также перевод OpenSpec на актуальный формат `config.yaml` (Этап 4).
+> **Audit date:** `2027-01-01` (2027)  
+> **Branch:** `feat/release-readiness-admin-db-audits-sdd-tdd` (from `origin/main`)  
+> **Base commits:** `marketbase` `b95fdb1` (includes PR #3), `artmarket` `900fe9d` (includes PR #6 and PR #7)  
+> **Related documents:** [`docs/legal-and-yookassa-guide.md`](./legal-and-yookassa-guide.md), `artmarket/docs/integrations-audit-delivery-and-payments.md`, `artmarket/docs/DEMO_STORE_PREPARATION.md`
 
 ---
 
-## 2. Матрица готовности по подсистемам (`2027-01-01`)
+## 1. Executive Summary for the Owner (Pasha)
 
-| Подсистема | Статус ДО правок | Статус ПОСЛЕ Stage 1 | Ключевые находки и остаточные риски |
+We performed a full pre-release audit across all platform services: email notifications, **Telegram** and **MAX** bots and Mini Apps, the **YooKassa / YooMoney** payment contour (including 2027 VAT rates and compliance rules), delivery providers (**CDEK, Boxberry, 5Post**), the main website, and deployment configuration.
+
+All critical Stage 1 blockers that can be safely resolved without altering the database schema have been fixed and covered with regression tests. Specifically: we hardened `initData` authentication in Telegram and MAX (strict `auth_date` checks and replay protection), added framing protection (CSP `frame-ancestors` for Mini Apps and `X-Frame-Options: DENY` for Django Admin), fixed the MAX webhook registration crash, eliminated duplicate and zero-amount NPD records in `marketbase`, closed the YooKassa IP-verification bypass via forged `X-Forwarded-For` headers, enabled safe user-gesture payment navigation in MAX, and added `404`/`500` error pages.
+
+Important follow-up items remain for subsequent stages before production launch: replacing the shut-down **Boxberry** pickup network with **Yandex Delivery**, connecting the live **5Post** API (or temporarily disabling the stub in production), populating real seller details in the demo DB and completing YooKassa moderation (Stage 2), protecting order status pages with signed tokens and serving static/media files in Docker/Caddy (Stage 3), and migrating OpenSpec to the current `config.yaml` format (Stage 4).
+
+---
+
+## 2. Subsystem Readiness Matrix (`2027-01-01`)
+
+| Subsystem | Status BEFORE Fixes | Status AFTER Stage 1 | Key findings and residual risks |
 | :--- | :---: | :---: | :--- |
-| **1. Email-уведомления** | Partial | **Partial (Ready для SMTP)** | Нет `send_order_confirmation` при создании заказа (исправлено); не было `EMAIL_USE_SSL`/`EMAIL_TIMEOUT`/`SERVER_EMAIL` (добавлено). Осталось: настроить боевой SMTP (SPF/DKIM/DMARC), HTML-шаблоны и очередь повторов (Stage 3). |
-| **2. Telegram Bot & Mini App** | Partial | **Ready (с оговорками prod)** | Отсутствовала строгая проверка `auth_date`/будущего сдвига/JSON `user` (исправлено); `MainButton` дублировал обработчики (исправлено); не было `BackButton`, `start_param`, футера с юр. ссылками и CSP `frame-ancestors` (исправлено). Осталось: перевод бота с polling на webhook в проде + `X-Telegram-Bot-Api-Secret-Token` (Stage 3). |
-| **3. MAX Bot & Mini App** | Blocker | **Partial (готово к тесту в MAX)** | `register_webhook_subscription` падал из-за `json_body=` вместо `json=` (исправлено); `bind_messenger` и `notify_order_paid` игнорировали `max` (исправлено); `max_marketplace_shell` игнорировал поиск и категории (исправлено); асинхронный `openLink` блокировался MAX Bridge (исправлено двухшаговым переходом на страницу заказа); двойной `unquote` в `initData` (исправлено); `max_webhook` допускал пустой секрет в проде (теперь HTTP 503). Осталось: проверить живой рендер/кнопки в реальном клиенте MAX (Stage 3). |
-| **4. Платежи (ЮKassa / 54-ФЗ / НПД)** | Blocker | **Ready (для Stage 1 НПД)** | Подмена `X-Forwarded-For` при прямом подключении (исправлено); `NpdReceiptStrategy.on_payment_succeeded` мог записывать сумму `0.00` для ORM `OrderPayment` (исправлено); повторный вебхук мог дублировать `NpdIncomeRecord`/письма (исправлено). Ставки НДС `1..12` (вкл. `22%` / `22/122` и УСН `5%`/`7%`) актуальны на 2027 год. Осталось: пройти модерацию ЮKassa и подключить «Чеки для самозанятых» в «Мой налог» (Этап 2). |
-| **5. Службы доставки** | Blocker | **Partial (СДЭК Ready)** | **СДЭК API v2:** добавлены блокировка токена, retry при 401 и параметр `country_code` (для BY в Stage 3). **Boxberry:** сеть ПВЗ закрыта `01.10.2025` после покупки Яндексом — адаптер помечен deprecated. **5Post:** работает на локальном fallback и синтетических треках (добавлен env `FIVEPOST_BASE_URL` и предупреждение в лог). Почта России / Ozon / Яндекс Доставка — в плане Stage 3. |
-| **6. Веб-сайт и прод-деплой** | Blocker | **Partial** | Отключённый `XFrameOptionsMiddleware` оставлял `/admin/` уязвимым к clickjacking (исправлено через `MiniAppSecurityHeadersMiddleware`); отсутствовали `404.html`/`500.html` (добавлены); `quantity <= 0` и `Http404` в корзине обрабатывались некорректно (исправлено); не было `select_for_update()` при списании остатка (исправлено). Осталось: **P1** IDOR на `/marketplace/orders/<id>/`, **P1** Docker/Caddy static+media (в `Dockerfile` также лишний `COPY packages ./packages`), **P1** `purge_test_data` не чистит `OrderPayment`/`NpdIncomeRecord` (Stage 2–3). |
+| **1. Email notifications** | Partial | **Partial (Ready for SMTP)** | `send_order_confirmation` was missing on order creation (fixed); `EMAIL_USE_SSL`/`EMAIL_TIMEOUT`/`SERVER_EMAIL` were missing (added). Remaining: configure production SMTP (SPF/DKIM/DMARC), HTML templates, and a retry queue (Stage 3). |
+| **2. Telegram Bot & Mini App** | Partial | **Ready (with prod caveats)** | Missing strict `auth_date` / future-skew / JSON `user` validation (fixed); `MainButton` duplicated handlers (fixed); missing `BackButton`, `start_param`, legal footer, and CSP `frame-ancestors` (fixed). Remaining: switch bot from polling to webhook in prod + `X-Telegram-Bot-Api-Secret-Token` (Stage 3). |
+| **3. MAX Bot & Mini App** | Blocker | **Partial (ready for live MAX testing)** | `register_webhook_subscription` crashed due to `json_body=` instead of `json=` (fixed); `bind_messenger` and `notify_order_paid` ignored `max` (fixed); `max_marketplace_shell` ignored search and categories (fixed); async `openLink` was blocked by MAX Bridge (fixed with two-step navigation to the order page); double `unquote` in `initData` (fixed); `max_webhook` allowed an empty secret in prod (now HTTP 503). Remaining: verify live rendering/buttons in the real MAX client (Stage 3). |
+| **4. Payments (YooKassa / 54-FZ / NPD)** | Blocker | **Ready (for Stage 1 NPD)** | `X-Forwarded-For` spoofing on direct connections (fixed); `NpdReceiptStrategy.on_payment_succeeded` could record `0.00` for ORM `OrderPayment` (fixed); repeated webhooks could duplicate `NpdIncomeRecord`/emails (fixed). VAT codes `1..12` (incl. `22%` / `22/122` and USN `5%`/`7%`) are current for 2027. Remaining: pass YooKassa moderation and enable "Receipts for the Self-Employed" in Moy Nalog (Stage 2). |
+| **5. Delivery providers** | Blocker | **Partial (CDEK Ready)** | **CDEK API v2:** added token lock, retry on 401, and `country_code` parameter (for BY in Stage 3). **Boxberry:** pickup-point network shut down on `2025-10-01` after acquisition by Yandex — adapter marked deprecated. **5Post:** runs on local fallbacks and synthetic tracking numbers (added `FIVEPOST_BASE_URL` env var and log warning). Russian Post / Ozon / Yandex Delivery are planned for Stage 3. |
+| **6. Website and prod deployment** | Blocker | **Partial** | Disabled `XFrameOptionsMiddleware` left `/admin/` exposed to clickjacking (fixed via `MiniAppSecurityHeadersMiddleware`); `404.html`/`500.html` were missing (added); `quantity <= 0` and `Http404` in the cart were mishandled (fixed); `select_for_update()` was missing when decrementing stock (fixed). Remaining: **P1** IDOR on `/marketplace/orders/<id>/`, **P1** Docker/Caddy static+media (`Dockerfile` also has an extra `COPY packages ./packages`), **P1** `purge_test_data` does not clear `OrderPayment`/`NpdIncomeRecord` (Stages 2–3). |
 
 ---
 
-## 3. Подробный разбор по сервисам и применённые фиксы Stage 1
+## 3. Detailed Service Breakdown and Applied Stage 1 Fixes
 
-### 3.1. Email-уведомления
-- **Модули:** `market_base/notifications/protocol.py`, `console.py`, `django_smtp.py`, `factory.py`; `artmarket/.../lizart/settings.py`, `marketplace/views.py`.
-- **Находки:**
-  - При создании заказа письмо подтверждения (`send_order_confirmation`) не отправлялось; оба письма (`confirmation` и `receipt`) отправлялись только после оплаты.
-  - В `settings.py` отсутствовали `EMAIL_USE_SSL` (для порта 465), `EMAIL_TIMEOUT` (риск зависания worker gunicorn при сбое SMTP) и `SERVER_EMAIL`.
-  - В `DjangoEmailNotifier._send()` не проверялся пустой `to_email` и отсутствовал `logger.exception`.
-- **Фиксы Stage 1:**
-  - Добавлена проверка пустого `to_email` и `logger.exception` в `market_base/notifications/django_smtp.py`.
-  - В `artmarket/lizart/settings.py` и `env.template` добавлены `EMAIL_USE_SSL`, `EMAIL_TIMEOUT` (по умолчанию `15` сек), `SERVER_EMAIL`.
-  - В `artmarket/marketplace/views.py`: `create_order()` теперь отправляет `send_order_confirmation`, а `_send_order_emails()` (после подтверждения оплаты) отправляет только `send_payment_receipt`.
+### 3.1. Email Notifications
+- **Modules:** `market_base/notifications/protocol.py`, `console.py`, `django_smtp.py`, `factory.py`; `artmarket/.../lizart/settings.py`, `marketplace/views.py`.
+- **Findings:**
+  - `send_order_confirmation` was not sent when creating an order; both emails (`confirmation` and `receipt`) were only sent after payment.
+  - `settings.py` lacked `EMAIL_USE_SSL` (for port 465), `EMAIL_TIMEOUT` (risk of hanging a Gunicorn worker on SMTP failure), and `SERVER_EMAIL`.
+  - `DjangoEmailNotifier._send()` did not check for an empty `to_email` and lacked `logger.exception`.
+- **Stage 1 fixes:**
+  - Added empty `to_email` guard and `logger.exception` in `market_base/notifications/django_smtp.py`.
+  - Added `EMAIL_USE_SSL`, `EMAIL_TIMEOUT` (default `15` s), and `SERVER_EMAIL` in `artmarket/lizart/settings.py` and `env.template`.
+  - In `artmarket/marketplace/views.py`: `create_order()` now sends `send_order_confirmation`, while `_send_order_emails()` (after payment confirmation) sends only `send_payment_receipt`.
 
-### 3.2. Telegram Bot & Mini App (критический приоритет)
-- **Актуальность API (2026/2027):**
-  - Валидация `initData`: HMAC-SHA256 с ключом `HMAC-SHA256("WebAppData", bot_token)`, `hmac.compare_digest`, обязательная проверка свежести `auth_date` (окно по умолчанию `86400` с) и запрет значений из будущего.
-  - Открытие внешних ссылок (ЮKassa): `window.Telegram.WebApp.openLink(url)` вместо сырой навигации в WebView.
-  - Webhook: рекомендуется `setWebhook` с параметром `secret_token` и проверкой заголовка `X-Telegram-Bot-Api-Secret-Token` в проде вместо long-polling.
-  - Vendored SDK: `static/marketplace/js/vendor/telegram-web-app.js` содержит поддержку `safeAreaInset` / `contentSafeAreaInset`.
-- **Фиксы Stage 1:**
-  - `market_base/messengers/telegram.py`: строгая валидация `auth_date` (присутствие, `int > 0`, истечение срока, допуск на будущее `<= 300` с), безопасный парсинг JSON `user`, `verify_webhook_secret()`, `set_webhook()`, поддержка `reply_markup` и однократный retry при HTTP `429` в `notify_user()`.
-  - `market_base/messengers/factory.py`: `get_messenger_platform(name=None)` с кэшированием по имени платформы (`maxsize=8`) и поддержкой именованных test-overrides.
-  - `market_base/django_app/middleware.py`: `MiniAppSecurityHeadersMiddleware` выставляет `Content-Security-Policy: frame-ancestors 'self' https://web.telegram.org https://*.telegram.org https://t.me https://web.max.ru https://*.max.ru` на витрине и `X-Frame-Options: DENY` + `frame-ancestors 'none'` на `/admin/`.
-  - `artmarket/templates/base.html`: компактный видимый футер с юр. ссылками внутри `.tg-compact`, отступы `safe-area`, `BSL.openExternalUrl()`, `BackButton`, обработка `start_param` (`product_<id>`, `order_<id>`).
-  - `artmarket/static/marketplace/js/cart.js`: устранён баг с накоплением `MainButton.onClick` и скрыт `MainButton` корзины на страницах `/cart/` и `/orders/`.
-  - `artmarket/marketplace/views.py`: передача `reply_markup` с inline-кнопками оплаты в Telegram для мульти-продавецких заказов; привязка `initData` во всех cart/quote endpoint-ах.
+### 3.2. Telegram Bot & Mini App (Critical Priority)
+- **API currency (2026/2027):**
+  - `initData` validation: HMAC-SHA256 keyed with `HMAC-SHA256("WebAppData", bot_token)`, `hmac.compare_digest`, mandatory `auth_date` freshness check (default window `86400` s), and rejection of future timestamps.
+  - Opening external links (YooKassa): `window.Telegram.WebApp.openLink(url)` instead of raw navigation inside the WebView.
+  - Webhook: use `setWebhook` with `secret_token` and verify `X-Telegram-Bot-Api-Secret-Token` in production instead of long-polling.
+  - Vendored SDK: `static/marketplace/js/vendor/telegram-web-app.js` includes `safeAreaInset` / `contentSafeAreaInset` support.
+- **Stage 1 fixes:**
+  - `market_base/messengers/telegram.py`: strict `auth_date` validation (presence, `int > 0`, expiry, future skew `<= 300` s), safe JSON `user` parsing, `verify_webhook_secret()`, `set_webhook()`, `reply_markup` support, and a single retry on HTTP `429` in `notify_user()`.
+  - `market_base/messengers/factory.py`: `get_messenger_platform(name=None)` cached per platform name (`maxsize=8`) with named test-override support.
+  - `market_base/django_app/middleware.py`: `MiniAppSecurityHeadersMiddleware` sets `Content-Security-Policy: frame-ancestors 'self' https://web.telegram.org https://*.telegram.org https://t.me https://web.max.ru https://*.max.ru` on the storefront and `X-Frame-Options: DENY` + `frame-ancestors 'none'` on `/admin/`.
+  - `artmarket/templates/base.html`: compact visible footer with legal links inside `.tg-compact`, `safe-area` padding, `BSL.openExternalUrl()`, `BackButton`, and `start_param` handling (`product_<id>`, `order_<id>`).
+  - `artmarket/static/marketplace/js/cart.js`: fixed duplicate `MainButton.onClick` handler accumulation and hid the cart `MainButton` on `/cart/` and `/orders/`.
+  - `artmarket/marketplace/views.py`: passes `reply_markup` with Telegram inline payment buttons for multi-seller orders; binds `initData` across cart/quote endpoints.
 
-### 3.3. MAX Bot & Mini App (критический приоритет)
-- **Актуальность API (2026/2027):**
-  - Официальный домен Bot API: `https://platform-api2.max.ru` (заголовок `Authorization: <access_token>`, сертификаты Минцифры РФ `Russian Trusted Root/Sub CA` вшиты в `market_base/messengers/certs/`).
-  - Webhooks: подписка через `POST /subscriptions` (HTTPS + `secret`), проверка заголовка `X-Max-Bot-Api-Secret`.
-  - Mini App Bridge: `window.WebApp` (`max-web-app.js`), `openLink(url)` требует **синхронного жеста пользователя (user gesture)** — вызов внутри `.then(...)` после `fetch()` может блокироваться клиентом.
-- **Фиксы Stage 1:**
-  - `market_base/messengers/max_platform.py`: удалён двойной `unquote(v)` в `validate_init_data()` (сохраняет литеральный `%` в именах), добавлена строгая проверка `auth_date` и `user`, добавлены `verify_webhook_secret()`, `subscribe_webhook()`, `get_subscriptions()`, `unsubscribe_webhook()`, а также bounded retry (1 попытка) при HTTP `429`/`502`/`503`/`504`.
-  - `market_base/messengers/max_ssl.py`: регистрация `atexit` для удаления временного объединённого `.pem`-файла CA.
-  - `artmarket/src/artmarket/backend/max_app.py`: исправлен критический баг вызова `platform._request('POST', '/subscriptions', json_body=payload)` → `json=payload`.
-  - `artmarket/marketplace/views.py`: `max_webhook` теперь использует `hmac.compare_digest` (`MaxPlatform.verify_webhook_secret`) и возвращает HTTP `503` (fail-closed) при `DEBUG=False` и пустом `MAX_WEBHOOK_SECRET`; `max_marketplace_shell` использует общий `_filter_catalog_products()` (работают поиск и фильтр категорий).
-  - `artmarket/lizart/settings.py`: добавлены `MAX_WEBAPP_URL`, `https://web.max.ru` и `https://max.ru` в `ALLOWED_HOSTS`/`CSRF_TRUSTED_ORIGINS`/`CORS_ALLOWED_ORIGINS`.
-  - `artmarket/templates/marketplace/marketplace.html`, `cart.html`, `order_status.html`, `base.html`: ссылки категорий остаются внутри `/marketplace/max/`; на `cart.html` для MAX после создания заказа выполняется переход на `/orders/<id>/`, где пользователь нажимает кнопку оплаты синхронно через `BSL.openExternalUrl()`; подключён `BackButton` и сохранён видимый футер с юр. ссылками.
+### 3.3. MAX Bot & Mini App (Critical Priority)
+- **API currency (2026/2027):**
+  - Official Bot API domain: `https://platform-api2.max.ru` (`Authorization: <access_token>` header; Russian Ministry of Digital Development `Russian Trusted Root/Sub CA` certificates are bundled in `market_base/messengers/certs/`).
+  - Webhooks: subscribe via `POST /subscriptions` (HTTPS + `secret`), validate the `X-Max-Bot-Api-Secret` header.
+  - Mini App Bridge: `window.WebApp` (`max-web-app.js`); `openLink(url)` requires a **synchronous user gesture** — calling it inside `.then(...)` after `fetch()` may be blocked by the client.
+- **Stage 1 fixes:**
+  - `market_base/messengers/max_platform.py`: removed double `unquote(v)` in `validate_init_data()` (preserves literal `%` in names), added strict `auth_date` and `user` validation, added `verify_webhook_secret()`, `subscribe_webhook()`, `get_subscriptions()`, `unsubscribe_webhook()`, and bounded retry (1 attempt) on HTTP `429`/`502`/`503`/`504`.
+  - `market_base/messengers/max_ssl.py`: registered `atexit` cleanup for the temporary combined CA `.pem` file.
+  - `artmarket/src/artmarket/backend/max_app.py`: fixed critical call bug `platform._request('POST', '/subscriptions', json_body=payload)` → `json=payload`.
+  - `artmarket/marketplace/views.py`: `max_webhook` now uses `hmac.compare_digest` (`MaxPlatform.verify_webhook_secret`) and returns HTTP `503` (fail-closed) when `DEBUG=False` and `MAX_WEBHOOK_SECRET` is empty; `max_marketplace_shell` reuses the shared `_filter_catalog_products()` (search and category filters now work).
+  - `artmarket/lizart/settings.py`: added `MAX_WEBAPP_URL`, `https://web.max.ru`, and `https://max.ru` to `ALLOWED_HOSTS`/`CSRF_TRUSTED_ORIGINS`/`CORS_ALLOWED_ORIGINS`.
+  - `artmarket/templates/marketplace/marketplace.html`, `cart.html`, `order_status.html`, `base.html`: category links stay inside `/marketplace/max/`; in `cart.html`, MAX redirects to `/orders/<id>/` after order creation so the user triggers `BSL.openExternalUrl()` synchronously; wired up `BackButton` and kept the legal footer visible.
 
-### 3.4. Платежи (ЮKassa / ЮMoney, 54-ФЗ, 422-ФЗ НПД)
-- **Актуальность API (2026/2027):**
-  - Коды `vat_code` ЮKassa `1..12` в `market_base/core/tax.py` полностью соответствуют 2026–2027 гг.: `1` (без НДС), `2` (0%), `3` (10%), `4` (20% до 2026), `5` (10/110), `6` (20/120 до 2026), `7` (5% УСН), `8` (7% УСН), `9` (5/105), `10` (7/107), `11` (22% с 01.01.2026), `12` (22/122 с 01.01.2026).
-  - Все 7 официальных CIDR-подсетей вебхуков ЮKassa (`185.71.76.0/27`, `185.71.77.0/27`, `77.75.153.0/25`, `77.75.156.11/32`, `77.75.156.35/32`, `77.75.154.128/25`, `2a02:5180::/32`) присутствуют в `YOOKASSA_WEBHOOK_IP_NETWORKS`.
-  - `YooKassaProvider.parse_webhook()` всегда перепроверяет платёж/возврат прямым запросом к API ЮKassa (`get_status` / `get_refund_status`).
-- **Фиксы Stage 1:**
-  - `market_base/payments/yookassa.py`: `_extract_client_ip()` игнорирует `X-Forwarded-For`, если `REMOTE_ADDR` — публичный IP (защита от спуфинга), и доверяет `X-Forwarded-For`/`X-Real-IP` только за loopback/приватным reverse-proxy (Caddy/Nginx/Docker).
-  - `market_base/django_app/models.py`: добавлено вычисляемое свойство `AbstractOrderPayment.total_amount` (без миграции БД).
-  - `market_base/payments/receipts.py`: `NpdReceiptStrategy.on_payment_succeeded()` корректно читает `amount`, `buyer_type`, `seller`/`legal_seller`, `order_id`, `part_id`/`part_index` и товары как с `OrderSellerPart`, так и с ORM `OrderPayment`; `ManualNpdRegistrar.register_income()` стал идемпотентным по `payment_id`.
-  - `market_base/django_app/views.py`: `yookassa_webhook_handler()` разрешает провайдера конкретного продавца, не дублирует `NpdIncomeRecord` и не шлёт повторные уведомления при дубле вебхука.
+### 3.4. Payments (YooKassa / YooMoney, 54-FZ, 422-FZ NPD)
+- **API currency (2026/2027):**
+  - YooKassa `vat_code` values `1..12` in `market_base/core/tax.py` fully match 2026–2027 rules: `1` (no VAT), `2` (0%), `3` (10%), `4` (20% pre-2026), `5` (10/110), `6` (20/120 pre-2026), `7` (5% USN), `8` (7% USN), `9` (5/105), `10` (7/107), `11` (22% from 2026-01-01), `12` (22/122 from 2026-01-01).
+  - All 7 official YooKassa webhook CIDR blocks (`185.71.76.0/27`, `185.71.77.0/27`, `77.75.153.0/25`, `77.75.156.11/32`, `77.75.156.35/32`, `77.75.154.128/25`, `2a02:5180::/32`) are included in `YOOKASSA_WEBHOOK_IP_NETWORKS`.
+  - `YooKassaProvider.parse_webhook()` always re-verifies payments and refunds directly against the YooKassa API (`get_status` / `get_refund_status`).
+- **Stage 1 fixes:**
+  - `market_base/payments/yookassa.py`: `_extract_client_ip()` ignores `X-Forwarded-For` when `REMOTE_ADDR` is a public IP (prevents spoofing) and trusts `X-Forwarded-For`/`X-Real-IP` only behind a loopback/private reverse proxy (Caddy/Nginx/Docker).
+  - `market_base/django_app/models.py`: added computed `AbstractOrderPayment.total_amount` property (no DB migration required).
+  - `market_base/payments/receipts.py`: `NpdReceiptStrategy.on_payment_succeeded()` accurately reads `amount`, `buyer_type`, `seller`/`legal_seller`, `order_id`, `part_id`/`part_index`, and line items from both `OrderSellerPart` and ORM `OrderPayment`; `ManualNpdRegistrar.register_income()` is now idempotent by `payment_id`.
+  - `market_base/django_app/views.py`: `yookassa_webhook_handler()` resolves the specific seller's provider and avoids duplicating `NpdIncomeRecord` or emails on repeated webhooks.
 
-### 3.5. Службы доставки
-- **СДЭК API v2 (`market_base/delivery/cdek.py`):**
-  - Актуальный API v2 (`https://api.cdek.ru/v2/`, тестовая песочница `https://api.edu.cdek.ru/v2/`).
-  - Примечание 2026/2027: для возвратных отправлений СДЭК перешёл на флаг `has_reverse_order` вместо устаревшей допуслуги `REVERSE` (учесть при реализации возвратов в Stage 3).
-  - Фиксы Stage 1: `threading.RLock()` на `_authenticate()`, автоматический retry при HTTP `401` с обновлением токена, предупреждение при fallback на публичные sandbox-ключи, необязательный параметр `country_code='RU'` в `autocomplete_cities()` / `find_city_code()` / `get_pickup_points()` (ускоряет внедрение Беларуси `BY`).
+### 3.5. Delivery Providers
+- **CDEK API v2 (`market_base/delivery/cdek.py`):**
+  - Current API v2 (`https://api.cdek.ru/v2/`, sandbox `https://api.edu.cdek.ru/v2/`).
+  - 2026/2027 note: for return shipments, CDEK switched to the `has_reverse_order` flag instead of the deprecated `REVERSE` add-on service (account for this when implementing returns in Stage 3).
+  - Stage 1 fixes: `threading.RLock()` around `_authenticate()`, automatic retry with token refresh on HTTP `401`, warning when falling back to public sandbox keys, optional `country_code='RU'` parameter on `autocomplete_cities()` / `find_city_code()` / `get_pickup_points()` (accelerating Belarus `BY` support).
 - **Boxberry (`market_base/delivery/boxberry.py`):**
-  - **P0/P1 риск:** весной 2025 года Boxberry был приобретён Яндексом; с **1 октября 2025 года** самостоятельная сеть ПВЗ Boxberry прекратила работу. Адаптер помечен как `DEPRECATED` с однократным предупреждением в лог; в Stage 3 подлежит замене на `YandexDeliveryProvider` (`b2b-authproxy.taxi.yandex.net` / `/b2b/cargo/integration/v2/...`).
+  - **P0/P1 risk:** Boxberry was acquired by Yandex in spring 2025; its standalone pickup-point network ceased operating on **October 1, 2025**. The adapter is marked `DEPRECATED` with a one-time log warning and is slated to be replaced in Stage 3 by `YandexDeliveryProvider` (`b2b-authproxy.taxi.yandex.net` / `/b2b/cargo/integration/v2/...`).
 - **5Post (`market_base/delivery/fivepost.py`):**
-  - Текущая реализация использует локальные fallback-словари городов/ПВЗ и синтетические трек-номера. Добавлен env `FIVEPOST_BASE_URL` (без жёсткой привязки к `api-preprod-gws.x5.ru`) и однократное предупреждение в лог. Не включать в боевую витрину как живого перевозчика до интеграции боевого API X5.
-- **Прочее (Stage 1 fix):** в `artmarket/marketplace/views.py` убран жёсткий fallback почтового индекса Нальчика `'360000'` для других городов.
+  - Currently uses local city/pickup fallback dictionaries and synthetic tracking numbers. Added `FIVEPOST_BASE_URL` env var (removing hardcoding to `api-preprod-gws.x5.ru`) and a one-time log warning. Do not expose as a live carrier in production until the live X5 API is integrated.
+- **Misc (Stage 1 fix):** removed the hardcoded Nalchik postal code fallback `'360000'` for other cities in `artmarket/marketplace/views.py`.
 
-### 3.6. Веб-сайт и деплой
-- **Фиксы Stage 1:**
-  - `MiniAppSecurityHeadersMiddleware` возвращает защиту от clickjacking на `/admin/` (`X-Frame-Options: DENY` + `frame-ancestors 'none'`) и задаёт строгий CSP на витрине.
-  - В `lizart/settings.py` добавлены `SECURE_CONTENT_TYPE_NOSNIFF = True`, `SECURE_REFERRER_POLICY = 'strict-origin-when-cross-origin'`, env-управляемые `SECURE_HSTS_*` и `SECURE_SSL_REDIRECT` при `DEBUG=False`.
-  - В `views.py`: валидация `quantity > 0`, корректный возврат HTTP `404` при отсутствующем товаре (вместо `500`), блокировка строк `Product.objects.select_for_update()` внутри транзакции `create_order()`.
-  - Добавлены шаблоны ошибок `templates/404.html` и `templates/500.html` (без непереведённых ключей `data-i18n`).
-- **Остаточные блокеры деплоя (зафиксированы для Stage 2–3):**
-  - **P1 (IDOR):** `/marketplace/orders/<order_id>/` и `/marketplace/api/orders/<order_id>/sync/` доступны по числовому ID без подписанного токена/владения сессией (добавить HMAC/UUID-токен в Stage 3, обновив тесты).
-  - **P1 (`deploy/Dockerfile` и `Caddyfile`):** `Dockerfile` содержит `COPY packages ./packages` (директории `packages` нет в `artmarket`), а `Caddyfile` проксирует всё на `gunicorn` без раздачи `/static/` и `/media/` (в проде при `DEBUG=False` Django не отдаёт static/media — нужен WhiteNoise или Caddy `file_server`).
-  - **P1 (`artmarket/requirements.txt`):** закомментированы Django/DRF/Pillow — источником правды является `pyproject.toml`.
-  - **P1 (`seed_demo_store` и `purge_test_data`):** `seed_demo_store` создаёт `SellerProfile`, но не создаёт юридического `Seller` (поэтому страницы `/offer/`, `/privacy/`, `/requisites/` показывают предупреждение-заготовку), а `purge_test_data` не очищает `OrderPayment` и `NpdIncomeRecord` (исправить в Stage 2).
-
----
-
-## 4. Чек-лист модерации и одобрения ЮKassa / ЮMoney (для Stage 2)
-
-> **Важно (исправление устаревшей документации):** в `artmarket/docs/DEMO_STORE_PREPARATION.md` указан старый путь вебхука `/marketplace/webhook/yookassa/`. Актуальный боевой URL в `urls.py`: **`https://<ваш-домен>/marketplace/api/webhooks/yookassa/`**!
-
-### 4.1. Обязательные требования к сайту / витрине
-- [ ] **HTTPS / SSL:** валидный сертификат, весь сайт и оплата работают строго по `https://`, без mixed-content.
-- [ ] **Реальный каталог без заглушек:** никаких «Test 1», «Lorem Ipsum», цен `1 ₽`, водяных знаков. У каждого товара — реальное фото, подробное описание (материал, размер, вес), цена в `₽`, статус «В наличии».
-- [ ] **Обязательные юридические страницы (ссылки видны в футере на сайте, в Telegram и MAX):**
-  - [ ] **Реквизиты продавца (`/marketplace/requisites/`):** заполнена запись `Seller` (ФИО самозанятого + ИНН 12 цифр либо ИП/ООО + ОГРНИП/ОГРН + ИНН; телефон, активный email, адрес для претензий).
-  - [ ] **Публичная оферта (`/marketplace/offer/`):** стороны, порядок оформления/акцепта, оплата, ссылки на доставку/возврат и политику ПДн.
-  - [ ] **Политика обработки ПДн 152-ФЗ (`/marketplace/privacy/`):** оператор, состав данных, третьи лица (ЮKassa, службы доставки, SMTP), локализация БД в РФ, порядок отзыва согласия; на чекауте — **неснятый по умолчанию чекбокс** согласия.
-  - [ ] **Доставка и возврат (`/marketplace/delivery-and-returns/`):** способы/сроки/расчёт доставки, отказ до получения и 7 дней после (ст. 26.1 ЗоЗПП / ПП РФ № 2463), порядок и срок возврата денег (10 дней), исключение для товаров под заказ.
-- [ ] **Логотипы и безопасность платежей (усилить в Stage 2):** разместить в футере/корзине указание способов оплаты (**МИР, Visa, Mastercard, СБП**) и уведомление, что оплата проходит на защищённой стороне ООО НКО «ЮМани» (ЮKassa, PCI DSS, TLS).
-- [ ] **Категории товаров:** отсутствуют запрещённые категории (алкоголь, табак, БАД/лекарства без лицензии, оружие, реплики). Для самозанятых (422-ФЗ) — только изделия собственного производства (`is_resale=False`, `is_excisable=False`, `requires_marking=False`).
-
-### 4.2. Фискализация (54-ФЗ vs НПД «Мой налог») и вебхук
-- [ ] **Самозанятый (НПД, Этап 1):** в ЛК ЮKassa подключена услуга «Чеки для самозанятых» и подтверждён партнёр ООО НКО «ЮМани» в приложении ФНС «Мой налог» (*Прочее → Партнёры*). В `marketbase` блок `receipt` для НПД **не отправляется**.
-- [ ] **ИП / ООО (при переходе):** подключены «Чеки от ЮKassa» или своя облачная ККТ 54-ФЗ; заданы корректные `tax_regime` (`tax_system_code`) и `vat_rate` (`vat_code` `1..12` с учётом ставки НДС **22%** с 2026 г. и ставок УСН **5%/7%** при превышении порога 20 млн ₽ в 2027 г.).
-- [ ] **HTTP-уведомления ЮKassa:** URL `https://<домен>/marketplace/api/webhooks/yookassa/`, события: `payment.succeeded`, `payment.waiting_for_capture`, `payment.canceled`, `refund.succeeded`; включён флаг `YOOKASSA_VERIFY_WEBHOOK_IP=true`.
-- [ ] **Обратный URL:** задан реальный `PAYMENT_RETURN_URL=https://<домен>/marketplace/orders/` (не `https://t.me/`).
-
-### 4.3. Точный перечень скриншотов для модерации ЮKassa / ЮMoney (Stage 2)
-Сделать в Stage 2 на демонстрационной БД с заполненным `Seller` (без тестовых цен `1 ₽` и без заглушек):
-1. **Главная страница каталога** (`/marketplace/`): шапка, категории, поиск, карточки товаров с реальными фото, ценами в `₽`, бейджами «В наличии» и **футером со всеми 4 юридическими ссылками** (плюс логотипы МИР/СБП после добавления в Stage 2).
-2. **Карточка товара** (`/marketplace/product/<id>/`): крупное фото, полное описание, цена, блок мастерской (график работы и срок отправки «на следующий рабочий день»).
-3. **Корзина** (`/marketplace/cart/`): добавленные товары, количество, сумма товаров и рассчитанная доставка.
-4. **Модальное окно выбора доставки**: город, выбранный ПВЗ / адрес курьера, список тарифов с ценами и сроками.
-5. **Модальное окно оформления заказа (чекаут)**: поля ФИО, телефон, email, сводка доставки, **чекбокс согласия 152-ФЗ (не отмечен по умолчанию!)** и ссылки на Оферту и Доставку/возврат.
-6. **Страница оплаты ЮKassa (тестовый шлюз)**: переадресация с описанием заказа и суммой.
-7. **Страница статуса заказа после оплаты** (`/marketplace/orders/<id>/`): статус «Оплачен», состав, сумма, доставка, уведомление о чеке.
-8. **Юридические страницы (4 скриншота):** `/marketplace/requisites/` (заполненный `Seller`), `/marketplace/offer/`, `/marketplace/privacy/`, `/marketplace/delivery-and-returns/`.
-9. **Дополнительно (для канала Telegram / MAX):** стартовый экран бота с кнопкой «Открыть магазин» и ссылками на Оферту и Политику ПДн, а также каталог внутри Mini App.
+### 3.6. Website and Deployment
+- **Stage 1 fixes:**
+  - `MiniAppSecurityHeadersMiddleware` restores clickjacking protection on `/admin/` (`X-Frame-Options: DENY` + `frame-ancestors 'none'`) and enforces strict CSP on the storefront.
+  - `lizart/settings.py` now sets `SECURE_CONTENT_TYPE_NOSNIFF = True`, `SECURE_REFERRER_POLICY = 'strict-origin-when-cross-origin'`, and env-controlled `SECURE_HSTS_*` / `SECURE_SSL_REDIRECT` when `DEBUG=False`.
+  - `views.py`: validates `quantity > 0`, returns HTTP `404` for missing products (instead of `500`), and locks rows with `Product.objects.select_for_update()` inside the `create_order()` transaction.
+  - Added error templates `templates/404.html` and `templates/500.html` (without untranslated `data-i18n` keys).
+- **Residual deployment blockers (tracked for Stages 2–3):**
+  - **P1 (IDOR):** `/marketplace/orders/<order_id>/` and `/marketplace/api/orders/<order_id>/sync/` are accessible by numeric ID without a signed token or session ownership check (add an HMAC/UUID token in Stage 3 and update tests).
+  - **P1 (`deploy/Dockerfile` and `Caddyfile`):** `Dockerfile` includes `COPY packages ./packages` (no `packages` directory exists in `artmarket`), and `Caddyfile` proxies everything to `gunicorn` without serving `/static/` or `/media/` (when `DEBUG=False`, Django does not serve static/media — add WhiteNoise or Caddy `file_server`).
+  - **P1 (`artmarket/requirements.txt`):** Django/DRF/Pillow are commented out — `pyproject.toml` is the source of truth.
+  - **P1 (`seed_demo_store` and `purge_test_data`):** `seed_demo_store` creates `SellerProfile` without creating the legal `Seller` record (so `/offer/`, `/privacy/`, and `/requisites/` display a placeholder warning), and `purge_test_data` does not delete `OrderPayment` or `NpdIncomeRecord` (fix in Stage 2).
 
 ---
 
-## 5. Перекрёстные задачи для этапов 2–4
+## 4. YooKassa / YooMoney Moderation and Approval Checklist (for Stage 2)
 
-- **Этап 2 (Demo DB / Admin DB UI / Скриншоты ЮMoney):**
-  - Добавить создание юридического `Seller` (и привязку к `Product.legal_seller`) в `seed_demo_store` (с тестовыми/валидными реквизитами, без реальных секретов в git).
-  - Исправить `purge_test_data`: добавить очистку `OrderPayment`, `NpdIncomeRecord` и сброс их sequence.
-  - Добавить в футер и/или чекаут логотипы МИР / СБП и строку о безопасности ЮKassa.
-  - Подготовить 9+ скриншотов из раздела 4.3 и актуализировать путь вебхука в `DEMO_STORE_PREPARATION.md`.
-- **Этап 3 (Мульти-страновость / Производительность / Живой UX):**
-  - Заменить deprecated `BoxberryProvider` на `YandexDeliveryProvider`; решить вопрос с боевым API `5Post` (или временно скрыть его из прод-конфигурации); добавить Почту России и Ozon Доставку, а также поддержку Беларуси (`BY`) в `views.py` и `CdekProvider`.
-  - Добавить подписанный токен доступа на `/marketplace/orders/<id>/` и `/api/orders/<id>/sync/` (устранение IDOR).
-  - Починить `deploy/Dockerfile` (убрать несуществующий `COPY packages`, корректно установить `marketbase`) и настроить раздачу `/static/` и `/media/` (WhiteNoise или Caddy).
-  - Провести живое тестирование внутри реальных клиентов Telegram и MAX (safe-area, клавиатура, `BackButton`, `openLink`, тёмная тема).
-  - Перевести Telegram-бота в проде на webhook (`set_webhook` + `X-Telegram-Bot-Api-Secret-Token`).
-  - Заменить закомментированный `artmarket/requirements.txt` на синхронизированный с `pyproject.toml`.
-- **Этап 4 (OpenSpec SDD / TDD):**
-  - Установить Node.js/npm (или `@fission-ai/openspec`) и мигрировать устаревший `artmarket/openspec/project.md` в современный `openspec/config.yaml`.
-  - Завести `marketbase/openspec/` с базовыми спецификациями по всем контрактам (`payments`, `delivery`, `messengers`, `notifications`, `django_app`).
-  - Покрыть недостающими контрактами и тестами новые провайдеры и сценарии безопасности (IDOR, CSP, rate-limits).
+> **Important (stale doc correction):** `artmarket/docs/DEMO_STORE_PREPARATION.md` lists the old webhook path `/marketplace/webhook/yookassa/`. The live URL in `urls.py` is **`https://<your-domain>/marketplace/api/webhooks/yookassa/`**!
+
+### 4.1. Mandatory Website / Storefront Requirements
+- [ ] **HTTPS / SSL:** valid certificate; the entire site and checkout run strictly over `https://` with no mixed content.
+- [ ] **Real catalog without placeholders:** no "Test 1", "Lorem Ipsum", `1 RUB` prices, or watermarks. Every product has a real photo, detailed description (material, size, weight), price in `RUB`, and "In Stock" status.
+- [ ] **Mandatory legal pages (links visible in the footer on Web, Telegram, and MAX):**
+  - [ ] **Seller details (`/marketplace/requisites/`):** populated `Seller` record (full name + 12-digit INN for self-employed, or IE/LLC + OGRNIP/OGRN + INN; phone, active email, address for claims).
+  - [ ] **Public Offer (`/marketplace/offer/`):** parties, ordering/acceptance process, payment, links to delivery/returns and the Personal Data Policy.
+  - [ ] **152-FZ Personal Data Policy (`/marketplace/privacy/`):** operator, data categories, third parties (YooKassa, delivery providers, SMTP), data localization in Russia, consent withdrawal process; checkout has an **unchecked-by-default consent checkbox**.
+  - [ ] **Delivery and Returns (`/marketplace/delivery-and-returns/`):** methods/timelines/pricing, cancellation before delivery and 7 days after (Art. 26.1 Consumer Protection Law / PP RF No. 2463), refund procedure and 10-day deadline, custom-made items exception.
+- [ ] **Payment logos and security notice (enhance in Stage 2):** show accepted payment methods (**Mir, Visa, Mastercard, SBP**) in the footer/cart and state that payments are processed on the secure side of OOO NKO "YooMoney" (YooKassa, PCI DSS, TLS).
+- [ ] **Product categories:** no prohibited items (alcohol, tobacco, unlicensed supplements/medicines, weapons, counterfeits). For self-employed sellers (422-FZ), only self-made products (`is_resale=False`, `is_excisable=False`, `requires_marking=False`).
+
+### 4.2. Fiscalization (54-FZ vs NPD Moy Nalog) and Webhook
+- [ ] **Self-Employed (NPD, Stage 1):** enable "Receipts for the Self-Employed" in the YooKassa dashboard and confirm partner OOO NKO "YooMoney" in the FTS Moy Nalog app (*Other → Partners*). `marketbase` sends **no `receipt` block** for NPD.
+- [ ] **IE / LLC (upon transition):** enable "Receipts from YooKassa" or your own 54-FZ cloud cash register; configure accurate `tax_regime` (`tax_system_code`) and `vat_rate` (`vat_code` `1..12`, reflecting **22%** VAT from 2026 and USN **5%/7%** above the 20 million RUB threshold in 2027).
+- [ ] **YooKassa HTTP notifications:** URL `https://<domain>/marketplace/api/webhooks/yookassa/`, events: `payment.succeeded`, `payment.waiting_for_capture`, `payment.canceled`, `refund.succeeded`; set `YOOKASSA_VERIFY_WEBHOOK_IP=true`.
+- [ ] **Return URL:** configure a real `PAYMENT_RETURN_URL=https://<domain>/marketplace/orders/` (not `https://t.me/`).
+
+### 4.3. Exact Screenshot List for YooKassa / YooMoney Moderation (Stage 2)
+Capture in Stage 2 using the demo DB with a populated `Seller` (no `1 RUB` test prices or placeholders):
+1. **Main catalog page** (`/marketplace/`): header, categories, search, product cards with real photos, `RUB` prices, "In Stock" badges, and **footer with all 4 legal links** (plus Mir/SBP logos once added in Stage 2).
+2. **Product detail page** (`/marketplace/product/<id>/`): large photo, full description, price, workshop block (dispatch schedule and "next business day" shipping).
+3. **Cart** (`/marketplace/cart/`): added items, quantities, subtotal, and calculated delivery fee.
+4. **Delivery selection modal**: city, selected pickup point / courier address, list of tariffs with prices and timelines.
+5. **Checkout modal**: full name, phone, email fields, delivery summary, **152-FZ consent checkbox (unchecked by default!)**, and links to the Offer and Delivery/Returns pages.
+6. **YooKassa payment page (test gateway)**: redirect displaying order description and amount.
+7. **Order status page after payment** (`/marketplace/orders/<id>/`): "Paid" status, items, total, delivery, and receipt notice.
+8. **Legal pages (4 screenshots):** `/marketplace/requisites/` (populated `Seller`), `/marketplace/offer/`, `/marketplace/privacy/`, `/marketplace/delivery-and-returns/`.
+9. **Additional (for Telegram / MAX channel):** bot start screen with the "Open Store" button and links to the Offer and Personal Data Policy, plus the catalog inside the Mini App.
+
+---
+
+## 5. Cross-Cutting Tasks for Stages 2–4
+
+- **Stage 2 (Demo DB / Admin DB UI / YooMoney Screenshots):**
+  - Add legal `Seller` creation (and linkage to `Product.legal_seller`) in `seed_demo_store` (with valid test details and zero secrets in git).
+  - Fix `purge_test_data`: add deletion of `OrderPayment`, `NpdIncomeRecord`, and reset their sequences.
+  - Add Mir / SBP logos and a YooKassa security line to the footer and/or checkout.
+  - Capture the 9+ screenshots from Section 4.3 and update the webhook path in `DEMO_STORE_PREPARATION.md`.
+- **Stage 3 (Multi-Country / Performance / Live UX):**
+  - Replace deprecated `BoxberryProvider` with `YandexDeliveryProvider`; resolve the live `5Post` API integration (or temporarily hide it from production config); add Russian Post and Ozon Delivery, plus Belarus (`BY`) support in `views.py` and `CdekProvider`.
+  - Add signed access tokens to `/marketplace/orders/<id>/` and `/api/orders/<id>/sync/` (eliminate IDOR).
+  - Fix `deploy/Dockerfile` (remove nonexistent `COPY packages`, properly install `marketbase`) and serve `/static/` and `/media/` (WhiteNoise or Caddy).
+  - Perform live device testing inside the actual Telegram and MAX clients (safe-area, keyboard, `BackButton`, `openLink`, dark theme).
+  - Switch the Telegram bot to webhooks in production (`set_webhook` + `X-Telegram-Bot-Api-Secret-Token`).
+  - Replace commented-out `artmarket/requirements.txt` with a version synchronized with `pyproject.toml`.
+- **Stage 4 (OpenSpec SDD / TDD):**
+  - Install Node.js/npm (or `@fission-ai/openspec`) and migrate legacy `artmarket/openspec/project.md` to modern `openspec/config.yaml`.
+  - Initialize `marketbase/openspec/` with baseline specs covering all contracts (`payments`, `delivery`, `messengers`, `notifications`, `django_app`).
+  - Add contract specs and tests for new providers and security scenarios (IDOR, CSP, rate limits).
