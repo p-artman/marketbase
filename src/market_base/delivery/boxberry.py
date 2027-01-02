@@ -18,7 +18,12 @@ from typing import Any
 import requests
 
 from market_base.core.types import Address, Parcel
-from market_base.delivery.protocol import DeliveryRate, Shipment, TrackingInfo
+from market_base.delivery.protocol import (
+    DeliveryRate,
+    DeliveryWebhookEvent,
+    Shipment,
+    TrackingInfo,
+)
 from market_base.delivery.schedule import DispatchSchedule
 
 logger = logging.getLogger(__name__)
@@ -203,6 +208,8 @@ FALLBACK_BOXBERRY_POINTS: dict[str, list[dict[str, Any]]] = {
 
 class BoxberryProvider:
     name = 'boxberry'
+    deprecated: bool = True
+    supported_countries: tuple[str, ...] = ('RU',)
 
     def __init__(
         self,
@@ -236,7 +243,14 @@ class BoxberryProvider:
             logger.debug('Boxberry request %s failed: %s', method, exc)
         return None
 
-    def autocomplete_cities(self, query: str = '') -> list[dict[str, Any]]:
+    def autocomplete_cities(
+        self,
+        query: str = '',
+        *,
+        country_code: str = 'RU',
+    ) -> list[dict[str, Any]]:
+        if (country_code or 'RU').strip().upper() != 'RU':
+            return []
         q = (query or '').strip().lower()
         if not q:
             return [dict(c) for c in FALLBACK_BOXBERRY_CITIES[:5]]
@@ -266,7 +280,14 @@ class BoxberryProvider:
             if q in c['city'].lower() or q in c.get('region', '').lower()
         ]
 
-    def get_pickup_points(self, city_code_or_name: str = '') -> list[dict[str, Any]]:
+    def get_pickup_points(
+        self,
+        city_code_or_name: str = '',
+        *,
+        country_code: str = 'RU',
+    ) -> list[dict[str, Any]]:
+        if (country_code or 'RU').strip().upper() != 'RU':
+            return []
         target = str(city_code_or_name or '').strip().lower()
         if not target:
             return []
@@ -376,8 +397,9 @@ class BoxberryProvider:
         recipient: Address,
         parcels: Sequence[Parcel],
         sender: Address | None = None,
+        items: Sequence[dict[str, Any]] | None = None,
     ) -> Shipment:
-        del recipient, parcels, sender
+        del recipient, parcels, sender, items
         tracking = f'BB{uuid.uuid4().hex[:10].upper()}'
         return Shipment(
             shipment_id=str(uuid.uuid4()),
@@ -387,10 +409,37 @@ class BoxberryProvider:
             meta={'order_ref': order_ref, 'rate_id': rate_id},
         )
 
+    def get_label(self, shipment_id: str) -> bytes:
+        raise NotImplementedError(
+            f'BoxberryProvider is deprecated; label generation for {shipment_id} is unavailable.'
+        )
+
+    def cancel_shipment(self, shipment_id: str) -> bool:
+        return bool(shipment_id)
+
     def track(self, tracking_number: str) -> TrackingInfo:
         return TrackingInfo(
             tracking_number=tracking_number,
             status='in_transit',
             description='Boxberry отправление в пути',
             events=[{'code': 'ACCEPTED'}, {'code': 'IN_TRANSIT'}],
+        )
+
+    def parse_webhook(
+        self,
+        payload: dict[str, Any],
+        headers: dict[str, str] | None = None,
+        raw_body: bytes | None = None,
+    ) -> DeliveryWebhookEvent:
+        del headers, raw_body
+        raw_status = str(payload.get('status') or 'unknown')
+        return DeliveryWebhookEvent(
+            provider=self.name,
+            event_id=str(payload.get('event_id') or uuid.uuid4().hex),
+            tracking_number=str(payload.get('tracking_number') or ''),
+            external_order_id=str(payload.get('order_id') or ''),
+            normalized_status=raw_status.lower(),
+            raw_status=raw_status,
+            occurred_at=str(payload.get('occurred_at') or ''),
+            raw=dict(payload),
         )

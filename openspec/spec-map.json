@@ -35,11 +35,16 @@
         "src/market_base/delivery/factory.py",
         "src/market_base/delivery/fake.py",
         "src/market_base/delivery/fivepost.py",
+        "src/market_base/delivery/ozon_delivery.py",
         "src/market_base/delivery/protocol.py",
+        "src/market_base/delivery/russian_post.py",
         "src/market_base/delivery/schedule.py"
       ],
       "test_files": [
         "tests/unit/test_delivery_unit.py",
+        "tests/unit/test_cdek_belarus_unit.py",
+        "tests/unit/test_russian_post_unit.py",
+        "tests/unit/test_ozon_delivery_unit.py",
         "tests/test_delivery.py"
       ]
     },
@@ -73,6 +78,7 @@
         "src/market_base/payments/fake.py",
         "src/market_base/payments/protocol.py",
         "src/market_base/payments/receipts.py",
+        "src/market_base/payments/robokassa.py",
         "src/market_base/payments/routing.py",
         "src/market_base/payments/splitting.py",
         "src/market_base/payments/yookassa.py",
@@ -81,6 +87,7 @@
       ],
       "test_files": [
         "tests/unit/test_payments_unit.py",
+        "tests/unit/test_robokassa_unit.py",
         "tests/unit/test_backend_payment_handler.py",
         "tests/test_payments.py",
         "tests/test_multi_seller_tax_yookassa.py"

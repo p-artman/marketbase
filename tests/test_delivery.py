@@ -211,15 +211,20 @@ def test_fivepost_provider():
 
 
 def test_delivery_factory_multi_provider():
-    assert 'cdek' in get_available_providers()
-    assert 'boxberry' in get_available_providers()
-    assert 'fivepost' in get_available_providers()
+    available = get_available_providers()
+    assert 'cdek' in available
+    assert 'russian_post' in available
+    assert 'ozon_delivery' in available
+    # Boxberry is deprecated and excluded from the active default list
+    assert 'boxberry' not in available
+    assert 'boxberry' in get_available_providers(include_deprecated=True)
 
     cdek = get_delivery_provider('cdek')
     assert isinstance(cdek, CdekProvider)
 
     bb = get_delivery_provider('boxberry')
     assert isinstance(bb, BoxberryProvider)
+    assert bb.deprecated is True
 
     fp = get_delivery_provider('fivepost')
     assert isinstance(fp, FivePostProvider)

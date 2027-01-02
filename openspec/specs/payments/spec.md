@@ -49,3 +49,20 @@ The package MUST construct deterministic idempotency keys via `build_idempotency
 - **GIVEN** a `YooMoneyPaymentHandler` injected with `FakePaymentProvider`
 - **WHEN** `create_payment()`, `get_payment_status()`, `process_webhook()`, and `create_test_payment()` run
 - **THEN** each MUST return the expected normalized dict or `(payment_id, confirmation_url)` tuple.
+
+### Requirement: Multi-Gateway Payment Registry and Parameterized Tax Mode
+`market_base.payments.factory` MUST register `yookassa`, `robokassa`, and `fake` concurrently with isolated per-instance `config` construction (`get_payment_provider(name, config=...)`). `YooKassaProvider` MUST parameterize `tax_mode` (`npd_manual | yookassa_checks | fz54`) and MUST NOT silently default to OSNO `tax_system_code=1`.
+
+#### Scenario: fz54 mode requires explicit tax_system_code
+- **GIVEN** `YooKassaProvider(tax_mode='fz54', tax_system_code=None)`
+- **WHEN** `create_payment()` is called without an explicit `tax_system_code`
+- **THEN** it MUST raise `ReceiptValidationError`.
+
+### Requirement: Robokassa SHA-256 Checkout, Robochecks SMZ and ResultURL Verification
+`RobokassaProvider` MUST generate payment URLs signed with `SHA-256` (`MerchantLogin:OutSum:InvId[:UrlEncodedReceipt]:Password#1[:Shp_...]`), build compact Robochecks SMZ JSON receipts, verify `ResultURL` `Password#2` signatures via `hmac.compare_digest` (with optional IP filtering), respond with `OK{InvId}` `text/plain`, and query `OpStateExt` XML for status sync.
+
+#### Scenario: Valid and forged ResultURL callbacks
+- **GIVEN** a `RobokassaProvider` configured with `hash_algo='sha256'`
+- **WHEN** `parse_webhook()` receives a valid `SignatureValue` vs a tampered one
+- **THEN** the valid callback MUST return `WebhookEvent(status='success', ack_body='OK{InvId}', ack_content_type='text/plain')`
+- **AND** the tampered callback MUST raise `WebhookVerificationError`.

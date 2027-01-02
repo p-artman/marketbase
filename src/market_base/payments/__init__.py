@@ -1,6 +1,10 @@
 from market_base.payments.factory import (
+    PAYMENT_PROVIDER_LABELS,
     clear_payment_provider_cache,
+    get_default_payment_provider_name,
+    get_enabled_payment_providers,
     get_payment_provider,
+    register_payment_provider,
     set_payment_provider,
 )
 from market_base.payments.fake import FakePaymentProvider
@@ -14,6 +18,7 @@ from market_base.payments.protocol import (
     ReceiptValidationError,
     RefundResult,
     SplitPaymentsDisabledError,
+    SplitTransfer,
     WebhookEvent,
     WebhookVerificationError,
     build_idempotency_key,
@@ -32,6 +37,10 @@ from market_base.payments.receipts import (
     ReceiptStrategy,
     get_receipt_strategy,
     validate_real_customer_contact,
+)
+from market_base.payments.robokassa import (
+    ROBOKASSA_WEBHOOK_IP_NETWORKS,
+    RobokassaProvider,
 )
 from market_base.payments.routing import (
     YOOKASSA_MAX_RECEIPTS_PER_PAYMENT,
@@ -52,9 +61,18 @@ from market_base.payments.splitting import (
     split_order_by_seller,
     update_order_status_from_parts,
 )
-from market_base.payments.yookassa import YOOKASSA_WEBHOOK_IP_NETWORKS, YooKassaProvider
+from market_base.payments.yookassa import (
+    VALID_TAX_MODES,
+    YOOKASSA_WEBHOOK_IP_NETWORKS,
+    YooKassaProvider,
+)
 
 __all__ = [
+    'PAYMENT_PROVIDER_LABELS',
+    'ROBOKASSA_WEBHOOK_IP_NETWORKS',
+    'VALID_TAX_MODES',
+    'YOOKASSA_MAX_RECEIPTS_PER_PAYMENT',
+    'YOOKASSA_WEBHOOK_IP_NETWORKS',
     'FakePaymentProvider',
     'Fz54ReceiptStrategy',
     'ManualNpdRegistrar',
@@ -80,23 +98,26 @@ __all__ = [
     'ReceiptStrategy',
     'ReceiptValidationError',
     'RefundResult',
+    'RobokassaProvider',
     'SeparatePaymentsRouting',
     'ShippingAllocationRule',
     'SplitPaymentsDisabledError',
     'SplitPaymentsRouting',
+    'SplitTransfer',
     'WebhookEvent',
     'WebhookVerificationError',
-    'YOOKASSA_MAX_RECEIPTS_PER_PAYMENT',
-    'YOOKASSA_WEBHOOK_IP_NETWORKS',
     'YooKassaProvider',
     'build_idempotency_key',
     'cancel_order_part',
     'clear_payment_provider_cache',
     'compute_order_status_from_parts',
+    'get_default_payment_provider_name',
+    'get_enabled_payment_providers',
     'get_payment_provider',
     'get_payment_routing',
     'get_receipt_strategy',
     'refund_order_part',
+    'register_payment_provider',
     'set_payment_provider',
     'split_order_by_seller',
     'update_order_status_from_parts',

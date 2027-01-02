@@ -6,12 +6,12 @@ Defines universal value objects (`Money`, `Address`, `Parcel`), Russian tax regi
 ## Requirements
 
 ### Requirement: Universal Core Value Objects
-The library SHALL provide immutable dataclasses `Money`, `Address`, and `Parcel` with deterministic single-line address formatting.
+The library SHALL provide immutable dataclasses `Money`, `Address` (with `country_code`, `pvz_code`, `is_pvz`), and `Parcel` (with `declared_value`, `is_fragile`) with deterministic single-line address formatting.
 
 #### Scenario: Formatting shipping address cleanly
-- **GIVEN** an `Address` with city, street line, and postal code (plus optional empty components)
+- **GIVEN** an `Address` with city, street line, postal code, `country_code='BY'`, `pvz_code='MINSK1'`, and `is_pvz=True`
 - **WHEN** `Address.as_single_line()` is called
-- **THEN** it MUST join only non-empty components with `, ` in canonical order.
+- **THEN** it MUST join only non-empty components with `, ` in canonical order and normalize `Parcel.declared_value` to `Decimal`.
 
 ### Requirement: Russian Tax Regimes and 2027 YooKassa VAT Codes
 The library MUST enumerate `TaxRegime`, `SellerType`, `BuyerType`, `PaymentSubjectType`, and `VatRate`, mapping regimes to YooKassa `tax_system_code` (with `None` for NPD) and VAT rates to codes `1..12` including `22` (`11`) and `22/122` (`12`) effective for 2027.

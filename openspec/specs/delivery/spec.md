@@ -41,3 +41,35 @@ The package MUST define `DeliveryRate`, `Shipment`, `TrackingInfo`, and runtime-
 - **GIVEN** a Mon-Fri `DispatchSchedule` with 1-day preparation buffer
 - **WHEN** `calculate_timeline()` is called for a Saturday order
 - **THEN** the dispatch date MUST fall on the next working day and `apply_to_rate()` MUST attach the computed timeline.
+
+### Requirement: Dynamic Delivery Registry and Deprecated Boxberry Exclusion
+`market_base.delivery.factory` MUST expose `get_enabled_delivery_providers()`, `register_delivery_provider()`, and `get_available_providers()` excluding deprecated `boxberry` by default (`DEFAULT_ENABLED_DELIVERY_PROVIDERS = ('cdek', 'russian_post', 'ozon_delivery')`) and filtering by `country_code`.
+
+#### Scenario: Country filter excludes RF-only carriers for Belarus
+- **GIVEN** `ENABLED_DELIVERY_PROVIDERS='cdek,russian_post,ozon_delivery'`
+- **WHEN** `get_enabled_delivery_providers(country_code='BY')` is called
+- **THEN** it MUST return `['cdek', 'russian_post']` and exclude `ozon_delivery` and `boxberry`.
+
+### Requirement: Belarus CDEK Routing and Extended Carrier Lifecycle
+`CdekProvider` MUST forward `country_code` (`RU`/`BY`) across `autocomplete_cities`, `get_pickup_points`, `calculate_rates`, and `create_shipment` (with `delivery_point`, `INSURANCE`, and `FRAGILE_CARGO` services), and implement `get_label`, `cancel_shipment`, and `parse_webhook`.
+
+#### Scenario: Belarus pickup point lookup skips RU-only pvzlist
+- **GIVEN** a `CdekProvider` called with `country_code='BY'`
+- **WHEN** `get_pickup_points('9220', country_code='BY')` is invoked
+- **THEN** it MUST query `/v2/deliverypoints` with `country_code='BY'` and return points tagged with `country_code='BY'`.
+
+### Requirement: Russian Post Otpravka and Public Tariff Fallback
+`RussianPostProvider` MUST support `RU` and `BY` (ISO numeric `112`), prefer `otpravka-api.pochta.ru` (`POST /1.0/tariff`) when credentials are set, fall back to `tariff.pochta.ru/v2/calculate/tariff/delivery`, pass declared value and fragile flags, create backlog shipments with SHPI barcode, download `f7pdf`/`f103pdf` forms, and normalize tracking/webhooks.
+
+#### Scenario: Public tariff fallback calculates Belarus small packet
+- **GIVEN** a `RussianPostProvider` without Otpravka credentials
+- **WHEN** `calculate_rates()` is called for `country_code='BY'` with `is_fragile=True`
+- **THEN** it MUST call `tariff.pochta.ru` with `country=112` and `service=4` and convert kopecks to `Decimal` rubles.
+
+### Requirement: Ozon Delivery for Business PVZ-Only Enforcement
+`OzonDeliveryProvider` MUST support `RU` only, cache OAuth 2.0 `client_credentials` tokens with single 401 retry, verify pickup point availability via `/v1/delivery-point/check-availability`, and reject door delivery or shipment creation without `pvz_code` when `has_ozon_account=False`.
+
+#### Scenario: Door quote without Ozon account is excluded
+- **GIVEN** an `OzonDeliveryProvider` with OAuth credentials
+- **WHEN** `calculate_rates()` is called with `delivery_type='door'` and `has_ozon_account=False`
+- **THEN** it MUST return an empty list and `create_shipment()` without `pvz_code` MUST raise `OzonDeliveryError`.
