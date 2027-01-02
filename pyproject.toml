@@ -1,7 +1,7 @@
 [project]
 name = "marketbase"
 version = "0.1.0"
-description = "Core architecture and provider abstractions for omnichannel marketplace platforms"
+description = "Base Store Layer (BSL) — core architecture and provider abstractions for omnichannel marketplace platforms"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [

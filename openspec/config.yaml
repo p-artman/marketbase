@@ -1,14 +1,15 @@
 schema: spec-driven
 
 context: |
-  marketbase is the reusable Python 3.12+ / Django 6.x core library powering omnichannel
-  marketplace platforms (Web, Telegram Mini App, MAX Messenger).
+  marketbase — Base Store Layer (BSL) — is the reusable Python 3.12+ / Django 6.x core library
+  powering omnichannel marketplace platforms (Web, Telegram Mini App, MAX Messenger).
 
   Architecture invariants:
   - Canonical modules live under src/market_base/ (core, delivery, payments, messengers,
     notifications, backend, django_app).
-  - Backwards-compatible shims under src/bsl_core, src/bsl_delivery, src/bsl_messengers,
-    src/bsl_notifications, and src/bsl_payments re-export canonical symbols without logic drift.
+  - Backwards-compatible Base Store Layer (BSL) shims under src/bsl_core, src/bsl_delivery,
+    src/bsl_messengers, src/bsl_notifications, and src/bsl_payments re-export canonical
+    market_base.* symbols without logic drift.
   - Database management engine and superuser Admin DB UI live in django_app/db_tools.py
     and django_app/db_admin.py.
 

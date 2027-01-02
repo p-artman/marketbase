@@ -1,10 +1,20 @@
-# MarketBase (`marketbase`)
+# MarketBase — Base Store Layer (BSL)
 
-> **Core framework, provider abstractions, and backend engine for omnichannel marketplace platforms**
+> **Base Store Layer (BSL): core framework, provider abstractions, and backend engine for omnichannel marketplace platforms**
 
-`marketbase` is an extensible foundation library for building custom online stores and marketplace bots (Web, Telegram Mini Apps, MAX Messenger). It provides multi-seller order splitting, Russian tax regime & receipt strategies (422-FZ NPD without 54-FZ + My Tax income tracking; 54-FZ for IE/LLC with up-to-date 2027 VAT rates), YooKassa payment provider & routing, CDEK / Boxberry / 5Post delivery adapters, reusable Django abstract models, and notification services.
+`marketbase` is an extensible foundation library for building custom online stores and marketplace bots (Web, Telegram Mini Apps, MAX Messenger). It provides multi-seller order splitting, Russian tax regime & receipt strategies (422-FZ NPD without 54-FZ + My Tax income tracking; 54-FZ for IE/LLC with up-to-date 2027 VAT rates), YooKassa payment provider & routing, CDEK / Boxberry / 5Post delivery adapters, reusable Django abstract models, and notification services. The `bsl_*` compatibility shim packages (`bsl_core`, `bsl_delivery`, `bsl_messengers`, `bsl_notifications`, `bsl_payments`) stand for **Base Store Layer** and re-export canonical `market_base.*` modules for backwards compatibility.
 
 > **Важное руководство перед боевым запуском:** см. [docs/legal-and-yookassa-guide.md](docs/legal-and-yookassa-guide.md) — пошаговое подключение боевой ЮKassa и чеков самозанятого («Мой налог»), обзор требований законодательства РФ (54-ФЗ, 422-ФЗ, 152-ФЗ, ЗоЗПП, ПП РФ № 2463, 38-ФЗ) и подробный аудит готовности каналов **Сайт / MAX / Telegram**.
+
+---
+
+## What is BSL actually?
+
+- **Base Store Layer** *(основное официальное значение — базовый слой онлайн-магазина)*
+- **Busy Seller Lab** *(для занятых продавцов и мастеров, которым нужен готовый инструмент без рутины)*
+- **Base Shop Library** *(переиспользуемая библиотека-конструктор для витрин)*
+- **Business Store Launchpad** *(стартовая площадка для быстрого запуска магазина на сайте и в мессенджерах)*
+- **Boutique Seller Lab** *(для авторских и камерных магазинов вроде ArtMarket)*
 
 ---
 
@@ -32,7 +42,7 @@
 - **`market_base.django_app`**:
   - Abstract models: `AbstractSeller`, `AbstractWarehouse`, `AbstractCategory`, `AbstractProduct`, `AbstractOrder`, `AbstractOrderItem`, `AbstractOrderPayment` (`AbstractSellerSubOrder`), `AbstractNpdIncomeRecord`, `AbstractMessengerCart`
   - `BaseCart`, Base ModelAdmin classes (`BaseSellerAdmin`, `BaseProductAdmin`, `BaseOrderAdmin`, `BaseOrderPaymentInline`, `BaseNpdIncomeRecordAdmin`, etc.), reusable views
-- **Backwards-compatible adapters**: `src/bsl_core/`, `src/bsl_payments/`, `src/bsl_delivery/`, `src/bsl_messengers/`, `src/bsl_notifications/`
+- **Backwards-compatible Base Store Layer (BSL) shims**: `src/bsl_core/`, `src/bsl_payments/`, `src/bsl_delivery/`, `src/bsl_messengers/`, `src/bsl_notifications/` (thin re-exports of `market_base.*`)
 
 ---
 

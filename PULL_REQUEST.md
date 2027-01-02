@@ -90,3 +90,8 @@
 ## Документальная синхронизация Этапа 3C (`2027-01-01`)
 
 - Обновлены ссылки на путь пакета `artmarket` (`src/bsl_tbot/` → `src/artmarket/`) в `docs/database-management-and-migration-guide.md`, `docs/legal-and-yookassa-guide.md` и `docs/release-readiness-audit.md`. Совместимые шимы `marketbase/src/bsl_*` не затрагивались.
+
+## Документация Base Store Layer (BSL) — Этап 3D (`2027-01-01`)
+
+- Зафиксировано официальное название **MarketBase — Base Store Layer (BSL)** и пояснение шимов `bsl_*` (`bsl_core`, `bsl_delivery`, `bsl_messengers`, `bsl_notifications`, `bsl_payments`) в `README.md` (включая раздел **`What is BSL actually?`** со всеми 5 вариантами расшифровки), `pyproject.toml`, `openspec/config.yaml`, `openspec/specs/compat-shims/spec.md` и `AGENTS.md`.
+- Код в `marketbase/src/` не затрагивался.

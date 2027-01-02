@@ -1,6 +1,6 @@
-# AGENTS.md — ПРАВИЛА И СТАНДАРТЫ ДЛЯ AI-АГЕНТОВ (MARKETBASE)
+# AGENTS.md — ПРАВИЛА И СТАНДАРТЫ ДЛЯ AI-АГЕНТОВ (MARKETBASE — BASE STORE LAYER / BSL)
 
-> **СТАТУС:** Обязательный регламент для всех AI-агентов и разработчиков библиотеки `marketbase`.
+> **СТАТУС:** Обязательный регламент для всех AI-агентов и разработчиков библиотеки `marketbase` (**Base Store Layer / BSL**).
 > Репозиторий представляет собой переиспользуемую базовую библиотеку маркетплейса: DTO, абстрактные модели Django, сервис-провайдеры оплат (ЮKassa 54-ФЗ), доставки (СДЭК API v2), мессенджеров (Telegram, MAX Messenger) и уведомлений.
 
 ---
@@ -9,7 +9,7 @@
 
 1. **Изолированность ядра:**
    - Код ядра библиотеки находится в `src/market_base/`.
-   - Внешние адаптеры обратной совместимости — в `src/bsl_core/`, `src/bsl_delivery/`, `src/bsl_messengers/`, `src/bsl_payments/`, `src/bsl_notifications/`.
+   - Внешние адаптеры обратной совместимости **Base Store Layer (BSL)** — в `src/bsl_core/`, `src/bsl_delivery/`, `src/bsl_messengers/`, `src/bsl_payments/`, `src/bsl_notifications/` (тонкие реэкспорты `market_base.*`).
    - Тесты находятся в `tests/`. Примеры — в `examples/`.
 2. **Безопасность:**
    - Никаких секретов, токенов и ключей в коде и репозитории.
