@@ -171,6 +171,37 @@
     font-size: 13px;
     padding: 4px 0;
   }
+  .mb-theme-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+  .mb-theme-card {
+    border: 1px solid var(--border-color, #cbd5e1);
+    border-radius: 10px;
+    padding: 14px;
+    background: var(--body-bg, #ffffff);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .mb-theme-card.is-selected {
+    border-color: #7c3aed;
+    box-shadow: 0 0 0 1px #7c3aed inset;
+  }
+  .mb-swatch-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .mb-swatch-dot {
+    width: 20px;
+    height: 20px;
+    border-radius: 999px;
+    border: 1px solid rgba(15, 23, 42, 0.2);
+    display: inline-block;
+  }
 </style>
 {% endblock %}
 
@@ -180,6 +211,7 @@
 
   <div class="mb-svc-nav" style="align-items: center;">
     <span style="font-size: 12px; font-weight: 700; color: #64748b; margin-right: 4px;">Быстрый переход к разделу:</span>
+    <a href="#section-storefront-theme" class="mb-badge mb-badge-muted" style="text-decoration: none;">Темы витрины</a>
     {% for sec in sections_vm %}
       <a href="#section-{{ sec.spec.key }}" class="mb-badge mb-badge-muted" style="text-decoration: none;">{{ sec.spec.title }}</a>
     {% endfor %}
@@ -302,6 +334,78 @@
         </button>
       </form>
     </div>
+  </div>
+
+  <!-- 2.5. Оформление витрины (темы сайта и Mini App) -->
+  <div class="mb-svc-card" id="section-storefront-theme">
+    <h2>
+      <span>Оформление витрины: темы сайта и Mini App</span>
+      <span class="mb-badge mb-badge-ok">Сайт: {{ active_web_theme }}</span>
+    </h2>
+    <p class="mb-svc-desc">
+      Выберите активную тему для сайта (<code>STOREFRONT_THEME</code>) и при необходимости отдельную тему для
+      Telegram / MAX Mini Apps (<code>MINIAPP_THEME</code>). Тема <code>classic</code> сохраняет исходный дизайн для мгновенного отката.
+    </p>
+
+    <div class="mb-theme-grid">
+      {% for card in storefront_theme_cards %}
+      <div class="mb-theme-card {% if active_web_theme == card.slug %}is-selected{% endif %}">
+        <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;">
+          <strong style="font-size: 14px;">{{ card.name }}</strong>
+          {% if active_web_theme == card.slug %}
+            <span class="mb-badge mb-badge-ok">Активна (сайт)</span>
+          {% elif active_miniapp_theme == card.slug %}
+            <span class="mb-badge mb-badge-warn">Активна (Mini App)</span>
+          {% else %}
+            <span class="mb-badge mb-badge-muted">{{ card.slug }}</span>
+          {% endif %}
+        </div>
+        <div class="mb-swatch-row" aria-label="Палитра темы {{ card.name }}">
+          {% for color in card.swatches %}
+            <span class="mb-swatch-dot" style="background: {{ color }};" title="{{ color }}"></span>
+          {% endfor %}
+        </div>
+        <p style="margin: 0; font-size: 12.5px; opacity: 0.85; line-height: 1.45;">{{ card.description }}</p>
+        <div class="mb-actions" style="margin-top: auto;">
+          <a href="{{ card.web_preview_url }}" target="_blank" rel="noopener" class="mb-btn mb-btn-secondary" style="padding: 5px 10px; font-size: 12px;">
+            Предпросмотр сайта ↗
+          </a>
+          <a href="{{ card.miniapp_preview_url }}" target="_blank" rel="noopener" class="mb-btn mb-btn-secondary" style="padding: 5px 10px; font-size: 12px;">
+            Mini App (MAX) ↗
+          </a>
+          <a href="{{ card.telegram_preview_url }}" target="_blank" rel="noopener" class="mb-btn mb-btn-secondary" style="padding: 5px 10px; font-size: 12px;">
+            Telegram ↗
+          </a>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="save_storefront_theme">
+      <div class="mb-svc-grid">
+        <div class="mb-svc-field">
+          <label for="id_theme_storefront">Тема сайта (STOREFRONT_THEME)</label>
+          <select id="id_theme_storefront" name="cfg__STOREFRONT_THEME">
+            {% for opt_val, opt_label in theme_choices %}
+              <option value="{{ opt_val }}" {% if active_web_theme == opt_val %}selected{% endif %}>{{ opt_label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="mb-svc-field">
+          <label for="id_theme_miniapp">Тема Mini App (MINIAPP_THEME)</label>
+          <select id="id_theme_miniapp" name="cfg__MINIAPP_THEME">
+            {% for opt_val, opt_label in miniapp_theme_choices %}
+              <option value="{{ opt_val }}" {% if active_miniapp_theme == opt_val %}selected{% endif %}>{{ opt_label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+      <div class="mb-actions">
+        <button type="submit" class="mb-btn">Сохранить тему витрины</button>
+      </div>
+    </form>
   </div>
 
   <!-- 3. Секции настроек с индивидуальными проверками -->

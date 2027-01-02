@@ -73,3 +73,11 @@ Defines the reusable database inspection, URL masking, connection testing, porta
 - **GIVEN** `run_setup_assistant.py` invoked with `--check-only` or against an already-listening target port
 - **WHEN** `main()` executes
 - **THEN** `--check-only` MUST skip migrations, directory creation, prompts, and server launch; an already-running port MUST print a friendly message, open the browser unless `--no-browser`, and return exit code `0`.
+
+### Requirement: Admin Storefront Theme Selector and Live Preview Links
+`service_tools.py` MUST manage `STOREFRONT_THEME` and `MINIAPP_THEME` inside the existing `general` section (preserving `len(SERVICE_SECTIONS) == 12`) and validate slugs against `default_theme_registry` via `validate_theme_config_updates()`. `/admin/service-setup/` MUST render `#section-storefront-theme` with palette swatches, live Web/MAX/Telegram preview links, and CSRF-protected `action=save_storefront_theme`. `/admin/seller-wizard/` MUST display the active storefront theme card with preview links and a shortcut to `#section-storefront-theme`.
+
+#### Scenario: Superuser saves valid theme pair and invalid slug is rejected
+- **GIVEN** an authenticated superuser on `/admin/service-setup/`
+- **WHEN** `action=save_storefront_theme` posts `soul_editorial` + `classic` and later posts `invalid_theme`
+- **THEN** the valid selection MUST persist to `.env` while the invalid slug MUST be rejected with a clear error message and preserve the previous setting.

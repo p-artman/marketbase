@@ -289,6 +289,36 @@
     text-align: left;
     border-bottom: 1px solid #e2e8f0;
   }
+  .mb-wiz-theme-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 12px;
+  }
+  .mb-wiz-theme-card {
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 13px 14px;
+    background: #f8fafc;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+  .mb-wiz-theme-card.is-active {
+    border-color: #7c3aed;
+    background: #faf5ff;
+  }
+  .mb-wiz-swatches {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .mb-wiz-swatch {
+    width: 18px;
+    height: 18px;
+    border-radius: 999px;
+    border: 1px solid rgba(15, 23, 42, 0.18);
+    display: inline-block;
+  }
 </style>
 {% endblock %}
 
@@ -492,6 +522,43 @@
         {% endif %}
       </div>
       {% endfor %}
+    </div>
+  </div>
+
+  <!-- Storefront Theme Quick Switch & Preview -->
+  <div class="mb-wiz-card">
+    <h3>
+      <span>Тема оформления витрины</span>
+      <span class="mb-badge mb-badge-violet">
+        Сайт: {{ active_web_theme_obj.name }} · Mini App: {% if active_miniapp_theme %}{{ active_miniapp_theme_obj.name }}{% else %}как на сайте{% endif %}
+      </span>
+    </h3>
+    <div class="mb-wiz-theme-grid">
+      {% for card in storefront_theme_cards %}
+      <div class="mb-wiz-theme-card {% if active_web_theme == card.slug %}is-active{% endif %}">
+        <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;">
+          <strong style="font-size: 13.5px; color: #1e1b4b;">{{ card.name }}</strong>
+          {% if active_web_theme == card.slug %}
+            <span class="mb-badge mb-badge-ok">Активна</span>
+          {% else %}
+            <span class="mb-badge mb-badge-muted">{{ card.slug }}</span>
+          {% endif %}
+        </div>
+        <div class="mb-wiz-swatches">
+          {% for color in card.swatches %}
+            <span class="mb-wiz-swatch" style="background: {{ color }};" title="{{ color }}"></span>
+          {% endfor %}
+        </div>
+        <p style="margin: 0; font-size: 12px; color: #475569; line-height: 1.4;">{{ card.description }}</p>
+        <div class="mb-actions">
+          <a href="{{ card.web_preview_url }}" target="_blank" rel="noopener" class="mb-btn mb-btn-secondary mb-btn-sm">Сайт ↗</a>
+          <a href="{{ card.miniapp_preview_url }}" target="_blank" rel="noopener" class="mb-btn mb-btn-secondary mb-btn-sm">Mini App ↗</a>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    <div class="mb-actions" style="margin-top: 12px;">
+      <a href="{{ admin_links.service_setup }}#section-storefront-theme" class="mb-btn mb-btn-sm">Сменить тему в настройках →</a>
     </div>
   </div>
 

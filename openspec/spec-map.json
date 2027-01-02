@@ -138,11 +138,13 @@
         "src/market_base/django_app/cart.py",
         "src/market_base/django_app/middleware.py",
         "src/market_base/django_app/models.py",
+        "src/market_base/django_app/themes.py",
         "src/market_base/django_app/urls.py",
         "src/market_base/django_app/views.py"
       ],
       "test_files": [
         "tests/unit/test_django_app_unit.py",
+        "tests/unit/test_themes_unit.py",
         "tests/unit/test_phase2_models_and_tg_payments_unit.py",
         "tests/test_release_readiness_stage1.py",
         "tests/test_security_and_perf_stage3a.py"

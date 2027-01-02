@@ -24,7 +24,15 @@ from market_base.django_app.seller_wizard import (
     remove_safe_demo_records,
     seed_safe_demo_records,
 )
-from market_base.django_app.service_tools import resolve_env_file_path
+from market_base.django_app.service_tools import (
+    read_effective_service_config,
+    resolve_env_file_path,
+)
+from market_base.django_app.themes import (
+    DEFAULT_THEME_SLUG,
+    default_theme_registry,
+    normalize_theme_slug,
+)
 
 SELLER_WIZARD_URL_NAME = 'market_base_seller_wizard'
 
@@ -121,6 +129,21 @@ def make_seller_wizard_view(
             backup_dir=backup_dir,
             storefront_url=storefront_url,
         )
+        resolved_env = resolve_env_file_path(os.getenv('MARKETBASE_ENV_FILE') or env_file_path)
+        svc_config = read_effective_service_config(resolved_env)
+        active_web_theme = normalize_theme_slug(svc_config.get('STOREFRONT_THEME')) or DEFAULT_THEME_SLUG
+        if not default_theme_registry.has(active_web_theme):
+            active_web_theme = DEFAULT_THEME_SLUG
+        active_miniapp_theme = normalize_theme_slug(svc_config.get('MINIAPP_THEME'))
+        if active_miniapp_theme and not default_theme_registry.has(active_miniapp_theme):
+            active_miniapp_theme = ''
+        storefront_theme_cards = default_theme_registry.build_preview_cards(
+            storefront_url or '/marketplace/'
+        )
+        active_web_theme_obj = default_theme_registry.get(active_web_theme)
+        active_miniapp_theme_obj = (
+            default_theme_registry.get(active_miniapp_theme) if active_miniapp_theme else active_web_theme_obj
+        )
         links = shell_ctx['tools_admin_links']
         readiness = shell_ctx['tools_readiness']
         title = (
@@ -141,6 +164,11 @@ def make_seller_wizard_view(
             'demo_walkthrough_steps': build_demo_walkthrough_steps(links),
             'demo_action_result': demo_action_result,
             'admin_links': links,
+            'storefront_theme_cards': storefront_theme_cards,
+            'active_web_theme': active_web_theme,
+            'active_miniapp_theme': active_miniapp_theme,
+            'active_web_theme_obj': active_web_theme_obj,
+            'active_miniapp_theme_obj': active_miniapp_theme_obj,
         }
         return render(request, 'admin/market_base/seller_wizard.html', context)
 

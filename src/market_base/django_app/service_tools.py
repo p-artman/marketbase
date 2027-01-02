@@ -31,6 +31,11 @@ from market_base.delivery.yandex_delivery import (
     YANDEX_DELIVERY_TEST_BASE_URL,
 )
 from market_base.django_app.db_tools import inspect_database, parse_and_mask_database_url
+from market_base.django_app.themes import (
+    DEFAULT_THEME_SLUG,
+    default_theme_registry,
+    normalize_theme_slug,
+)
 from market_base.messengers.max_ssl import ssl_verify_arg
 from market_base.payments.prodamus import ProdamusProvider
 from market_base.payments.robokassa import RobokassaProvider
@@ -168,6 +173,22 @@ SERVICE_SECTIONS: tuple[ServiceSectionSpec, ...] = (
                 field_type='secret',
                 placeholder='postgresql://user:pass@host:5432/dbname',
                 help_text='Подключение к БД. В UI отображается только в маскированном виде.',
+            ),
+            ConfigFieldSpec(
+                key='STOREFRONT_THEME',
+                label='STOREFRONT_THEME (тема оформления сайта)',
+                field_type='select',
+                default=DEFAULT_THEME_SLUG,
+                options=default_theme_registry.choices(),
+                help_text='Тема оформления веб-витрины. По умолчанию classic для безопасного отката.',
+            ),
+            ConfigFieldSpec(
+                key='MINIAPP_THEME',
+                label='MINIAPP_THEME (тема Telegram / MAX Mini App)',
+                field_type='select',
+                default='',
+                options=default_theme_registry.choices(include_inherit_option=True),
+                help_text='Необязательное переопределение темы для мини-приложений. Пусто — как на сайте.',
             ),
         ),
     ),
@@ -679,6 +700,24 @@ def _chmod_private(path: Path) -> None:
         pass
 
 
+def validate_theme_config_updates(updates: Mapping[str, Any]) -> None:
+    """Validate STOREFRONT_THEME and MINIAPP_THEME updates against the theme registry."""
+    if 'STOREFRONT_THEME' in updates:
+        raw_web = normalize_theme_slug(updates.get('STOREFRONT_THEME'))
+        if raw_web and not default_theme_registry.has(raw_web):
+            allowed = ', '.join(t.slug for t in default_theme_registry.list_themes())
+            raise ServiceToolsError(
+                f'Неизвестная тема витрины {raw_web!r}. Допустимые значения: {allowed}.'
+            )
+    if 'MINIAPP_THEME' in updates:
+        raw_mini = normalize_theme_slug(updates.get('MINIAPP_THEME'))
+        if raw_mini and not default_theme_registry.has(raw_mini):
+            allowed = ', '.join(t.slug for t in default_theme_registry.list_themes())
+            raise ServiceToolsError(
+                f'Неизвестная тема Mini App {raw_mini!r}. Допустимые значения: пусто или {allowed}.'
+            )
+
+
 def save_service_config(
     env_path: Path,
     updates: Mapping[str, str],
@@ -690,6 +729,10 @@ def save_service_config(
     """Atomically update managed keys in `.env`, preserving comments and never wiping blank secrets."""
     clear_set = {str(k).strip() for k in clear_keys if str(k).strip() in ALL_FIELDS_BY_KEY}
     to_set: dict[str, str] = {}
+
+    validate_theme_config_updates(
+        {k: v for k, v in updates.items() if str(k).strip() not in clear_set}
+    )
 
     for raw_key, raw_val in updates.items():
         key = str(raw_key).strip()
@@ -705,6 +748,10 @@ def save_service_config(
         if spec.field_type == 'secret' and val == '':
             # Never wipe an existing secret when a password input is submitted blank.
             continue
+        if key in ('STOREFRONT_THEME', 'MINIAPP_THEME'):
+            val = normalize_theme_slug(val)
+            if key == 'STOREFRONT_THEME' and not val:
+                val = DEFAULT_THEME_SLUG
         to_set[key] = val
 
     for key in clear_set:
@@ -758,11 +805,21 @@ def save_service_config(
         raise
 
     if apply_to_environ:
+        from django.conf import settings as django_settings
+
         for key, val in to_set.items():
             if key in clear_set:
                 os.environ.pop(key, None)
+                if key in ('STOREFRONT_THEME', 'MINIAPP_THEME') and django_settings.configured:
+                    setattr(
+                        django_settings,
+                        key,
+                        DEFAULT_THEME_SLUG if key == 'STOREFRONT_THEME' else '',
+                    )
             else:
                 os.environ[key] = val
+                if key in ('STOREFRONT_THEME', 'MINIAPP_THEME') and django_settings.configured:
+                    setattr(django_settings, key, val)
 
     return {
         'env_path': str(env_path),

@@ -68,3 +68,16 @@ Defines reusable Django abstract models (including `AbstractOrder.access_token` 
 - **GIVEN** a `SellerPaymentAccount(provider='tbank', merchant_id='TermFromAccount', secret_ref='env://TBANK_TEST_ACCT_PW')`
 - **WHEN** `build_provider_config()` executes with `TBANK_TEST_ACCT_PW` set
 - **THEN** it MUST return `{'terminal_key': 'TermFromAccount', 'password': ..., ...}` without storing plaintext secrets.
+
+### Requirement: Pluggable Storefront Theme Engine and Channel Resolution
+`market_base.django_app.themes` MUST provide `ThemeDefinition`, `ThemeRegistry`, built-in `classic` (default fallback) and `soul_editorial` («Тёплая галерея (SOUL)») themes, `detect_storefront_channel()`, `resolve_storefront_theme()`, `resolve_theme_template()`, and the `storefront_theme()` context processor with zero DB queries and zero session writes. `MINIAPP_THEME` MUST inherit `STOREFRONT_THEME` when empty and override Telegram/MAX channels independently when configured. Live preview via `?theme=<slug>` MUST validate against the registry and safely ignore unknown or malformed slugs.
+
+#### Scenario: Unknown or malformed preview slugs safely fall back
+- **GIVEN** `STOREFRONT_THEME='classic'` and a request to `/marketplace/?theme=../../etc/passwd`
+- **WHEN** `resolve_storefront_theme()` runs
+- **THEN** it MUST return `theme.slug == 'classic'` with `is_preview is False` and zero raised errors.
+
+#### Scenario: Independent Mini App theme override
+- **GIVEN** `STOREFRONT_THEME='soul_editorial'` and `MINIAPP_THEME='classic'`
+- **WHEN** requests arrive on `/marketplace/`, `/marketplace/max/`, and `/marketplace/?channel=telegram`
+- **THEN** Web MUST resolve `'soul_editorial'` while MAX and Telegram MUST resolve `'classic'`.
