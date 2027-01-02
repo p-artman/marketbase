@@ -150,3 +150,60 @@ def test_dispatch_schedule_weekend_shift_and_apply_to_rate():
     assert updated.min_days == 5
     assert updated.max_days == 7
     assert updated.meta['dispatch_date'] == '2027-01-04'
+
+
+def test_cdek_nalchik_lookup_live_and_offline_fallback():
+    provider = CdekProvider(client_id='cid', client_secret='sec', base_url='https://api.cdek.ru/v2/', from_city_code=1081)
+    provider.clear_cache()
+
+    # 1. Offline / unreachable API -> deterministic Nalchik city & PVZ fallback (never cached)
+    with patch.object(provider._session, 'post', side_effect=RuntimeError('offline')):
+        cities_raw = provider.autocomplete_cities('Нальчик')
+        cities_prefix = provider.autocomplete_cities('г. НАЛЬЧИК  ')
+        assert any(c['city'] == 'Нальчик' and c['code'] == 1081 for c in cities_raw)
+        assert any(c['city'] == 'Нальчик' and c['code'] == 1081 for c in cities_prefix)
+        assert provider.find_city_code('г. Нальчик') == 1081
+
+        pts_name = provider.get_pickup_points('Нальчик')
+        pts_prefixed = provider.get_pickup_points('  г. НАЛЬЧИК  ')
+        pts_code = provider.get_pickup_points('1081')
+        assert len(pts_name) >= 3
+        assert any(p['code'] == 'NLCH9' for p in pts_name)
+        assert all(p['provider'] == 'cdek' and p['city_code'] == 1081 and p['postal_code'] for p in pts_name)
+        assert all(isinstance(p['lat'], float) and isinstance(p['lon'], float) for p in pts_name)
+        assert len(pts_prefixed) == len(pts_name)
+        assert len(pts_code) == len(pts_name)
+
+    # 2. Live API v2 receives valid 'city_code' (never invalid 'city') and falls back cleanly when sandbox returns []
+    provider.clear_cache()
+    captured_params: list[tuple[str, dict | None]] = []
+    tok = MagicMock(ok=True, status_code=200, content=b'{"access_token":"t","expires_in":3600}')
+    tok.json.return_value = {'access_token': 't', 'expires_in': 3600}
+
+    def empty_pvz_request(method, url, **kwargs):
+        captured_params.append((url, kwargs.get('params')))
+        r = MagicMock(ok=True, status_code=200, content=b'[]')
+        if 'location/suggest/cities' in url:
+            r.json.return_value = [{'code': 1081, 'full_name': 'Нальчик, Кабардино-Балкарская Респ., Россия', 'postal_code': '360000'}]
+        else:
+            r.json.return_value = []
+        return r
+
+    legacy_empty = MagicMock(ok=True, status_code=200, content=b'{}')
+    legacy_empty.json.return_value = {'pvz': []}
+    with (
+        patch.object(provider._session, 'post', return_value=tok),
+        patch.object(provider._session, 'request', side_effect=empty_pvz_request),
+        patch.object(provider._session, 'get', return_value=legacy_empty),
+    ):
+        pts_fallback = provider.get_pickup_points('Нальчик')
+    assert any(p['code'] == 'NLCH9' for p in pts_fallback)
+    dp_calls = [p for u, p in captured_params if 'deliverypoints' in u]
+    assert dp_calls and dp_calls[0].get('city_code') == 1081
+    assert 'city' not in dp_calls[0]
+
+    # 3. FakeDeliveryProvider also returns Nalchik city and NLCH9 PVZ
+    fake = FakeDeliveryProvider()
+    assert any(c['city'] == 'Нальчик' and c['code'] == 1081 for c in fake.autocomplete_cities('Нальчик'))
+    fake_pts = fake.get_pickup_points('Нальчик')
+    assert len(fake_pts) == 2 and any(p['code'] == 'NLCH9' for p in fake_pts)

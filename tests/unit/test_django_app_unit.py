@@ -107,3 +107,12 @@ def _resp_with_cookie() -> HttpResponse:
     r = HttpResponse('ok')
     r.set_cookie('sessionid', 'abc', secure=True, samesite='None')
     return r
+
+
+def test_abstract_seller_help_texts_and_warehouse_dropoff_labels(demo_django_env):
+    vat_help = demo_django_env.Seller._meta.get_field('default_vat_rate').help_text
+    shop_help = demo_django_env.Seller._meta.get_field('yookassa_shop_id').help_text
+    assert 'Без НДС' in vat_help and 'НПД' in vat_help
+    assert 'ЮKassa' in shop_help and 'пустым' in shop_help
+    assert demo_django_env.Warehouse._meta.verbose_name == 'Пункт отправки (ПВЗ)'
+    assert demo_django_env.Warehouse._meta.verbose_name_plural == 'Пункты отправки (ПВЗ)'

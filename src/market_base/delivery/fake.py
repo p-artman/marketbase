@@ -16,6 +16,7 @@ from market_base.delivery.protocol import (
 )
 
 _RU_CITIES = [
+    {'code': 1081, 'city': 'Нальчик', 'region': 'Кабардино-Балкарская Респ.', 'postal_code': '360000', 'country_code': 'RU'},
     {'code': 44, 'city': 'Москва', 'region': 'Москва', 'postal_code': '101000', 'country_code': 'RU'},
     {'code': 137, 'city': 'Санкт-Петербург', 'region': 'Санкт-Петербург', 'postal_code': '190000', 'country_code': 'RU'},
     {'code': 424, 'city': 'Казань', 'region': 'Татарстан', 'postal_code': '420000', 'country_code': 'RU'},
@@ -165,6 +166,36 @@ class FakeDeliveryProvider:
                 },
             ]
         city = city_code_or_name or 'Город'
+        city_norm = str(city).strip().lower().replace('ё', 'е')
+        if 'нальчик' in city_norm or city_norm == '1081':
+            return [
+                {
+                    'code': 'NLCH9',
+                    'name': 'На пр-те Кулиева, 2',
+                    'address': 'пр-т Кулиева, 2',
+                    'address_full': '360051, г. Нальчик, пр-т Кулиева, 2',
+                    'postal_code': '360051',
+                    'city_code': 1081,
+                    'phone': '+78662000001',
+                    'lat': 43.4735,
+                    'lon': 43.5892,
+                    'country_code': cc,
+                    'provider': self.name,
+                },
+                {
+                    'code': 'NLCH1',
+                    'name': 'На пр-те Ленина, 36',
+                    'address': 'пр-т Ленина, 36',
+                    'address_full': '360000, г. Нальчик, пр-т Ленина, 36',
+                    'postal_code': '360000',
+                    'city_code': 1081,
+                    'phone': '+78662000002',
+                    'lat': 43.4858,
+                    'lon': 43.6119,
+                    'country_code': cc,
+                    'provider': self.name,
+                },
+            ]
         return [
             {
                 'code': 'PVZ1',

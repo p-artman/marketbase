@@ -81,3 +81,11 @@ Defines reusable Django abstract models (including `AbstractOrder.access_token` 
 - **GIVEN** `STOREFRONT_THEME='soul_editorial'` and `MINIAPP_THEME='classic'`
 - **WHEN** requests arrive on `/marketplace/`, `/marketplace/max/`, and `/marketplace/?channel=telegram`
 - **THEN** Web MUST resolve `'soul_editorial'` while MAX and Telegram MUST resolve `'classic'`.
+
+### Requirement: Plain-Russian Seller Field Hints and Drop-Off PVZ Terminology
+`AbstractSeller` MUST provide clear plain-Russian `help_text` on `default_vat_rate` (explaining NPD «Без НДС» vs USN/OSN rates) and `yookassa_shop_id` (location in YooKassa dashboard and optionality). `AbstractWarehouse` and `seller_wizard` MUST clearly distinguish **«Пункты отправки (ПВЗ)»** from future **«Склады отгрузки»** (warehouse stock), backed by a forward migration in `examples/demo_shop`.
+
+#### Scenario: AbstractSeller hints and AbstractWarehouse verbose names match UX contract
+- **GIVEN** the concrete `Seller` and `Warehouse` models in `examples/demo_shop`
+- **WHEN** field `help_text` and model `Meta.verbose_name` are inspected
+- **THEN** `default_vat_rate.help_text` MUST mention `НПД` and `Без НДС`, `yookassa_shop_id.help_text` MUST mention `ЮKassa`, and `Warehouse._meta.verbose_name` MUST equal `'Пункт отправки (ПВЗ)'`.

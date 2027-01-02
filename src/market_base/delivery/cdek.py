@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 import threading
 import time
 from collections.abc import Mapping, Sequence
@@ -33,6 +34,203 @@ _ORIG_REQUESTS_GET = requests.get
 _ORIG_REQUESTS_REQUEST = requests.request
 _CITY_CACHE_TTL_SECONDS = 3600
 _PVZ_CACHE_TTL_SECONDS = 600
+
+_FALLBACK_RU_CITIES: tuple[dict[str, Any], ...] = (
+    {'code': 1081, 'city': 'Нальчик', 'region': 'Кабардино-Балкарская Респ.', 'postal_code': '360000', 'country_code': 'RU'},
+    {'code': 44, 'city': 'Москва', 'region': 'Москва', 'postal_code': '101000', 'country_code': 'RU'},
+    {'code': 137, 'city': 'Санкт-Петербург', 'region': 'Санкт-Петербург', 'postal_code': '190000', 'country_code': 'RU'},
+    {'code': 424, 'city': 'Казань', 'region': 'Татарстан', 'postal_code': '420000', 'country_code': 'RU'},
+    {'code': 270, 'city': 'Новосибирск', 'region': 'Новосибирская обл.', 'postal_code': '630000', 'country_code': 'RU'},
+    {'code': 267, 'city': 'Екатеринбург', 'region': 'Свердловская обл.', 'postal_code': '620000', 'country_code': 'RU'},
+    {'code': 435, 'city': 'Нижний Новгород', 'region': 'Нижегородская обл.', 'postal_code': '603000', 'country_code': 'RU'},
+    {'code': 445, 'city': 'Самара', 'region': 'Самарская обл.', 'postal_code': '443000', 'country_code': 'RU'},
+    {'code': 293, 'city': 'Краснодар', 'region': 'Краснодарский край', 'postal_code': '350000', 'country_code': 'RU'},
+    {'code': 438, 'city': 'Ростов-на-Дону', 'region': 'Ростовская обл.', 'postal_code': '344000', 'country_code': 'RU'},
+    {'code': 1082, 'city': 'Пятигорск', 'region': 'Ставропольский край', 'postal_code': '357500', 'country_code': 'RU'},
+    {'code': 1080, 'city': 'Владикавказ', 'region': 'Северная Осетия - Алания', 'postal_code': '362000', 'country_code': 'RU'},
+    {'code': 1091, 'city': 'Ставрополь', 'region': 'Ставропольский край', 'postal_code': '355000', 'country_code': 'RU'},
+)
+
+_FALLBACK_BY_CITIES: tuple[dict[str, Any], ...] = (
+    {'code': 9220, 'city': 'Минск', 'region': 'Минская обл.', 'postal_code': '220000', 'country_code': 'BY'},
+    {'code': 9236, 'city': 'Брест', 'region': 'Брестская обл.', 'postal_code': '224000', 'country_code': 'BY'},
+    {'code': 9238, 'city': 'Гомель', 'region': 'Гомельская обл.', 'postal_code': '246000', 'country_code': 'BY'},
+    {'code': 9237, 'city': 'Гродно', 'region': 'Гродненская обл.', 'postal_code': '230000', 'country_code': 'BY'},
+    {'code': 9239, 'city': 'Витебск', 'region': 'Витебская обл.', 'postal_code': '210000', 'country_code': 'BY'},
+    {'code': 9240, 'city': 'Могилёв', 'region': 'Могилёвская обл.', 'postal_code': '212000', 'country_code': 'BY'},
+)
+
+_FALLBACK_PVZ_BY_CITY: dict[str, list[dict[str, Any]]] = {
+    'нальчик': [
+        {
+            'code': 'NLCH9',
+            'name': 'На пр-те Кулиева, 2',
+            'address': 'пр-т Кулиева, 2',
+            'address_full': '360051, г. Нальчик, пр-т Кулиева, 2',
+            'postal_code': '360051',
+            'city_code': 1081,
+            'work_time': 'пн-пт 09:00-20:00, сб-вс 10:00-18:00',
+            'lat': 43.4735,
+            'lon': 43.5892,
+            'country_code': 'RU',
+            'provider': 'cdek',
+        },
+        {
+            'code': 'NLCH1',
+            'name': 'На пр-те Ленина, 36',
+            'address': 'пр-т Ленина, 36',
+            'address_full': '360000, г. Нальчик, пр-т Ленина, 36',
+            'postal_code': '360000',
+            'city_code': 1081,
+            'work_time': 'пн-пт 09:00-20:00, сб-вс 10:00-18:00',
+            'lat': 43.4858,
+            'lon': 43.6119,
+            'country_code': 'RU',
+            'provider': 'cdek',
+        },
+        {
+            'code': 'NLCH4',
+            'name': 'На ул. Кирова, 1Д',
+            'address': 'ул. Кирова, 1Д',
+            'address_full': '360030, г. Нальчик, ул. Кирова, 1Д',
+            'postal_code': '360030',
+            'city_code': 1081,
+            'work_time': 'пн-пт 10:00-20:00, сб 10:00-16:00',
+            'lat': 43.4789,
+            'lon': 43.5974,
+            'country_code': 'RU',
+            'provider': 'cdek',
+        },
+        {
+            'code': 'NLCH12',
+            'name': 'На ул. Ватутина, 19',
+            'address': 'ул. Ватутина, 19',
+            'address_full': '360004, г. Нальчик, ул. Ватутина, 19',
+            'postal_code': '360004',
+            'city_code': 1081,
+            'work_time': 'пн-сб 09:00-19:00',
+            'lat': 43.4921,
+            'lon': 43.6054,
+            'country_code': 'RU',
+            'provider': 'cdek',
+        },
+    ],
+    'москва': [
+        {
+            'code': 'MSK1',
+            'name': 'На ул. Тверской, 12',
+            'address': 'ул. Тверская, 12',
+            'address_full': '125009, г. Москва, ул. Тверская, 12',
+            'postal_code': '125009',
+            'city_code': 44,
+            'work_time': 'пн-вс 09:00-21:00',
+            'lat': 55.7640,
+            'lon': 37.6061,
+            'country_code': 'RU',
+            'provider': 'cdek',
+        },
+        {
+            'code': 'MSK2',
+            'name': 'На ул. Покровка, 19',
+            'address': 'ул. Покровка, 19',
+            'address_full': '105062, г. Москва, ул. Покровка, 19',
+            'postal_code': '105062',
+            'city_code': 44,
+            'work_time': 'пн-вс 10:00-21:00',
+            'lat': 55.7592,
+            'lon': 37.6462,
+            'country_code': 'RU',
+            'provider': 'cdek',
+        },
+    ],
+    'санкт-петербург': [
+        {
+            'code': 'SPB1',
+            'name': 'На Невском пр-те, 88',
+            'address': 'Невский пр-т, 88',
+            'address_full': '191025, г. Санкт-Петербург, Невский пр-т, 88',
+            'postal_code': '191025',
+            'city_code': 137,
+            'work_time': 'пн-вс 09:00-21:00',
+            'lat': 59.9325,
+            'lon': 30.3519,
+            'country_code': 'RU',
+            'provider': 'cdek',
+        },
+    ],
+    'казань': [
+        {
+            'code': 'KZN1',
+            'name': 'На ул. Баумана, 51',
+            'address': 'ул. Баумана, 51',
+            'address_full': '420111, г. Казань, ул. Баумана, 51',
+            'postal_code': '420111',
+            'city_code': 424,
+            'work_time': 'пн-вс 09:00-20:00',
+            'lat': 55.7885,
+            'lon': 49.1180,
+            'country_code': 'RU',
+            'provider': 'cdek',
+        },
+    ],
+    'краснодар': [
+        {
+            'code': 'KRD1',
+            'name': 'На ул. Красной, 124',
+            'address': 'ул. Красная, 124',
+            'address_full': '350000, г. Краснодар, ул. Красная, 124',
+            'postal_code': '350000',
+            'city_code': 293,
+            'work_time': 'пн-вс 09:00-20:00',
+            'lat': 45.0393,
+            'lon': 38.9753,
+            'country_code': 'RU',
+            'provider': 'cdek',
+        },
+    ],
+    'минск': [
+        {
+            'code': 'MINSK1',
+            'name': 'На пр-те Независимости, 18',
+            'address': 'пр-т Независимости, 18',
+            'address_full': '220030, г. Минск, пр-т Независимости, 18',
+            'postal_code': '220030',
+            'city_code': 9220,
+            'work_time': 'пн-пт 09:00-20:00, сб 10:00-17:00',
+            'lat': 53.8986,
+            'lon': 27.5542,
+            'country_code': 'BY',
+            'provider': 'cdek',
+        },
+    ],
+}
+
+
+def _normalize_city_query(raw: str) -> str:
+    """Normalize Russian/Belarusian city queries (strip prefix 'г.', extra spaces, region suffix)."""
+    text = re.sub(r'\s+', ' ', str(raw or '').strip())
+    if not text:
+        return ''
+    text = re.sub(r'^(?:г\.|город)\s*', '', text, flags=re.IGNORECASE).strip()
+    if ',' in text:
+        first = text.split(',', 1)[0].strip()
+        if first:
+            text = re.sub(r'^(?:г\.|город)\s*', '', first, flags=re.IGNORECASE).strip()
+    return text
+
+
+def _city_key(raw: str) -> str:
+    return _normalize_city_query(raw).lower().replace('ё', 'е')
+
+
+_FALLBACK_CITY_BY_CODE: dict[int, str] = {
+    int(c['code']): _city_key(str(c['city']))
+    for c in (*_FALLBACK_RU_CITIES, *_FALLBACK_BY_CITIES)
+}
+_FALLBACK_CITY_CODE_BY_KEY: dict[str, int] = {
+    _city_key(str(c['city'])): int(c['code'])
+    for c in (*_FALLBACK_RU_CITIES, *_FALLBACK_BY_CITIES)
+}
 
 
 _CDEK_STATUS_MAP: dict[str, str] = {
@@ -187,11 +385,12 @@ class CdekProvider:
         return response.json()
 
     def autocomplete_cities(self, query: str = '', *, country_code: str = 'RU') -> list[dict[str, Any]]:
-        q = (query or '').strip()
+        q = _normalize_city_query(query)
         cc = (country_code or 'RU').strip().upper()
         if not q:
             q = 'Москва' if cc == 'RU' else 'Минск'
-        cache_key = (cc, q.lower())
+        q_key = _city_key(q)
+        cache_key = (cc, q_key)
         now = time.time()
         with self._cache_lock:
             cached = self._city_cache.get(cache_key)
@@ -226,41 +425,61 @@ class CdekProvider:
             # 2. Fallback to location/cities
             res = self._request('GET', 'location/cities', params={'city': q, 'country_codes': cc, 'size': 10})
             if isinstance(res, list) and res:
-                cities = [
-                    {
+                cities = []
+                for c in res:
+                    postal = c.get('postal_code') or ''
+                    if not postal and isinstance(c.get('postal_codes'), list) and c['postal_codes']:
+                        postal = str(c['postal_codes'][0])
+                    cities.append({
                         'code': c.get('code'),
                         'city': c.get('city'),
                         'region': c.get('region', ''),
-                        'postal_code': c.get('postal_code', ''),
+                        'postal_code': postal,
                         'fias_guid': c.get('fias_guid', ''),
                         'country_code': cc,
-                    }
-                    for c in res
-                ]
+                    })
                 with self._cache_lock:
                     self._city_cache[cache_key] = (now + _CITY_CACHE_TTL_SECONDS, list(cities))
                 return cities
         except Exception as e:
             logger.warning('CDEK location/cities failed: %s', e)
-        # Fallback to predefined cities (do not cache fallback values)
+        # Fallback to predefined cities including Nalchik (do not cache fallback values)
+        pool = _FALLBACK_BY_CITIES if cc == 'BY' else (_FALLBACK_RU_CITIES if cc == 'RU' else ())
+        matched = [
+            dict(c)
+            for c in pool
+            if q_key in _city_key(str(c['city'])) or q_key in _city_key(str(c['region']))
+        ]
+        if matched:
+            return matched
         from market_base.delivery.fake import FakeDeliveryProvider
         return FakeDeliveryProvider().autocomplete_cities(q, country_code=cc)
 
     def find_city_code(self, city_name: str, *, country_code: str = 'RU') -> int | None:
-        q = (city_name or '').strip()
+        q = _normalize_city_query(city_name)
         if not q:
             return None
+        q_key = _city_key(q)
         cities = self.autocomplete_cities(q, country_code=country_code)
         for c in cities:
-            if c.get('city', '').lower() == q.lower() and c.get('code'):
+            if _city_key(str(c.get('city') or '')) == q_key and c.get('code'):
                 return int(c['code'])
+        for c in cities:
+            ck = _city_key(str(c.get('city') or ''))
+            if ck and (ck.startswith(q_key) or q_key in ck) and c.get('code'):
+                return int(c['code'])
+        fallback_code = _FALLBACK_CITY_CODE_BY_KEY.get(q_key)
+        if fallback_code is not None:
+            return fallback_code
         if cities and cities[0].get('code'):
             return int(cities[0]['code'])
         return None
 
     def get_pickup_points(self, city_code_or_name: str = '', *, country_code: str = 'RU') -> list[dict[str, Any]]:
         cc = (country_code or 'RU').strip().upper()
-        cache_key = (cc, str(city_code_or_name or '').strip().lower())
+        raw_arg = str(city_code_or_name or '').strip()
+        norm_key = _city_key(raw_arg) if not raw_arg.isdigit() else raw_arg
+        cache_key = (cc, norm_key)
         now = time.time()
         with self._cache_lock:
             cached = self._pvz_cache.get(cache_key)
@@ -269,21 +488,59 @@ class CdekProvider:
 
         city_code: int | None = None
         city_name: str = ''
-        if str(city_code_or_name).isdigit():
-            city_code = int(city_code_or_name)
-        elif city_code_or_name:
-            city_name = str(city_code_or_name).strip()
+        if raw_arg.isdigit():
+            city_code = int(raw_arg)
+            city_name = _FALLBACK_CITY_BY_CODE.get(city_code, '')
+        elif raw_arg:
+            city_name = _normalize_city_query(raw_arg)
             city_code = self.find_city_code(city_name, country_code=cc)
 
         points: list[dict[str, Any]] = []
         seen_codes: set[str] = set()
 
-        # 1. Fetch from CDEK live RU directory (contains up-to-date points like NLCH9)
-        if city_code and cc == 'RU':
+        # 1. Query CDEK API v2 /v2/deliverypoints using valid city_code param only (never invalid 'city')
+        if city_code:
+            params: dict[str, Any] = {'country_code': cc, 'city_code': city_code}
+            try:
+                res = self._request('GET', 'deliverypoints', params=params)
+                if isinstance(res, list):
+                    for p in res:
+                        code = str(p.get('code', '')).strip()
+                        if not code or code in seen_codes:
+                            continue
+                        seen_codes.add(code)
+                        loc = p.get('location') or {}
+                        try:
+                            lat_val = float(loc.get('latitude')) if loc.get('latitude') not in (None, '') else None
+                            lon_val = float(loc.get('longitude')) if loc.get('longitude') not in (None, '') else None
+                        except (TypeError, ValueError):
+                            lat_val, lon_val = None, None
+                        pt_dict = {
+                            'code': code,
+                            'name': p.get('name') or code,
+                            'address': loc.get('address') or '',
+                            'address_full': loc.get('address_full') or loc.get('address') or '',
+                            'postal_code': str(loc.get('postal_code') or ''),
+                            'city_code': loc.get('city_code') or city_code,
+                            'phone': p.get('phones', [{}])[0].get('number', '') if p.get('phones') else '',
+                            'work_time': p.get('work_time', ''),
+                            'note': p.get('note', ''),
+                            'country_code': cc,
+                            'provider': self.name,
+                        }
+                        if lat_val is not None and lon_val is not None:
+                            pt_dict['lat'] = lat_val
+                            pt_dict['lon'] = lon_val
+                        points.append(pt_dict)
+            except Exception as e:
+                logger.warning('CDEK get_pickup_points failed: %s', e)
+
+        # 2. Fallback to CDEK legacy RU directory only when v2 returned nothing (e.g. edu sandbox gaps)
+        if not points and city_code and cc == 'RU':
             try:
                 resp = self._http_get(
                     f'https://integration.cdek.ru/pvzlist/v1/json?cityid={city_code}',
-                    timeout=5,
+                    timeout=3,
                 )
                 if resp.ok:
                     data = resp.json()
@@ -305,6 +562,8 @@ class CdekProvider:
                             'name': p.get('name') or code,
                             'address': p.get('address') or '',
                             'address_full': p.get('fullAddress') or p.get('address') or '',
+                            'postal_code': str(p.get('postalCode') or ''),
+                            'city_code': city_code,
                             'phone': p.get('phone') or '',
                             'work_time': p.get('workTime') or '',
                             'note': p.get('note') or p.get('addressComment') or '',
@@ -318,48 +577,15 @@ class CdekProvider:
             except Exception as exc:
                 logger.debug('CDEK live pvzlist failed: %s', exc)
 
-        # 2. Query /v2/deliverypoints API
-        params: dict[str, Any] = {'country_code': cc}
-        if city_code:
-            params['city_code'] = city_code
-        elif city_name:
-            params['city'] = city_name
-
-        try:
-            res = self._request('GET', 'deliverypoints', params=params)
-            if isinstance(res, list):
-                for p in res:
-                    code = str(p.get('code', '')).strip()
-                    if not code or code in seen_codes:
-                        continue
-                    seen_codes.add(code)
-                    loc = p.get('location') or {}
-                    try:
-                        lat_val = float(loc.get('latitude')) if loc.get('latitude') not in (None, '') else None
-                        lon_val = float(loc.get('longitude')) if loc.get('longitude') not in (None, '') else None
-                    except (TypeError, ValueError):
-                        lat_val, lon_val = None, None
-                    pt_dict = {
-                        'code': code,
-                        'name': p.get('name') or code,
-                        'address': loc.get('address'),
-                        'address_full': loc.get('address_full'),
-                        'phone': p.get('phones', [{}])[0].get('number', '') if p.get('phones') else '',
-                        'work_time': p.get('work_time', ''),
-                        'note': p.get('note', ''),
-                        'country_code': cc,
-                        'provider': self.name,
-                    }
-                    if lat_val is not None and lon_val is not None:
-                        pt_dict['lat'] = lat_val
-                        pt_dict['lon'] = lon_val
-                    points.append(pt_dict)
-        except Exception as e:
-            logger.warning('CDEK get_pickup_points failed: %s', e)
         if points:
             with self._cache_lock:
                 self._pvz_cache[cache_key] = (now + _PVZ_CACHE_TTL_SECONDS, list(points))
-        return points
+            return points
+
+        # 3. Deterministic offline/sandbox fallback catalog (never cached)
+        fallback_key = _city_key(city_name) if city_name else _FALLBACK_CITY_BY_CODE.get(city_code or -1, '')
+        fallback_items = _FALLBACK_PVZ_BY_CITY.get(fallback_key, [])
+        return [dict(pt) for pt in fallback_items if str(pt.get('country_code', '')).upper() == cc]
 
     def calculate_rates(
         self,

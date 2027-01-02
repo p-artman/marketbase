@@ -221,6 +221,7 @@ def build_admin_links(
     prod_list, prod_add = _admin_url_pair(models.product, admin_site_name)
     order_list, _ = _admin_url_pair(models.order, admin_site_name)
     npd_list, _ = _admin_url_pair(models.npd_record, admin_site_name)
+    seller_requests_url = _safe_reverse(f'{admin_site_name}:marketplace_selleraccountrequest_changelist')
 
     return {
         'admin_index': index_url or '/admin/',
@@ -229,6 +230,7 @@ def build_admin_links(
         'service_setup': service_url or '/admin/service-setup/',
         'database_tools': db_url or '/admin/database-tools/',
         'storefront': (storefront_url or '').strip(),
+        'seller_requests': seller_requests_url,
         'seller_list': seller_list,
         'seller_add': seller_add,
         'profile_list': profile_list,
@@ -391,11 +393,11 @@ def evaluate_store_readiness(
     items.append(
         ReadinessCheckItem(
             key='warehouse',
-            title='Склад и точка отправки (ПВЗ)',
+            title='Пункты отправки (ПВЗ)',
             status=wh_status,
             summary=wh_summary,
-            hint='Добавьте город отправки, индекс и код ПВЗ, куда вы сдаёте посылки.',
-            action_label='Открыть' if wh_ok else 'Добавить склад',
+            hint='Добавьте город отправки, индекс и код ПВЗ, куда вы сдаёте посылки (отдельно от будущих «Складов отгрузки» с учётом остатков).',
+            action_label='Открыть' if wh_ok else 'Добавить ПВЗ',
             action_url=(links['warehouse_list'] if wh_ok else (links['warehouse_add'] or links['warehouse_list'])),
         )
     )
@@ -538,8 +540,8 @@ def build_architecture_chain(links: Mapping[str, str]) -> list[dict[str, str]]:
         },
         {
             'step': '2',
-            'title': 'Склад и точка отправки',
-            'desc': 'Город, индекс и ПВЗ сдачи посылок',
+            'title': 'Пункты отправки (ПВЗ)',
+            'desc': 'Город, индекс и ПВЗ сдачи посылок (отдельно от складов хранения)',
             'url': links.get('warehouse_list') or links.get('admin_index', '/admin/'),
         },
         {
@@ -606,17 +608,18 @@ def build_onboarding_cards(
         },
         {
             'number': 'Шаг 2',
-            'title': 'Склад и точка сдачи посылок',
-            'where': 'Раздел «Склады отгрузки»',
+            'title': 'Пункты отправки (ПВЗ)',
+            'where': 'Раздел «Пункты отправки (ПВЗ)»',
             'description': (
                 'Укажите город, адрес, почтовый индекс и код ПВЗ, куда вы относите посылки '
-                '(например, NLCH9 для СДЭК). От этих данных автоматически рассчитываются тарифы доставки для покупателя.'
+                '(например, NLCH9 для СДЭК). От этих данных автоматически рассчитываются тарифы доставки для покупателя. '
+                'Раздел «Склады отгрузки» зарезервирован для будущего учёта остатков по складам хранения.'
             ),
-            'tip': 'Покупатель НЕ видит адрес вашего склада — он используется только для расчёта цены и сроков доставки.',
+            'tip': 'Покупатель НЕ видит адрес вашего пункта отправки — он используется только для расчёта цены и сроков доставки.',
             'status': status_by_key.get('warehouse'),
-            'primary_label': 'Добавить склад',
+            'primary_label': 'Добавить ПВЗ',
             'primary_url': links.get('warehouse_add') or links.get('warehouse_list', ''),
-            'secondary_label': 'Все склады',
+            'secondary_label': 'Все ПВЗ',
             'secondary_url': links.get('warehouse_list', ''),
         },
         {

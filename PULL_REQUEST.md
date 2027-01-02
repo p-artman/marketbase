@@ -1,32 +1,32 @@
-# Pull Request: `fix/admin-dark-light-contrast` (исправление контрастности Tools Hub в светлой, тёмной и авто-теме)
+# Pull Request: `feat/seller-ux-multiphoto-pvz-api` (фикс СДЭК «Нальчик», подсказки продавца и «Пункты отправки (ПВЗ)»)
 
 ## Заголовок (Title)
 
-`fix(admin-ui): единые Light/Dark/Auto CSS-токены и контрастность всех страниц Tools Hub`
+`feat(delivery,django-app): fix CDEK Nalchik PVZ lookup, add seller help_text, and clarify drop-off PVZ labels`
 
 ## Описание (Description)
 
-Исправляет критические дефекты читаемости Django Admin Tools Hub в тёмной теме (`data-theme="dark"` и `prefers-color-scheme: dark` при `auto`), сохраняя аккуратную светлую тему (`data-theme="light"`). Ветка создана от свежего `main` после вливания [`p-artman/marketbase#8`](https://github.com/p-artman/marketbase/pull/8) (`7441a18`) и сопровождает [`p-artman/artmarket#13`](https://github.com/p-artman/artmarket/pull/13). Дата: `2027-01-02`.
-
-### Исправленные дефекты
-
-1. **Нечитаемые чёрные-на-чёрном строки таблиц** (`/admin/seller-wizard/?tab=demo` и аудит таблиц в `/admin/service-setup/` и `/admin/database-tools/`): Django Admin dark mode окрашивал `tr`/`td` в тёмный цвет, а старый CSS оставлял тёмно-угольный текст (`#1f2430`).
-2. **Бледно-голубые ссылки Django Admin (`#81d4fa`) на белых вкладках, пилюлях и кнопках**: глобальные правила `a:link, a:visited` и `a:not(...)` из `base.css` перебивали классы `.mb-hub-tab`, `.mb-hub-pill-link`, quick-jump пилюли и `.mb-btn-secondary`.
-3. **Резкие белые карточки и бейджи на тёмном фоне**: все 4 страницы Tools Hub (`_tools_shell.html`, `seller_wizard.html`, `service_setup.html`, `db_manager.html`) и баннер суперпользователя в `/admin/` (`index.html`) использовали захардкоженные светлые фоны и inline-цвета.
+Этап 1 глобального 10-пунктного обновления (`marketbase`, ветка на базе свежего `origin/main` `02b2c89`, включает PR #9 `fix/admin-dark-light-contrast`). Поддерживает соответствующую ветку `feat/seller-ux-multiphoto-pvz-api` в `artmarket` (GitHub PR ещё не создавался — ожидается Этап 2 Desktop Thin Client). Дата: `2027-01-02`.
 
 ### Что сделано
 
-- **`_tools_shell.html`:** введена единая система CSS-переменных `--mb-*` в порядке каскада `:root, html[data-theme="light"]` → `@media (prefers-color-scheme: dark)` (`html[data-theme="auto"]`, `html:not([data-theme="light"])`) → `html[data-theme="dark"]`. Централизованы общие стили бейджей, кнопок (включая `a.mb-btn*:link/:visited/:hover` и `.mb-btn-danger-outline`), заметок, `code`/`pre.mb-code`, полей ввода и таблиц (`.mb-table thead th`, `tbody tr:nth-child(odd/even)`, `tbody td`, `:hover`).
-- **Повышена специфичность селекторов** через `#mb-hub-shell`, `#mb-tools-main` и `#mb-admin-hub-banner` (превосходит `a:not([role="button"], #header a, #nav-sidebar a, #content-main.app-list a, .object-tools a)` из Django 6.1).
-- **`seller_wizard.html`, `service_setup.html`, `db_manager.html`, `index.html`:** удалены дублирующиеся общие стили и все захардкоженные светлые inline-цвета (`#1e1b4b`, `#334155`, `#64748b`, `#475569`, `#1f2430`); для quick-jump пилюль на `/admin/service-setup/` добавлен класс `.mb-svc-jump`; карточки `#section-storefront-theme` и выбора темы в мастере продавца приведены к единому стилю.
-- **Тесты и OpenSpec 1.x:** добавлен модульный тест `test_tools_hub_unified_light_dark_auto_css_tokens_and_contrast_scoping`, обновлён `openspec/specs/admin-database-tools/spec.md`, добавлен пакет `openspec/changes/fix-admin-dark-light-contrast/`.
+1. **Пункт 2 — Поиск ПВЗ СДЭК для города «Нальчик»:**
+   - В `src/market_base/delivery/cdek.py` добавлены нормализация запросов (`_normalize_city_query`, `_city_key`: пробелы, префикс `г.` / `город `, суффикс региона, `ё -> е`), явный порядок запросов к API v2 (`/v2/deliverypoints` только с валидным параметром `city_code`, без невалидного `city`), резервный опрос `pvzlist/v1/json` только при пустом ответе v2 для `RU` и детерминированный некэшируемый резервный каталог городов/ПВЗ включая **«Нальчик»** (`1081`, `NLCH9`, `NLCH1`, `NLCH4`, `NLCH12` с `postal_code`, `city_code`, `lat`, `lon`).
+   - В `src/market_base/delivery/fake.py` добавлены «Нальчик» (`1081`) и ПВЗ `NLCH9`/`NLCH1`.
+2. **Пункты 3 и 5 — Разделение «Пункты отправки (ПВЗ)» и русскоязычные подсказки `AbstractSeller`:**
+   - В `src/market_base/django_app/models.py` добавлены подробные русскоязычные `help_text` для `AbstractSeller.default_vat_rate` (НПД «Без НДС» vs УСН/ОСН) и `AbstractSeller.yookassa_shop_id` (где найти в кабинете ЮKassa и необязательность).
+   - `AbstractWarehouse` переименован в **«Пункт отправки (ПВЗ)»** / **«Пункты отправки (ПВЗ)»** (с пояснением отличия от будущих «Складов отгрузки»).
+   - В `src/market_base/django_app/seller_wizard.py` обновлены тексты шага 2 / чек-листа и добавлена опциональная безопасная ссылка `seller_requests` (`_safe_reverse`).
+   - Сгенерирована forward-миграция `examples/demo_shop/shop/migrations/0006_alter_warehouse_options_and_more.py` (исторические миграции `0001`–`0005` не менялись).
+3. **Тесты и OpenSpec 1.x:**
+   - Добавлены `test_cdek_nalchik_lookup_live_and_offline_fallback` (`tests/unit/test_delivery_unit.py`) и `test_abstract_seller_help_texts_and_warehouse_dropoff_labels` (`tests/unit/test_django_app_unit.py`).
+   - Обновлены `openspec/specs/delivery/spec.md`, `openspec/specs/django-app/spec.md`, создан пакет `openspec/changes/seller-ux-multiphoto-pvz-api/`.
 
-### Результаты проверки (видимые терминалы Orca `Verify marketbase contrast` и браузер `1440x900`, `2027-01-02`)
+### Результаты проверки (видимый терминал Orca `Verify marketbase stage1`, `2027-01-02`)
 
-- [x] `pytest -m "not integration" -v` — `192 passed, 2 deselected in 20.26s` (0 ошибок, 0 предупреждений)
-- [x] `ruff check --select E,F --ignore E501 src tests examples scripts run_setup_assistant.py` — `All checks passed!`
-- [x] `scripts/verify_sdd_tdd.py --all` — `OpenSpec validation: OK | domains=8 | modules=77/77 | public_funcs=107 | public_classes=130 | public_methods=253 | delta_specs=12`
+- [x] `scripts/verify_sdd_tdd.py --all` — `OpenSpec validation: OK | domains=8 | modules=77/77 | public_funcs=107 | public_classes=130 | public_methods=253 | delta_specs=14`
+- [x] `pytest -m "not integration" -v` — `194 passed, 2 deselected in 21.53s`
+- [x] `ruff check --select E,F --ignore E501,E402 src tests scripts` — `All checks passed!`
 - [x] `python examples/demo_shop/manage.py check` — `System check identified no issues (0 silenced).`
 - [x] `python examples/demo_shop/manage.py makemigrations --check --dry-run` — `No changes detected`
-- [x] Проверка относительных ссылок Markdown — `LINKS OK: 71 files, 96 relative links verified, 0 broken.`
-- [x] Скриншоты Dark и Light (`1440x900`) — 14 PNG-файлов в `..\preview-screenshots\admin-theme-fix\` (проверены `/admin/`, `/admin/seller-wizard/`, `/admin/seller-wizard/?tab=demo`, `/admin/service-setup/`, `#section-storefront-theme`, `/admin/database-tools/` в обеих темах; временный сервер на `8096` остановлен).
+- [x] Проверка относительных ссылок Markdown — `LINKS OK: 72 files, 96 relative links verified, 0 broken.`

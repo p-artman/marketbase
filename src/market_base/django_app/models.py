@@ -99,6 +99,11 @@ class AbstractSeller(models.Model):
         choices=VAT_RATE_CHOICES,
         default=VatRate.NONE.value,
         verbose_name='Ставка НДС по умолчанию',
+        help_text=(
+            'Для самозанятых на НПД и большинства ИП на УСН/ПСН выберите «Без НДС». '
+            'Ставки 5% и 7% применяются ИП/ООО на УСН при превышении лимита дохода, '
+            '10% и 22% — на ОСН (общей системе налогообложения).'
+        ),
     )
     email = models.EmailField(
         blank=True,
@@ -112,6 +117,11 @@ class AbstractSeller(models.Model):
         max_length=64,
         blank=True,
         verbose_name='ID магазина ЮKassa (shop_id)',
+        help_text=(
+            'Числовой идентификатор магазина из личного кабинета ЮKassa '
+            '(раздел «Настройки» → «Магазин», например: 1133563). '
+            'Оставьте пустым, если принимаете оплату через другого провайдера (Robokassa, Т-Касса, Prodamus).'
+        ),
     )
     yookassa_secret_env_var = models.CharField(
         max_length=128,
@@ -223,31 +233,31 @@ class AbstractSeller(models.Model):
 class AbstractWarehouse(models.Model):
     """Abstract warehouse / shipping origin location."""
 
-    name = models.CharField(max_length=150, verbose_name='Название склада/локации')
-    city = models.CharField(max_length=100, default='Москва', verbose_name='Город склада')
+    name = models.CharField(max_length=150, verbose_name='Название пункта отправки (ПВЗ)')
+    city = models.CharField(max_length=100, default='Москва', verbose_name='Город отправки')
     city_code = models.PositiveIntegerField(null=True, blank=True, verbose_name='Код города (СДЭК)')
-    address = models.CharField(max_length=255, blank=True, verbose_name='Адрес склада')
+    address = models.CharField(max_length=255, blank=True, verbose_name='Адрес пункта отправки (ПВЗ)')
     pvz_code = models.CharField(
         max_length=64,
         blank=True,
-        verbose_name='Код ПВЗ (СДЭК) для отгрузки',
-        help_text='Код ПВЗ отправления (например, NLCH9)',
+        verbose_name='Код ПВЗ (СДЭК) для отправки',
+        help_text='Код ПВЗ отправления (например, NLCH9). Не путать со складом хранения остатков.',
     )
     postal_code = models.CharField(max_length=20, blank=True, verbose_name='Индекс')
     supported_providers = models.JSONField(
         default=list,
         blank=True,
-        verbose_name='Службы доставки склада',
+        verbose_name='Службы доставки пункта отправки (ПВЗ)',
         help_text='Список подключенных служб доставки: cdek, russian_post, ozon_delivery, yandex_delivery, fivepost',
     )
-    is_default = models.BooleanField(default=False, verbose_name='Основной склад по умолчанию')
+    is_default = models.BooleanField(default=False, verbose_name='Основной пункт отправки (ПВЗ) по умолчанию')
     is_active = models.BooleanField(default=True, verbose_name='Активен')
     created_at = models.DateTimeField(auto_now_add=True, verbose_name='Создан')
 
     class Meta:
         abstract = True
-        verbose_name = 'Склад отгрузки'
-        verbose_name_plural = 'Склады отгрузки'
+        verbose_name = 'Пункт отправки (ПВЗ)'
+        verbose_name_plural = 'Пункты отправки (ПВЗ)'
 
     def __str__(self):
         return f'{self.name} ({self.city})'

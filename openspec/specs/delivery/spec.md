@@ -89,3 +89,11 @@ Delivery providers (`CdekProvider`, `RussianPostProvider`, `OzonDeliveryProvider
 - **GIVEN** `RussianPostProvider`, `OzonDeliveryProvider`, and `FakeDeliveryProvider` queried offline for `'Нальчик'` or `'Москва'`
 - **WHEN** `get_pickup_points()` returns pickup points
 - **THEN** each point MUST include float `lat` and `lon` coordinates.
+
+### Requirement: CDEK City Normalization and Nalchik Pickup Point Fallback
+`CdekProvider` MUST normalize Russian/Belarusian city queries (trimming whitespace, removing leading `'г.'`/`'город '` and region suffixes, folding `'ё'` to `'е'`), pass only valid `city_code` parameters to `/v2/deliverypoints` (never invalid `city`), resolve `'Нальчик'` to city code `1081`, and provide deterministic non-cached offline/sandbox fallback pickup points (including `NLCH9`, `NLCH1`, `NLCH4`, `NLCH12` with `city_code`, `postal_code`, `lat`, and `lon`). `FakeDeliveryProvider` MUST likewise include `'Нальчик'` (`1081`) and Nalchik PVZ entries.
+
+#### Scenario: Searching Nalchik returns valid CDEK pickup points offline and in empty sandbox
+- **GIVEN** a `CdekProvider` with unreachable network or empty `/v2/deliverypoints` response
+- **WHEN** `autocomplete_cities('г. Нальчик')`, `find_city_code('Нальчик')`, and `get_pickup_points('  г. НАЛЬЧИК  ')` run
+- **THEN** city code `1081` MUST be returned, live `/v2/deliverypoints` MUST receive `city_code=1081` without a `city` query parameter, and non-empty Nalchik pickup points containing `NLCH9` with `postal_code`, `lat`, and `lon` MUST be returned without poisoning the TTL cache.
