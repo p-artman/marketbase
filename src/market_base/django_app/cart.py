@@ -16,6 +16,7 @@ class BaseCart:
 
     product_model: Type[Any] = None
     messenger_cart_model: Type[Any] = None
+    cart_select_related: tuple[str, ...] = ()
 
     def __init__(self, request, product_model=None, messenger_cart_model=None):
         self.request = request
@@ -35,11 +36,10 @@ class BaseCart:
             self._user_id = None
 
         cart_session_id = getattr(settings, 'CART_SESSION_ID', 'cart')
-        session_cart = self.session.get(cart_session_id)
-        if not isinstance(session_cart, dict):
-            session_cart = {}
-
-        session_cart = self._serialize_items(session_cart)
+        raw_session_cart = self.session.get(cart_session_id)
+        had_valid_dict = isinstance(raw_session_cart, dict)
+        session_cart = self._serialize_items(raw_session_cart if had_valid_dict else {})
+        needs_session_write = had_valid_dict and (raw_session_cart != session_cart)
 
         # Sync from DB if messenger cart is bound and not loaded yet
         if (
@@ -56,8 +56,10 @@ class BaseCart:
                 session_cart = self._merge_items(row.items, session_cart)
             self.session[MESSENGER_CART_LOADED_KEY] = True
             self.session.modified = True
+            needs_session_write = True
 
-        self.session[cart_session_id] = session_cart
+        if needs_session_write:
+            self.session[cart_session_id] = session_cart
         self.cart = session_cart
 
     @staticmethod
@@ -117,12 +119,12 @@ class BaseCart:
             self.save()
 
     def __iter__(self):
-        if not self.product_model:
-            return iter([])
-        products = {
-            str(p.id): p
-            for p in self.product_model.objects.filter(id__in=list(self.cart.keys()))
-        }
+        if not self.product_model or not self.cart:
+            return
+        qs = self.product_model.objects.filter(id__in=list(self.cart.keys()))
+        if self.cart_select_related:
+            qs = qs.select_related(*self.cart_select_related)
+        products = {str(p.id): p for p in qs}
         for product_id, item in self.cart.items():
             product = products.get(str(product_id))
             if product is None:

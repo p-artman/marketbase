@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import hmac
 import os
+import secrets
 from decimal import Decimal
 from typing import Any, Callable, Optional
 
@@ -18,6 +20,11 @@ from market_base.core.tax import (
     VatRate,
     validate_inn,
 )
+
+
+def generate_order_access_token() -> str:
+    """Generate a cryptographically random URL-safe order access token (~192 bits entropy)."""
+    return secrets.token_urlsafe(24)
 
 
 def validate_inn_field(value: str) -> None:
@@ -480,7 +487,15 @@ class AbstractOrder(models.Model):
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='pending', verbose_name='Статус заказа')
 
     # Payment tracking (single-seller legacy & aggregated summary)
-    payment_id = models.CharField(max_length=100, blank=True, verbose_name='ID платежа')
+    access_token = models.CharField(
+        max_length=64,
+        unique=True,
+        db_index=True,
+        default=generate_order_access_token,
+        editable=False,
+        verbose_name='Токен доступа к заказу',
+    )
+    payment_id = models.CharField(max_length=100, blank=True, db_index=True, verbose_name='ID платежа')
     payment_status = models.CharField(max_length=20, default='pending', verbose_name='Статус оплаты')
     payment_url = models.URLField(blank=True, verbose_name='Ссылка на оплату')
 
@@ -501,6 +516,15 @@ class AbstractOrder(models.Model):
 
     def __str__(self):
         return f'Order #{self.id} - {self.customer_name}'
+
+    def verify_access_token(self, candidate: Optional[str]) -> bool:
+        """Constant-time check for order access token."""
+        if not candidate or not self.access_token:
+            return False
+        return hmac.compare_digest(
+            str(candidate).encode('utf-8'),
+            str(self.access_token).encode('utf-8'),
+        )
 
     def recalculate_status_from_parts(
         self,
@@ -660,7 +684,7 @@ class AbstractOrderPayment(models.Model):
     )
     currency = models.CharField(max_length=8, default='RUB', verbose_name='Валюта')
 
-    payment_id = models.CharField(max_length=100, blank=True, default='', verbose_name='ID платежа')
+    payment_id = models.CharField(max_length=100, blank=True, default='', db_index=True, verbose_name='ID платежа')
     payment_status = models.CharField(
         max_length=32,
         choices=PAYMENT_STATUS_CHOICES,
@@ -741,7 +765,7 @@ class AbstractNpdIncomeRecord(models.Model):
 
     order_id = models.CharField(max_length=64, verbose_name='ID заказа')
     part_id = models.CharField(max_length=64, blank=True, default='', verbose_name='ID части заказа')
-    payment_id = models.CharField(max_length=100, verbose_name='ID платежа')
+    payment_id = models.CharField(max_length=100, unique=True, verbose_name='ID платежа')
     seller_id = models.CharField(max_length=64, blank=True, default='', verbose_name='ID продавца')
     seller_name = models.CharField(max_length=200, blank=True, default='', verbose_name='Продавец')
     seller_inn = models.CharField(max_length=12, blank=True, default='', verbose_name='ИНН продавца')

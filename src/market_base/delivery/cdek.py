@@ -12,6 +12,7 @@ from typing import Any
 from urllib.parse import urljoin
 
 import requests
+from requests.adapters import HTTPAdapter
 
 from market_base.core.types import Address, Parcel
 from market_base.delivery.protocol import DeliveryRate, Shipment, TrackingInfo
@@ -22,6 +23,11 @@ logger = logging.getLogger(__name__)
 DEFAULT_BASE_URL = 'https://api.cdek.ru/v2/'
 TEST_BASE_URL = 'https://api.edu.cdek.ru/v2/'
 _SANDBOX_CREDS_WARNED = False
+_ORIG_REQUESTS_POST = requests.post
+_ORIG_REQUESTS_GET = requests.get
+_ORIG_REQUESTS_REQUEST = requests.request
+_CITY_CACHE_TTL_SECONDS = 3600
+_PVZ_CACHE_TTL_SECONDS = 600
 
 
 class CdekError(RuntimeError):
@@ -64,14 +70,42 @@ class CdekProvider:
         self._token: str | None = None
         self._token_expires_at: float = 0
         self._token_lock = threading.RLock()
+        self._cache_lock = threading.RLock()
+        self._city_cache: dict[tuple[str, str], tuple[float, list[dict[str, Any]]]] = {}
+        self._pvz_cache: dict[tuple[str, str], tuple[float, list[dict[str, Any]]]] = {}
+        self._session = requests.Session()
+        adapter = HTTPAdapter(pool_connections=10, pool_maxsize=20)
+        self._session.mount('https://', adapter)
+        self._session.mount('http://', adapter)
         if not self.client_id or not self.client_secret:
             raise ValueError('CDEK_CLIENT_ID and CDEK_CLIENT_SECRET are required')
+
+    def clear_cache(self) -> None:
+        """Clear in-process city and pickup-point TTL caches."""
+        with self._cache_lock:
+            self._city_cache.clear()
+            self._pvz_cache.clear()
+
+    def _http_post(self, url: str, **kwargs: Any):
+        if requests.post is not _ORIG_REQUESTS_POST:
+            return requests.post(url, **kwargs)
+        return self._session.post(url, **kwargs)
+
+    def _http_get(self, url: str, **kwargs: Any):
+        if requests.get is not _ORIG_REQUESTS_GET:
+            return requests.get(url, **kwargs)
+        return self._session.get(url, **kwargs)
+
+    def _http_request(self, method: str, url: str, **kwargs: Any):
+        if requests.request is not _ORIG_REQUESTS_REQUEST:
+            return requests.request(method, url, **kwargs)
+        return self._session.request(method, url, **kwargs)
 
     def _authenticate(self, *, force_refresh: bool = False) -> str:
         with self._token_lock:
             if not force_refresh and self._token and time.time() < self._token_expires_at - 30:
                 return self._token
-            response = requests.post(
+            response = self._http_post(
                 urljoin(self.base_url, 'oauth/token'),
                 data={
                     'grant_type': 'client_credentials',
@@ -97,7 +131,7 @@ class CdekProvider:
     ) -> dict[str, Any]:
         token = self._authenticate()
         url = urljoin(self.base_url, path.lstrip('/'))
-        response = requests.request(
+        response = self._http_request(
             method,
             url,
             headers={'Authorization': f'Bearer {token}'},
@@ -108,7 +142,7 @@ class CdekProvider:
         if response.status_code == 401:
             logger.info('CDEK API returned 401 for %s %s; refreshing OAuth token and retrying once', method, path)
             token = self._authenticate(force_refresh=True)
-            response = requests.request(
+            response = self._http_request(
                 method,
                 url,
                 headers={'Authorization': f'Bearer {token}'},
@@ -127,6 +161,12 @@ class CdekProvider:
         cc = (country_code or 'RU').strip().upper()
         if not q:
             q = 'Москва' if cc == 'RU' else 'Минск'
+        cache_key = (cc, q.lower())
+        now = time.time()
+        with self._cache_lock:
+            cached = self._city_cache.get(cache_key)
+            if cached and now < cached[0]:
+                return list(cached[1])
         try:
             # 1. Try modern CDEK v2 suggestions endpoint (supports partial names/prefixes)
             res = self._request('GET', 'location/suggest/cities', params={'name': q, 'country_code': cc})
@@ -145,6 +185,8 @@ class CdekProvider:
                         'postal_code': c.get('postal_code', ''),
                         'fias_guid': c.get('city_uuid', ''),
                     })
+                with self._cache_lock:
+                    self._city_cache[cache_key] = (now + _CITY_CACHE_TTL_SECONDS, list(cities))
                 return cities
         except Exception as e:
             logger.debug('CDEK suggest/cities failed: %s, falling back to location/cities', e)
@@ -153,7 +195,7 @@ class CdekProvider:
             # 2. Fallback to location/cities
             res = self._request('GET', 'location/cities', params={'city': q, 'country_codes': cc, 'size': 10})
             if isinstance(res, list) and res:
-                return [
+                cities = [
                     {
                         'code': c.get('code'),
                         'city': c.get('city'),
@@ -163,9 +205,12 @@ class CdekProvider:
                     }
                     for c in res
                 ]
+                with self._cache_lock:
+                    self._city_cache[cache_key] = (now + _CITY_CACHE_TTL_SECONDS, list(cities))
+                return cities
         except Exception as e:
             logger.warning('CDEK location/cities failed: %s', e)
-        # Fallback to predefined cities
+        # Fallback to predefined cities (do not cache fallback values)
         from market_base.delivery.fake import FakeDeliveryProvider
         return FakeDeliveryProvider().autocomplete_cities(q)
 
@@ -183,6 +228,13 @@ class CdekProvider:
 
     def get_pickup_points(self, city_code_or_name: str = '', *, country_code: str = 'RU') -> list[dict[str, Any]]:
         cc = (country_code or 'RU').strip().upper()
+        cache_key = (cc, str(city_code_or_name or '').strip().lower())
+        now = time.time()
+        with self._cache_lock:
+            cached = self._pvz_cache.get(cache_key)
+            if cached and now < cached[0]:
+                return list(cached[1])
+
         city_code: int | None = None
         city_name: str = ''
         if str(city_code_or_name).isdigit():
@@ -197,7 +249,7 @@ class CdekProvider:
         # 1. Fetch from CDEK live RU directory (contains up-to-date points like NLCH9)
         if city_code and cc == 'RU':
             try:
-                resp = requests.get(
+                resp = self._http_get(
                     f'https://integration.cdek.ru/pvzlist/v1/json?cityid={city_code}',
                     timeout=5,
                 )
@@ -249,6 +301,9 @@ class CdekProvider:
                     })
         except Exception as e:
             logger.warning('CDEK get_pickup_points failed: %s', e)
+        if points:
+            with self._cache_lock:
+                self._pvz_cache[cache_key] = (now + _PVZ_CACHE_TTL_SECONDS, list(points))
         return points
 
     def calculate_rates(

@@ -155,6 +155,19 @@ marketbase = { path = "../marketbase", editable = true }
 
 ---
 
+## 📚 Documentation
+
+- [Руководство по боевой ЮKassa, чекам НПД и требованиям РФ (`docs/legal-and-yookassa-guide.md`)](docs/legal-and-yookassa-guide.md)
+- [Аудит готовности к релизу (`docs/release-readiness-audit.md`)](docs/release-readiness-audit.md)
+- [Руководство по управлению БД и миграциям (`docs/database-management-and-migration-guide.md`)](docs/database-management-and-migration-guide.md)
+- [Отчёт по UX-аудиту (`docs/ux-audit.md`)](docs/ux-audit.md)
+- [Аудит безопасности (`docs/security-audit.md`)](docs/security-audit.md)
+- [Аудит производительности (`docs/performance-audit.md`)](docs/performance-audit.md)
+- [Правовые пакеты по странам: RU / BY / KZ (`docs/countries/README.md`)](docs/countries/README.md)
+- [Требования к Android-приложению (`docs/android-app-requirements.md`)](docs/android-app-requirements.md)
+
+---
+
 ## 🧪 Running Tests
 
 ```bash

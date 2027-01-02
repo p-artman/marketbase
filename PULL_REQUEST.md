@@ -50,9 +50,25 @@
   - Отчёт по интерактивному UX-аудиту в 5 режимах (`Desktop`, `Tablet`, `Mobile`, `Telegram Mini App`, `MAX Mini App`) с исправленными P1-дефектами.
 - **Тесты (`tests/test_db_tools_and_admin.py`):** юнит- и view-тесты движка БД, безопасности, маскировки паролей, CSRF и прав суперпользователя.
 
+## Изменения Этапов 2B/2C и 3A (`2027-01-01`)
+
+- **Интегрированная документация:** `docs/security-audit.md`, `docs/performance-audit.md`, `docs/countries/` (`README.md`, `ru/legal.md`, `by/legal.md`, `kz/legal.md`, `country-onboarding-template.md`), `docs/android-app-requirements.md`; обновлены перекрёстные ссылки в `README.md` и `docs/legal-and-yookassa-guide.md`.
+- **Безопасность и схема БД (`MB-SEC-01/02/03/05/06/07/10/12`):**
+  - `models.py`: добавлены `generate_order_access_token()`, `AbstractOrder.access_token` (`unique=True, db_index=True, editable=False`), `verify_access_token()`, `db_index=True` на `payment_id` и `unique=True` на `AbstractNpdIncomeRecord.payment_id` (+ безопасная 3-шаговая миграция `examples/demo_shop/shop/migrations/0002_order_access_token_and_payment_indexes.py`).
+  - `views.py`: `bind_messenger` вызывает `cycle_key()` и сбрасывает `bsl_messenger_cart_loaded`; `yookassa_webhook_handler` использует `transaction.atomic()` + `select_for_update()` и скрывает `str(exc)` при HTTP `403`; `notify_order_paid` не отправляет `shipping_address` в чат; `quote_delivery` валидирует `weight_grams` (`1..500000`) и скрывает `str(e)` при HTTP `502`.
+  - `django_smtp.py` / `protocol.py` / `receipts.py`: `mask_email()` для 152-ФЗ логов, `order_url` в письмах, `get_or_create` + `IntegrityError` в `ManualNpdRegistrar`.
+  - `yookassa.py`: `YOOKASSA_VERIFY_WEBHOOK_IP` по умолчанию `True` при `DEBUG=False`.
+  - `middleware.py`: точная проверка `/admin/` и CSP `object-src 'none'; base-uri 'self'`.
+- **Производительность:**
+  - `cart.py`: устранена запись сессии на read-only GET, добавлен `cart_select_related` и ранний выход в `__iter__`.
+  - `delivery/cdek.py`: пул соединений `requests.Session` + потокобезопасный TTL-кеш городов/ПВЗ (`clear_cache()`).
+- **Отложено (`Deferred / Planned`):** `TRUSTED_PROXY_NETS`, replay-окно `TelegramPlatform`, fail-closed `MAX_SSL_VERIFY`, `CDEK_TEST` дефолт, allowlist `yookassa_secret_env_var`, `EMAIL_*` → `MAILERS`, Redis и замена Boxberry на Yandex Delivery.
+- **Тесты:** добавлен `tests/test_security_and_perf_stage3a.py`.
+
 ## Чеклист проверки
 
 - [x] `pytest -m "not integration"` в `marketbase`
 - [x] `examples/demo_shop/manage.py check`
+- [x] `examples/demo_shop/manage.py makemigrations --check --dry-run`
 - [x] `ruff check --select E,F --ignore E501` по изменённым файлам
-- [x] Миграции БД не требуются (обратная совместимость сохранена)
+- [x] Миграция `demo_shop/0002` выполнена в 3 безопасных шага с автозаполнением `access_token`
