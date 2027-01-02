@@ -1,40 +1,42 @@
-# Мультиязычный и мультистрановый реестр правовых требований (`marketbase`)
+# Multilingual and Multi-Country Legal Requirements Registry (`marketbase`)
 
-> **Дата последней актуализации:** `2027-01-01`  
-> **Статус документа:** справочно-технический реестр требований для проектирования и эксплуатации `marketbase` / `artmarket` на рынках РФ и стран ЕАЭС.  
-> **Правовой дисклеймер:** материалы данного раздела носят исключительно справочный и технический характер и **не заменяют** консультацию квалифицированного местного юриста, налогового консультанта или бухгалтера. Перед выходом на рынок каждой страны все налоговые ставки, пороги, тексты оферт, политик конфиденциальности и условия платёжных провайдеров подлежат обязательной проверке локальными специалистами.
+> 🌐 **Languages:** **English** | [Русский](../ru/countries/README.md)
+
+> **Last updated:** `2027-01-01`  
+> **Document status:** reference and technical registry of requirements for designing and operating `marketbase` / `artmarket` in Russia and EAEU markets.  
+> **Legal disclaimer:** the materials in this section are provided solely for reference and technical purposes and **do not replace** advice from a qualified local lawyer, tax advisor, or accountant. Before entering each country's market, all tax rates, thresholds, terms of service (public offers), privacy policies, and payment provider terms must be reviewed by local specialists.
 
 ---
 
-## 1. Реестр стран и статус поддержки
+## 1. Country Registry and Support Status
 
-| Страна | Код ISO | Валюта | Статус в `marketbase` | Правовой документ | Примечания |
+| Country | ISO Code | Currency | Status in `marketbase` | Legal Document | Notes |
 | :--- | :---: | :---: | :--- | :--- | :--- |
-| **Россия** | `RU` | `RUB` (₽) | **Реализовано** (основной рынок Stage 1) | [`ru/legal.md`](./ru/legal.md) | 54-ФЗ, 422-ФЗ (НПД), 152-ФЗ, ЗоЗПП/ПП № 2463, 38-ФЗ, ЮKassa, СДЭК (Boxberry deprecated, 5Post stub). |
-| **Беларусь** | `BY` | `BYN` (Br) / `RUB` | **В планах (ЕАЭС)** | [`by/legal.md`](./by/legal.md) | Базовая готовность СДЭК (`country_code='BY'`). Требуются БЕЛГИЭ/Указ № 60 (для локального магазина), Торговый реестр, ЕРИП/Белкарт-МИР, СККО/СКНО, НДС по ст. 141-1 НК РБ. |
-| **Казахстан** | `KZ` | `KZT` (₸) / `RUB` | **В планах (ЕАЭС)** | [`kz/legal.md`](./kz/legal.md) | Требуются локализация ПДн (Закон № 94-V), учёт Нового НК РК с НДС **16%** (с 01.01.2026), условная регистрация в КГД МФ РК, Kaspi/FreedomPay, WebKassa/ОФД, двуязычие `kk`/`ru`. |
-| *Новая страна* | `XX` | — | **Шаблон онбординга** | [`country-onboarding-template.md`](./country-onboarding-template.md) | Обязательный юридический и технический чек-лист для подключения любой следующей юрисдикции. |
+| **Russia** | `RU` | `RUB` (₽) | **Implemented** (primary Stage 1 market) | [`ru/legal.md`](./ru/legal.md) | 54-FZ, 422-FZ (NPD), 152-FZ, ZoZPP / RF Government Decree No. 2463, 38-FZ, YooKassa, CDEK (Boxberry deprecated, 5Post stub). |
+| **Belarus** | `BY` | `BYN` (Br) / `RUB` | **Planned (EAEU)** | [`by/legal.md`](./by/legal.md) | Baseline CDEK readiness (`country_code='BY'`). Requires BelGIE / Decree No. 60 (for a local store), Trade Register, ERIP / Belkart-Mir, SKKO/SKNO, and VAT under Art. 141-1 of the Belarus Tax Code. |
+| **Kazakhstan** | `KZ` | `KZT` (₸) / `RUB` | **Planned (EAEU)** | [`kz/legal.md`](./kz/legal.md) | Requires PD localization (Law No. 94-V), compliance with the New Tax Code of Kazakhstan with **16%** VAT (from 2026-01-01), conditional registration with SRC (KGD), Kaspi / FreedomPay, WebKassa / OFD, and `kk`/`ru` bilingualism. |
+| *New country* | `XX` | — | **Onboarding template** | [`country-onboarding-template.md`](./country-onboarding-template.md) | Mandatory legal and technical checklist for adding any next jurisdiction. |
 
 ---
 
-## 2. Сводная сравнительная таблица (`2027-01-01`)
+## 2. Summary Comparison Table (`2027-01-01`)
 
-| Критерий | Россия (`RU`) | Беларусь (`BY`) | Казахстан (`KZ`) |
+| Criterion | Russia (`RU`) | Belarus (`BY`) | Kazakhstan (`KZ`) |
 | :--- | :--- | :--- | :--- |
-| **Валюта** | `RUB` (российский рубль) | `BYN` (белорусский рубль; трансгран. карты также `RUB`) | `KZT` (казахстанский тенге; трансгран. карты также `RUB`) |
-| **Основная ставка НДС (2027)** | **22%** (с 01.01.2026; ранее 20%); УСН **5%** / **7%** (порог освобождения **20 млн ₽** на 2026–2028 гг., ФЗ № 228-ФЗ) | **20%** (проверить ст. 141-1 НК РБ для дистанционной продажи из РФ; для локальных продавцов — по НК РБ) | **16%** (с 01.01.2026 по Новому НК РК; ранее 12%); порог НДС **10 000 МРП** (~46,93 млн ₸ при основном МРП **4 693 ₸** в 2027 г.) |
-| **Фискализация** | 54-ФЗ (онлайн-ККТ / ЮKassa, `vat_code 1..12`) или 422-ФЗ НПД («Мой налог», лимит **2,4 млн ₽**) | Локально: КСА / программная касса с **СКНО / СККО**. Кросс-бордер из РФ: 54-ФЗ/НПД РФ + проверка НДС РБ | Локально: онлайн-ККМ + **ОФД** / **WebKassa**. Кросс-бордер из РФ: 54-ФЗ/НПД РФ + условная регистрация в КГД |
-| **Закон о ПДн и регулятор** | **152-ФЗ**, **420-ФЗ**, **156-ФЗ**, **41-ФЗ**; регулятор **Роскомнадзор (РКН)** | **Закон РБ № 99-З**; регулятор **НЦЗПД** | **Закон РК № 94-V** (вкл. ст. 16 трансгран. передача); уполномоченный орган МЦРИАП РК |
-| **Локализация БД** | Да (ч. 5 ст. 18 152-ФЗ — серверы в РФ) | Требуется хостинг в РБ и регистрация в **БелГИЭ** для коммерческих сайтов/магазинов в РБ (Указ № 60); для трансграна уточнить с юристом РБ | Да (ст. 12 Закона № 94-V — хранение баз с ПДн граждан РК на серверах на территории РК) |
-| **Окно возврата (дист. торговля)** | **7 дней** (**3 мес.** без письменной памятки); возврат денег — **10 дней** (ЗоЗПП ст. 26.1, ПП № 2463) | **14 дней** (Закон РБ № 90-З; проверить исключения и перечень непродовольственных товаров) | **14 календарных дней** (Закон РК № 274-IV «О защите прав потребителей») |
-| **Платёжные рельсы** | **ЮKassa / ЮMoney** (МИР, карты РФ, СБП) | **ЕРИП**, **Белкарт**, **МИР** (Белкарт-МИР), локальные эквайеры (bePaid, WEBPAY и др.) | **Kaspi Pay / QR**, **FreedomPay**, карты Visa/Mastercard/МИР (с учётом ограничений банков) |
-| **Службы доставки** | СДЭК (`country_code='RU'`), Boxberry (*deprecated 01.10.2025*), 5Post (*stub*); план: Яндекс Доставка, Почта России | **СДЭК** `РФ→РБ` (`country_code='BY'` поддержан), Почта России / Белпочта, Европочта | **СДЭК** `РФ→КЗ` (`country_code='KZ'`), DPD, Почта России / Казпочта, Яндекс Доставка KZ |
-| **Реклама и мессенджеры** | **38-ФЗ** (`ERID` / ОРД / ЕРИР); **запрет рекламы в Telegram с 01.01.2027 (ФАС)**; **MAX** — общие правила маркировки | Закон РБ «О рекламе» + реестр рекламораспространителей (**МАРТ**); запрет прямых продаж в соцсетях без `.by`/`.бел` сайта и Торгового реестра | Закон РК «О рекламе» + требования **Закона «О языках»** (`kk` + `ru` для витрины и маркировки) |
-| **Статус в `marketbase`** | **Реализовано** (Stage 1) | Частично (`CdekProvider.country_code`) | Не начато (проектирование) |
+| **Currency** | `RUB` (Russian ruble) | `BYN` (Belarusian ruble; cross-border cards also `RUB`) | `KZT` (Kazakhstani tenge; cross-border cards also `RUB`) |
+| **Standard VAT rate (2027)** | **22%** (since 2026-01-01; previously 20%); USN **5%** / **7%** (exemption threshold **20M RUB** for 2026–2028, Federal Law No. 228-FZ) | **20%** (verify Art. 141-1 of the Belarus Tax Code for distance sales from Russia; for local sellers, per the Belarus Tax Code) | **16%** (since 2026-01-01 under the New Tax Code of Kazakhstan; previously 12%); VAT threshold **10,000 MCI** (~46.93M KZT at the base 2027 MCI of **4,693 KZT**) |
+| **Fiscalization** | 54-FZ (online cash register / YooKassa, `vat_code 1..12`) or 422-FZ NPD (Moy Nalog / My Tax, **2.4M RUB** limit) | Local: cash register / software POS with **SKNO / SKKO**. Cross-border from Russia: RF 54-FZ/NPD + Belarus VAT review | Local: online cash register (KKM) + **OFD** / **WebKassa**. Cross-border from Russia: RF 54-FZ/NPD + conditional SRC (KGD) registration |
+| **Personal data law & regulator** | **152-FZ**, **420-FZ**, **156-FZ**, **41-FZ**; regulator **Roskomnadzor (RKN)** | **Belarus Law No. 99-Z**; regulator **NCPDP** | **Kazakhstan Law No. 94-V** (incl. Art. 16 cross-border transfer); competent authority MDDIAI |
+| **Database localization** | Yes (Art. 18(5) of 152-FZ — servers in Russia) | Hosting in Belarus and **BelGIE** registration required for commercial websites/stores in Belarus (Decree No. 60); verify cross-border case with a Belarus lawyer | Yes (Art. 12 of Law No. 94-V — databases containing PD of Kazakh citizens must be stored on servers in Kazakhstan) |
+| **Return window (distance sales)** | **7 days** (**3 months** without a written notice); refund within **10 days** (ZoZPP Art. 26.1, Decree No. 2463) | **14 days** (Belarus Law No. 90-Z; check exclusions and list of non-returnable goods) | **14 calendar days** (Kazakhstan Law No. 274-IV on Consumer Rights Protection) |
+| **Payment rails** | **YooKassa / YooMoney** (Mir, RF cards, SBP) | **ERIP**, **Belkart**, **Mir** (Belkart-Mir), local acquirers (bePaid, WEBPAY, etc.) | **Kaspi Pay / QR**, **FreedomPay**, Visa/Mastercard/Mir cards (subject to bank restrictions) |
+| **Delivery carriers** | CDEK (`country_code='RU'`), Boxberry (*deprecated 2025-10-01*), 5Post (*stub*); planned: Yandex Delivery, Russian Post | **CDEK** `RU→BY` (`country_code='BY'` supported), Russian Post / Belpochta, Evropochta | **CDEK** `RU→KZ` (`country_code='KZ'`), DPD, Russian Post / Kazpost, Yandex Delivery KZ |
+| **Advertising & messengers** | **38-FZ** (`ERID` / ORD / ERIR); **ban on advertising in Telegram effective 2027-01-01 (FAS)**; **MAX** — general labeling rules | Belarus Law on Advertising + Register of Advertising Distributors (**MART**); ban on direct social-media sales without a `.by`/`.bel` website and Trade Register entry | Kazakhstan Law on Advertising + **Law on Languages** requirements (`kk` + `ru` for storefront and labeling) |
+| **Status in `marketbase`** | **Implemented** (Stage 1) | Partial (`CdekProvider.country_code`) | Not started (design phase) |
 
 ---
 
-## 3. Порядок обновления документации
+## 3. Documentation Maintenance Procedure
 
-1. При каждом изменении налогового, потребительского или информационного законодательства (обычно 1 января и 1 сентября календарного года) актуализируйте соответствующий `<country>/legal.md` и обновляйте строку `Дата последней актуализации`.
-2. Для добавления новой страны скопируйте [`country-onboarding-template.md`](./country-onboarding-template.md) в `docs/countries/<iso_code>/legal.md`, заполните все разделы, подтвердите спорные пункты у локального юриста и добавьте строку в таблицы выше.
+1. Whenever tax, consumer protection, or information law changes (typically on January 1 and September 1 of each calendar year), update the corresponding `<country>/legal.md` and refresh its `Last updated` line.
+2. To add a new country, copy [`country-onboarding-template.md`](./country-onboarding-template.md) to `docs/countries/<iso_code>/legal.md`, complete every section, confirm contested points with a local lawyer, and add a row to the tables above.

@@ -1,231 +1,233 @@
-# Требования, архитектура и оценка трудозатрат: отдельное Android-приложение на базе `marketbase`
+# Requirements, Architecture, and Effort Estimation: Standalone Android App Powered by `marketbase`
 
-> **Дата последней актуализации:** `2027-01-01`  
-> **Базовая ветка анализа:** `feat/release-readiness-admin-db-audits-sdd-tdd` (`marketbase` `435ad6d`, `artmarket` `c95670a`)  
-> **Статус документа:** Исследование и спецификация (Stage 2C, Part 5/5)  
-> **Связанные документы:** [`./release-readiness-audit.md`](./release-readiness-audit.md), [`./legal-and-yookassa-guide.md`](./legal-and-yookassa-guide.md), `artmarket/docs/android-app-requirements.md`
+> 🌐 **Languages:** **English** | [Русский](ru/android-app-requirements.md)
 
----
-
-## Содержание
-
-1. [Цели и бизнес-задачи](#1-цели-и-бизнес-задачи)
-2. [Анализ текущего фронтенда и бэкенда (`marketbase` + `artmarket`)](#2-анализ-текущего-фронтенда-и-бэкенда-marketbase--artmarket)
-3. [Сравнение архитектурных вариантов](#3-сравнение-архитектурных-вариантов)
-4. [Детальные технические требования к Android-оболочке (MVP + v1.1)](#4-детальные-технические-требования-к-android-оболочке-mvp--v11)
-5. [Необходимые доработки в `marketbase` и бэкенде](#5-необходимые-доработки-в-marketbase-и-бэкенде)
-6. [Дистрибуция, публикация и юридические требования (2027, РФ)](#6-дистрибуция-публикация-и-юридические-требования-2027-рф)
-7. [Трудозатраты, этапы, ресурсы, риски и критерии Go/No-Go](#7-трудозатраты-этапы-ресурсы-риски-и-критерии-gono-go)
+> **Last updated:** `2027-01-01`  
+> **Baseline analysis branch:** `feat/release-readiness-admin-db-audits-sdd-tdd` (`marketbase` `435ad6d`, `artmarket` `c95670a`)  
+> **Document status:** Research and specification (Stage 2C, Part 5/5)  
+> **Related documents:** [`./release-readiness-audit.md`](./release-readiness-audit.md), [`./legal-and-yookassa-guide.md`](./legal-and-yookassa-guide.md), `artmarket/docs/android-app-requirements.md`
 
 ---
 
-## 1. Цели и бизнес-задачи
+## Table of Contents
 
-Настоящий документ описывает переиспользуемую архитектуру, технические требования, юридические ограничения РФ на 2027 год и оценку трудозатрат для запуска **отдельного Android-приложения** поверх любого интернет-магазина или маркетплейса на базе фреймворка `marketbase` (эталонная витрина — `artmarket`).
-
-Ключевые бизнес-задачи:
-
-1. **Независимость от мессенджеров и регуляторных ограничений.** Telegram и MAX остаются важными каналами привлечения и повторных продаж, однако бизнес не должен полностью зависеть от доступности, правил модерации или блокировок конкретной платформы. Собственное приложение даёт прямой контролируемый канал продаж.
-2. **Удержание и рост повторных покупок (Retention).** Иконка на рабочем столе смартфона, сохранённая корзина/сессия, мгновенный возврат к статусу заказа и привычная нативная навигация снижают трение при повторном визите.
-3. **Прямые бесплатные push-уведомления.** Информирование покупателя об изменении статуса заказа, подтверждении оплаты, передаче в доставку и трек-номере (плюс опциональные промо-рассылки с отдельным согласием по 38-ФЗ) без оплаты SMS и без привязки к боту мессенджера.
-4. **Быстрый мобильный UX с локальным кэшированием.** Дисковое кэширование фотографий товаров и статики ускоряет просмотр каталога в мобильных сетях 3G/4G и обеспечивает аккуратный экран при потере связи.
-5. **Дистрибуция на российском рынке.** Основной канал — **RuStore** (приоритет №1 для РФ), резервный/прямой — **APK с сайта магазина** (с проверкой SHA-256 и встроенным уведомлением об обновлениях), опциональный — **Google Play** (с учётом ограничений 2025–2027 гг. для российских аккаунтов).
-6. **White-label переиспользование.** Единый репозиторий оболочки `marketbase-android-shell` с Gradle `productFlavors` позволяет выпускать брендированное приложение для каждого нового магазина на `marketbase` за счёт конфигурации (домен, `applicationId`, палитра, иконка, ключи подписи, RuStore Project ID) без дублирования кода.
+1. [Goals and Business Objectives](#1-goals-and-business-objectives)
+2. [Analysis of the Current Frontend and Backend (`marketbase` + `artmarket`)](#2-analysis-of-the-current-frontend-and-backend-marketbase--artmarket)
+3. [Comparison of Architectural Options](#3-comparison-of-architectural-options)
+4. [Detailed Technical Requirements for the Android Shell (MVP + v1.1)](#4-detailed-technical-requirements-for-the-android-shell-mvp--v11)
+5. [Required Changes in `marketbase` and the Backend](#5-required-changes-in-marketbase-and-the-backend)
+6. [Distribution, Publishing, and Legal Requirements (2027, Russia)](#6-distribution-publishing-and-legal-requirements-2027-russia)
+7. [Effort Estimation, Phases, Resources, Risks, and Go/No-Go Criteria](#7-effort-estimation-phases-resources-risks-and-gono-go-criteria)
 
 ---
 
-## 2. Анализ текущего фронтенда и бэкенда (`marketbase` + `artmarket`)
+## 1. Goals and Business Objectives
 
-Выводы ниже основаны на фактической ревизии кода в ветке `feat/release-readiness-admin-db-audits-sdd-tdd` (`marketbase` `435ad6d`, `artmarket` `c95670a`).
+This document describes a reusable architecture, technical requirements, Russian legal constraints for 2027, and effort estimates for launching a **standalone Android app** on top of any online store or marketplace built with the `marketbase` framework (reference storefront: `artmarket`).
 
-### 2.1. Архитектура UI и API
+Key business objectives:
 
-- **Рендеринг:** серверный Django 6 SSR (`templates/base.html`, `marketplace/marketplace.html`, `marketplace/product_detail.html`, `marketplace/cart.html`, `marketplace/order_status.html`, `marketplace/max/home.html`) + vanilla JS (`static/marketplace/js/cart.js`).
-- **Существующие JSON-эндпоинты (`apps/marketplace/urls.py` и `market_base/django_app/urls.py`):**
-  - Каталог: `/marketplace/api/products/`, `/marketplace/api/categories/` (сейчас без пагинации и без расширенного фильтра по продавцу/складу в API — SSR-каталог в `marketplace_home` поддерживает пагинацию по 12 товаров и поиск).
-  - Корзина: `/marketplace/cart/add/`, `/cart/update/`, `/cart/remove/`, `/cart/summary/`, `/cart/clear/`.
-  - Доставка: `/marketplace/api/delivery/quote/`, `/autocomplete/`, `/pickup-points/`, `/suggest-address/`.
-  - Заказы и мессенджеры: `/marketplace/api/messenger/bind/`, `/marketplace/api/orders/create/`, `/marketplace/api/orders/<id>/sync/`, `/marketplace/healthz/`.
-  - Вебхуки: `/marketplace/api/webhooks/yookassa/`, `/marketplace/api/webhooks/max/`.
+1. **Independence from messengers and regulatory restrictions.** Telegram and MAX remain important acquisition and repeat-sales channels, but the business must not rely entirely on the availability, moderation rules, or blocking of any single platform. A dedicated app provides a direct, controlled sales channel.
+2. **Retention and repeat purchases.** A home-screen icon, persisted cart/session, instant return to order status, and familiar native navigation reduce friction on repeat visits.
+3. **Direct free push notifications.** Notifying buyers about order status changes, payment confirmation, handoff to delivery, and tracking numbers (plus optional promotional broadcasts with separate consent under 38-FZ) without paying for SMS or tying notifications to a messenger bot.
+4. **Fast mobile UX with local caching.** Disk caching of product photos and static assets speeds up catalog browsing over 3G/4G networks and provides a graceful offline screen when connectivity drops.
+5. **Distribution in the Russian market.** Primary channel — **RuStore** (priority #1 for Russia); fallback/direct channel — **APK from the store's website** (with SHA-256 verification and built-in update notifications); optional channel — **Google Play** (accounting for 2025–2027 restrictions on Russian accounts).
+6. **White-label reuse.** A single shell repository `marketbase-android-shell` with Gradle `productFlavors` enables shipping a branded app for each new store built on `marketbase` purely via configuration (domain, `applicationId`, palette, icon, signing keys, RuStore Project ID) without duplicating code.
 
-### 2.2. Измеренные размеры статики и внешние зависимости
+---
 
-Проверка шаблонов (`templates/`) и статики (`static/marketplace/`) показала **полное отсутствие внешних CDN и сторонних веб-шрифтов**:
+## 2. Analysis of the Current Frontend and Backend (`marketbase` + `artmarket`)
 
-- В `app.css` используется системный стек `system-ui, -apple-system, Segoe UI, Roboto, sans-serif`; от тяжёлого Tailwind CDN JIT проект уже отказался в пользу компактного локального CSS.
-- Единственный `http(s)://` URL в шаблонах и статике — стандартный namespace `xmlns="http://www.w3.org/2000/svg"` внутри inline SVG в `base.html`.
+The findings below are based on the actual code revision on branch `feat/release-readiness-admin-db-audits-sdd-tdd` (`marketbase` `435ad6d`, `artmarket` `c95670a`).
 
-Точные размеры файлов в `static/marketplace/`:
+### 2.1. UI and API Architecture
 
-| Файл | Размер (байт) | Размер (КБ) | Доля в `static/marketplace/` | Роль и замечания для Android |
+- **Rendering:** server-side Django 6 SSR (`templates/base.html`, `marketplace/marketplace.html`, `marketplace/product_detail.html`, `marketplace/cart.html`, `marketplace/order_status.html`, `marketplace/max/home.html`) + vanilla JS (`static/marketplace/js/cart.js`).
+- **Existing JSON endpoints (`apps/marketplace/urls.py` and `market_base/django_app/urls.py`):**
+  - Catalog: `/marketplace/api/products/`, `/marketplace/api/categories/` (currently without pagination and without extended seller/warehouse filtering in the API — the SSR catalog in `marketplace_home` supports 12-item pagination and search).
+  - Cart: `/marketplace/cart/add/`, `/cart/update/`, `/cart/remove/`, `/cart/summary/`, `/cart/clear/`.
+  - Delivery: `/marketplace/api/delivery/quote/`, `/autocomplete/`, `/pickup-points/`, `/suggest-address/`.
+  - Orders and messengers: `/marketplace/api/messenger/bind/`, `/marketplace/api/orders/create/`, `/marketplace/api/orders/<id>/sync/`, `/marketplace/healthz/`.
+  - Webhooks: `/marketplace/api/webhooks/yookassa/`, `/marketplace/api/webhooks/max/`.
+
+### 2.2. Measured Static Asset Sizes and External Dependencies
+
+An audit of `templates/` and `static/marketplace/` confirmed the **complete absence of external CDNs and third-party web fonts**:
+
+- `app.css` uses the system font stack `system-ui, -apple-system, Segoe UI, Roboto, sans-serif`; the project has already dropped the heavy Tailwind CDN JIT in favor of compact local CSS.
+- The only `http(s)://` URL in templates and static files is the standard namespace `xmlns="http://www.w3.org/2000/svg"` inside an inline SVG in `base.html`.
+
+Exact file sizes in `static/marketplace/`:
+
+| File | Size (bytes) | Size (KB) | Share of `static/marketplace/` | Role and Notes for Android |
 | :--- | ---: | ---: | ---: | :--- |
-| `css/app.css` | 12 295 | ~12,0 | 6,4% | Основные стили витрины |
-| `js/cart.js` | 14 592 | ~14,3 | 7,6% | Работа с корзиной и `BSL.*` |
-| `images/placeholder.jpg` | 5 037 | ~4,9 | 2,6% | Основной placeholder (`preload` в `base.html`) |
-| `images/placeholder.png` | 1 776 | ~1,7 | 0,9% | Запасной placeholder |
-| `images/placeholder.svg` | 400 | ~0,4 | 0,2% | Векторный placeholder |
-| `js/vendor/max-web-app.js` | 28 532 | ~27,9 | 14,9% | SDK MAX Mini App (грузится с `defer` всегда) |
-| `js/vendor/telegram-web-app.js` | 127 770 | ~124,8 | 66,8% | SDK Telegram Mini App (грузится с `defer` всегда) |
-| **Итого витрина (без `admin_warehouse_helper.js` — 17 725 Б)** | **190 402** | **~185,9** | **100%** | **Из них 156 302 Б (~152,6 КБ, 82,1%) — ненужные в Android мессенджер-SDK** |
+| `css/app.css` | 12,295 | ~12.0 | 6.4% | Core storefront styles |
+| `js/cart.js` | 14,592 | ~14.3 | 7.6% | Cart operations and `BSL.*` |
+| `images/placeholder.jpg` | 5,037 | ~4.9 | 2.6% | Primary placeholder (`preload` in `base.html`) |
+| `images/placeholder.png` | 1,776 | ~1.7 | 0.9% | Fallback placeholder |
+| `images/placeholder.svg` | 400 | ~0.4 | 0.2% | Vector placeholder |
+| `js/vendor/max-web-app.js` | 28,532 | ~27.9 | 14.9% | MAX Mini App SDK (always loaded with `defer`) |
+| `js/vendor/telegram-web-app.js` | 127,770 | ~124.8 | 66.8% | Telegram Mini App SDK (always loaded with `defer`) |
+| **Total storefront (excluding `admin_warehouse_helper.js` — 17,725 B)** | **190,402** | **~185.9** | **100%** | **Of which 156,302 B (~152.6 KB, 82.1%) are messenger SDKs unneeded on Android** |
 
-> **Вывод для производительности:** при условном отключении `telegram-web-app.js` и `max-web-app.js` для платформы `android` (и `web` вне мессенджеров) суммарный объём клиентской статики витрины снижается со **~186 КБ до ~31,2 КБ** (без учёта gzip; с gzip — менее 12 КБ). Это делает загрузку оболочки исключительно быстрой даже на слабых мобильных соединениях.
+> **Performance takeaway:** conditionally disabling `telegram-web-app.js` and `max-web-app.js` for the `android` platform (and `web` outside messengers) shrinks total client-side storefront static assets from **~186 KB to ~31.2 KB** (uncompressed; under 12 KB gzipped). This makes shell startup exceptionally fast even on weak mobile connections.
 
-### 2.3. Кэширование, раздача статики и медиа
+### 2.3. Caching, Static File Serving, and Media
 
-- В `artmarket/lizart/settings.py` не настроен `ManifestStaticFilesStorage` (хэширование имён файлов для сброса кэша) и не подключён `WhiteNoise`.
-- `deploy/Caddyfile` содержит только `encode gzip` и `reverse_proxy web:8000` — нет явной раздачи `/static/` и `/media/` с заголовками `Cache-Control` / `ETag`.
-- В `lizart/urls.py` раздача `STATIC_URL` и `MEDIA_URL` включена только при `DEBUG=True`. В продакшене это необходимо вынести в Caddy/nginx.
-- `Product.image` (`ImageField(upload_to='products/')`) сохраняет загруженные изображения без генерации миниатюр/WebP. В `marketbase/pyproject.toml` зависимость `pillow>=10.0.0` уже указана, но в `artmarket/requirements.txt` она закомментирована, и конвейера ресайза/WebP нет.
+- `artmarket/lizart/settings.py` does not configure `ManifestStaticFilesStorage` (content-hashed filenames for cache busting) or `WhiteNoise`.
+- `deploy/Caddyfile` only contains `encode gzip` and `reverse_proxy web:8000` — there is no explicit `/static/` or `/media/` serving with `Cache-Control` / `ETag` headers.
+- `lizart/urls.py` only serves `STATIC_URL` and `MEDIA_URL` when `DEBUG=True`. In production, this must be offloaded to Caddy/nginx.
+- `Product.image` (`ImageField(upload_to='products/')`) saves uploaded images without generating thumbnails or WebP variants. `pillow>=10.0.0` is already listed in `marketbase/pyproject.toml`, but it is commented out in `artmarket/requirements.txt`, and no resize/WebP pipeline exists.
 
-### 2.4. Middleware, cookies и заголовки безопасности
+### 2.4. Middleware, Cookies, and Security Headers
 
-- **`AdaptiveCookieMiddleware`** (`market_base/django_app/middleware.py`; также продублирован в `apps/marketplace/middleware.py` и подключён именно локальный вариант в `lizart/settings.py`): стоит выше `SessionMiddleware`. На HTTP-запросах снимает `Secure` и понижает `SameSite=None` до `Lax`; на HTTPS сохраняет `Secure; SameSite=None` для cross-site WebView Telegram/MAX.
-- **`MiniAppSecurityHeadersMiddleware`** (`market_base/django_app/middleware.py`): ставит `X-Frame-Options: DENY` и `Content-Security-Policy: frame-ancestors 'none'` для `/admin/`, и убирает `X-Frame-Options` с явным `frame-ancestors` (`'self'`, `web.telegram.org`, `*.telegram.org`, `t.me`, `web.max.ru`, `*.max.ru`) на витрине. Android WebView открывает витрину как top-level документ, поэтому `frame-ancestors` не блокирует работу; при этом `/admin/` остаётся защищённым от clickjacking.
+- **`AdaptiveCookieMiddleware`** (`market_base/django_app/middleware.py`; also duplicated in `apps/marketplace/middleware.py`, with the local variant wired in `lizart/settings.py`): sits above `SessionMiddleware`. On HTTP requests it strips `Secure` and downgrades `SameSite=None` to `Lax`; on HTTPS it preserves `Secure; SameSite=None` for cross-site Telegram/MAX WebViews.
+- **`MiniAppSecurityHeadersMiddleware`** (`market_base/django_app/middleware.py`): sets `X-Frame-Options: DENY` and `Content-Security-Policy: frame-ancestors 'none'` on `/admin/`, and removes `X-Frame-Options` with an explicit `frame-ancestors` policy (`'self'`, `web.telegram.org`, `*.telegram.org`, `t.me`, `web.max.ru`, `*.max.ru`) on the storefront. Android WebView loads the storefront as a top-level document, so `frame-ancestors` does not interfere, while `/admin/` remains protected against clickjacking.
 
-### 2.5. JS-адаптеры, сессия и корзина
+### 2.5. JS Adapters, Session, and Cart
 
-- Глобальный объект `window.BSL` в `templates/base.html` и `cart.js` различает только `'web' | 'telegram' | 'max'`.
-- `templates/marketplace/cart.html` явно нормализует платформу как `platform === 'max' ? 'max' : (platform === 'telegram' ? 'telegram' : 'web')`, поэтому без правок Android-заказ сохранится с `messenger_platform='web'`.
-- `templates/marketplace/order_status.html` вызывает `BSL.openExternalUrl(url)` только при `BSL.platform === 'max' || BSL.platform === 'telegram'`. Для оплаты в Chrome Custom Tabs из Android этот перехват нужно расширить на `android`.
-- `BaseCart` (`market_base/django_app/cart.py`) хранит корзину в Django-сессии с опциональной синхронизацией в `MessengerCart` по `(platform, user_id)`. В Android WebView cookie-сессия сохраняется через `CookieManager` (`flush()`), но при переустановке или очистке данных корзина без привязки аккаунта/устройства теряется.
+- The global `window.BSL` object in `templates/base.html` and `cart.js` only distinguishes `'web' | 'telegram' | 'max'`.
+- `templates/marketplace/cart.html` explicitly normalizes the platform via `platform === 'max' ? 'max' : (platform === 'telegram' ? 'telegram' : 'web')`, so without changes, Android orders would be recorded with `messenger_platform='web'`.
+- `templates/marketplace/order_status.html` calls `BSL.openExternalUrl(url)` only when `BSL.platform === 'max' || BSL.platform === 'telegram'`. To open payments in Chrome Custom Tabs from Android, this interception must be extended to `android`.
+- `BaseCart` (`market_base/django_app/cart.py`) stores the cart in the Django session with optional synchronization into `MessengerCart` keyed by `(platform, user_id)`. In Android WebView, the cookie session persists via `CookieManager` (`flush()`), but on reinstall or app-data wipe the cart is lost without an account/device binding.
 
-### 2.6. Платёжный поток (`yookassa.py`, `routing.py`, `views.py`)
+### 2.6. Payment Flow (`yookassa.py`, `routing.py`, `views.py`)
 
-- `YooKassaProvider` использует редирект-сценарий (`confirmation.type = "redirect"`) и `return_url`, формируемый через `_resolve_order_return_url()` (в проде — `https://<домен>/marketplace/orders/<id>/`).
-- Поддерживаются два режима маршрутизации: `SeparatePaymentsRouting` (пошаговая оплата по каждому продавцу в заказе, используется в `create_order`) и `SplitPaymentsRouting` (`POST /v3/receipts` с `on_behalf_of`).
-- На странице `order_status.html` работает автополлинг `GET /marketplace/api/orders/<id>/sync/` каждые 3,5 секунды до перехода в финальный статус (`succeeded`, `canceled`, `cancelled`, `refunded`).
-- **Критический пробел безопасности перед Push и App Links:** эндпоинты `/marketplace/orders/<int:order_id>/` и `/marketplace/api/orders/<int:order_id>/sync/` не защищены подписанным токеном (`public_token` / `django.core.signing`). Последовательный числовой `order_id` позволяет перебрать чужие заказы и получить ФИО, телефон, email и адрес доставки. До отправки ссылок на заказы в push-уведомлениях или App Links эта защита обязательна.
-- Функции `notify_order_paid` (`marketbase`) и `_notify_order_paid` (`artmarket`) поддерживают только email и ботов мессенджеров — канала push-уведомлений пока нет.
+- `YooKassaProvider` uses the redirect flow (`confirmation.type = "redirect"`) and a `return_url` generated via `_resolve_order_return_url()` (in production: `https://<domain>/marketplace/orders/<id>/`).
+- Two routing modes are supported: `SeparatePaymentsRouting` (step-by-step payment per seller in the order, used in `create_order`) and `SplitPaymentsRouting` (`POST /v3/receipts` with `on_behalf_of`).
+- `order_status.html` polls `GET /marketplace/api/orders/<id>/sync/` every 3.5 seconds until reaching a terminal status (`succeeded`, `canceled`, `cancelled`, `refunded`).
+- **Critical security gap before Push and App Links:** endpoints `/marketplace/orders/<int:order_id>/` and `/marketplace/api/orders/<int:order_id>/sync/` are not protected by a signed token (`public_token` / `django.core.signing`). Sequential numeric `order_id` values allow enumerating other customers' orders and reading full names, phone numbers, emails, and delivery addresses. This fix is mandatory before sending order links in push notifications or App Links.
+- `notify_order_paid` (`marketbase`) and `_notify_order_paid` (`artmarket`) currently support only email and messenger bots — there is no push notification channel yet.
 
-### 2.7. Сертификаты Минцифры (`max_ssl.py`)
+### 2.7. Mintsifry Certificates (`max_ssl.py`)
 
-- В `market_base/messengers/certs/` лежат `russian_trusted_root_ca.cer` (2 056 Б) и `russian_trusted_sub_ca.cer` (2 576 Б).
-- `max_ssl.py` склеивает их с бандлом `certifi` **на сервере** для исходящих запросов Python `requests` к `https://platform-api2.max.ru`.
-- На **клиентской стороне (Android)** домен собственной витрины обязан использовать публичный TLS-сертификат из стандартного хранилища ОС (Let's Encrypt / GlobalSign и т. п.) — тогда никаких специальных корневых сертификатов для самой витрины не требуется. Если же в будущем приложению понадобится напрямую обращаться к домену, подписанному УЦ Минцифры, потребуется точечный `network_security_config.xml` (подробно в разделе 4.8).
+- `market_base/messengers/certs/` contains `russian_trusted_root_ca.cer` (2,056 B) and `russian_trusted_sub_ca.cer` (2,576 B).
+- `max_ssl.py` bundles them with `certifi` **server-side** for outbound Python `requests` calls to `https://platform-api2.max.ru`.
+- On the **client side (Android)**, the storefront's own domain must use a public TLS certificate from the standard OS trust store (Let's Encrypt / GlobalSign, etc.) — no custom root certificates are needed for the storefront itself. If the app ever needs to call a domain signed by the Mintsifry CA directly, a targeted `network_security_config.xml` rule will be required (detailed in Section 4.8).
 
 ---
 
-## 3. Сравнение архитектурных вариантов
+## 3. Comparison of Architectural Options
 
-Ниже приведено сравнение четырёх реалистичных подходов применительно к стеку `marketbase` (Django 6 SSR + ЮKassa + СДЭК/5Post/Яндекс Доставка + рынок РФ).
+Below is a comparison of four realistic approaches tailored to the `marketbase` stack (Django 6 SSR + YooKassa + CDEK / 5Post / Yandex Delivery + Russian market).
 
-### Краткое описание вариантов
+### Summary of Options
 
-- **Вариант A — Нативная Kotlin Android-оболочка (`WebView`) + `MarketBaseAndroidBridge` + HTTP/Disk/Asset кэш + Chrome Custom Tabs для оплаты *(рекомендуемый MVP)*.**  
-  Тонкое нативное приложение на Kotlin/Jetpack загружает существующую адаптивную SSR-витрину, перехватывает оплату и СБП (CCT / `Intent`), добавляет RuStore Push SDK, App Links, кэш статики и изображений, Splash Screen и graceful-офлайн.
-- **Вариант B — Trusted Web Activity (TWA) / PWA.**  
-  Полноэкранная обёртка над установленным Chrome (через `assetlinks.json` и `manifest.webmanifest`) без собственного JS-моста. Подходит только для простого каталога в экосистеме Google/Chrome.
-- **Вариант C — Capacitor / Ionic WebView.**  
-  Гибридная обёртка с экосистемой npm-плагинов и JS-слоем поверх Node.js-сборки. В проекте без Node.js/SPA добавляет лишний стек и сложную интеграцию с RuStore Push SDK.
-- **Вариант D — Кроссплатформенный нативный UI (Flutter / Kotlin Multiplatform / React Native).**  
-  Полная перепись клиентского интерфейса поверх REST/JSON API. Требует отдельной мобильной команды и серьёзного расширения API (аутентификация, пагинация, корзина без сессий, чекаут, локализация, юр. экраны).
+- **Option A — Native Kotlin Android shell (`WebView`) + `MarketBaseAndroidBridge` + HTTP/Disk/Asset caching + Chrome Custom Tabs for payments *(recommended MVP)*.**  
+  A thin native Kotlin/Jetpack app loads the existing responsive SSR storefront, intercepts payments and SBP (`CCT` / `Intent`), adds RuStore Push SDK, App Links, static/image caching, Splash Screen, and graceful offline handling.
+- **Option B — Trusted Web Activity (TWA) / PWA.**  
+  Full-screen wrapper around an installed Chrome browser (via `assetlinks.json` and `manifest.webmanifest`) with no custom JS bridge. Suitable only for a simple catalog inside the Google/Chrome ecosystem.
+- **Option C — Capacitor / Ionic WebView.**  
+  Hybrid wrapper relying on an npm plugin ecosystem and a JS build layer on top of Node.js. In a repo without Node.js/SPA, this adds unnecessary toolchain complexity and complicates RuStore Push SDK integration.
+- **Option D — Cross-platform native UI (Flutter / Kotlin Multiplatform / React Native).**  
+  Complete rewrite of the client UI on top of REST/JSON APIs. Requires a separate mobile team and substantial API expansion (auth, pagination, stateless cart, checkout, localization, legal screens).
 
-### Сравнительная матрица
+### Comparison Matrix
 
-| Критерий | A: Kotlin `WebView` + Bridge + CCT **(Рекомендуем)** | B: TWA / PWA | C: Capacitor / Ionic | D: Flutter / KMP / React Native |
+| Criterion | A: Kotlin `WebView` + Bridge + CCT **(Recommended)** | B: TWA / PWA | C: Capacitor / Ionic | D: Flutter / KMP / React Native |
 | :--- | :--- | :--- | :--- | :--- |
-| **Переиспользование Django SSR** | **~95%** (все шаблоны, формы, фильтры, 152-ФЗ чекбоксы и i18n работают сразу) | ~95% | ~85–90% (нужен дополнительный JS/Node build-слой) | **0%** (весь UI пишется с нуля; нужен полный REST API) |
-| **Оценка трудозатрат MVP** | **Низкая** (56–112 ч с ИИ; 124–228 ч без ИИ) | Очень низкая (24–48 ч), но с критичными ограничениями в РФ | Средняя (100–180 ч с учётом плагинов и Node-сборки) | **Высокая** (350–700+ ч без учёта доработки REST API) |
-| **Оплата ЮKassa и СБП (`qr.nspk.ru`, `bank*://`)** | **Отлично**: явный перехват в `shouldOverrideUrlLoading`, `<queries>`, Chrome Custom Tabs и чистый возврат по App Links | Хорошо в Chrome, но **зависит от браузера по умолчанию** (часто ломается без Chrome на Huawei/Китай-смартфонах РФ) | Средне: требуются кастомные плагины / правки нативного `MainActivity` | Отлично (доступен нативный YooKassa Mobile SDK) |
-| **Push-уведомления (RuStore Push SDK)** | **Нативно** (`ru.rustore.sdk:pushclient` из коробки, без трансграничной передачи ПДн) | **Слабо / проблематично**: Web Push через FCM плохо работает на устройствах без GMS и блокирует нативный RuStore Push | Сложно: нет официального RuStore Push плагина, нужно писать свой Capacitor-плагин | Хорошо (есть обёртки для Flutter/RN, но требуют поддержки) |
-| **Кэширование и офлайн** | **Хорошо**: `Cache-Control`/`ETag` + OkHttp LRU-кэш изображений + `WebViewAssetLoader` | Хорошо через Service Worker, но зависит от квот браузера и версии Chrome | Хорошо (Service Worker + плагины FS) | **Отлично** (локальная БД + кэш изображений + 60/120 fps) |
-| **White-label переиспользование** | **Очень высокое** (Gradle `productFlavors`, один shell-репозиторий для всех магазинов) | Высокое (Bubblewrap-шаблон) | Среднее (требуется синхронизация npm + native конфигов) | Высокое после больших первичных инвестиций |
-| **Модерация RuStore** | **Низкий риск** (главное: стабильный UX, Splash, офлайн-экран, декларация ЮKassa) | **Высокий риск / неприменимо** (жёсткая привязка к Chrome, слабая работа на Huawei/AOSP без Chrome) | Низкий–средний | Минимальный риск |
-| **Модерация Google Play** | Средний риск (*Minimum Functionality* — компенсируется Push, App Links, кэшем, нативной навигацией) | Средний–высокий (строгая проверка WebAPK/Digital Asset Links) | Средний | Минимальный риск |
-| **Стек и сопровождение** | Минимальный: Django + Kotlin (~1 500–2 500 строк оболочки) | Минимальный, но тупиковый для РФ | Лишний Node.js/npm-контур в Python-команде | Высокое: две кодовые базы UI (web + mobile) |
-| **Размер APK / UX** | ~5–12 МБ (без движка), плавный системный WebView | ~1–3 МБ (требует Chrome) | ~8–20 МБ | ~20–45 МБ, самый плавный UI |
+| **Django SSR reuse** | **~95%** (all templates, forms, filters, 152-FZ checkboxes, and i18n work immediately) | ~95% | ~85–90% (requires an extra JS/Node build layer) | **0%** (entire UI rewritten from scratch; needs full REST API) |
+| **MVP effort estimate** | **Low** (56–112 h with AI; 124–228 h without AI) | Very low (24–48 h), with critical limitations in Russia | Medium (100–180 h including plugins and Node build) | **High** (350–700+ h excluding REST API work) |
+| **YooKassa and SBP payments (`qr.nspk.ru`, `bank*://`)** | **Excellent**: explicit interception in `shouldOverrideUrlLoading`, `<queries>`, Chrome Custom Tabs, and clean return via App Links | Good in Chrome, but **depends on the default browser** (often breaks without Chrome on Huawei / Chinese phones in Russia) | Medium: requires custom plugins / edits to native `MainActivity` | Excellent (native YooKassa Mobile SDK available) |
+| **Push notifications (RuStore Push SDK)** | **Native** (`ru.rustore.sdk:pushclient` out of the box, no cross-border PD transfer) | **Weak / problematic**: Web Push via FCM performs poorly without GMS and blocks native RuStore Push | Hard: no official RuStore Push plugin; requires writing a custom Capacitor plugin | Good (Flutter/RN wrappers exist, but need ongoing maintenance) |
+| **Caching and offline** | **Good**: `Cache-Control`/`ETag` + OkHttp LRU image cache + `WebViewAssetLoader` | Good via Service Worker, but subject to browser quotas and Chrome version | Good (Service Worker + FS plugins) | **Excellent** (local DB + image cache + 60/120 fps) |
+| **White-label reuse** | **Very high** (Gradle `productFlavors`, one shell repo for all stores) | High (Bubblewrap template) | Medium (requires keeping npm + native configs in sync) | High after heavy upfront investment |
+| **RuStore moderation** | **Low risk** (keys: stable UX, Splash, offline screen, YooKassa declaration) | **High risk / unsuitable** (tightly coupled to Chrome, weak support on Huawei/AOSP without Chrome) | Low–medium | Minimal risk |
+| **Google Play moderation** | Medium risk (*Minimum Functionality* — mitigated by Push, App Links, caching, native navigation) | Medium–high (strict WebAPK / Digital Asset Links checks) | Medium | Minimal risk |
+| **Stack and maintenance** | Minimal: Django + Kotlin (~1,500–2,500 shell LOC) | Minimal, but a dead end for Russia | Unnecessary Node.js/npm surface for a Python team | High: two UI codebases (web + mobile) |
+| **APK size / UX** | ~5–12 MB (no bundled engine), smooth system WebView | ~1–3 MB (requires Chrome) | ~8–20 MB | ~20–45 MB, smoothest UI |
 
-### Обоснование выбора Варианта A
+### Rationale for Choosing Option A
 
-Для `marketbase` и его витрин на этапе запуска и роста **Вариант A** — оптимальный баланс цены, скорости выхода и качества:
+For `marketbase` and its storefronts during launch and growth, **Option A** delivers the best balance of cost, speed to market, and quality:
 
-- Мгновенно переиспользует готовую SSR-витрину, многопродавцовую корзину, 152-ФЗ чекбоксы, юридические страницы и `RU | EN` локализацию.
-- Не вводит чужеродный Node.js-стек (в отличие от Capacitor) и не требует замораживать продуктовые изменения ради переписывания UI (в отличие от Flutter/KMP).
-- В отличие от TWA, **не зависит от наличия Google Chrome** на устройстве пользователя и поддерживает **нативный RuStore Push SDK** + контролируемый app-to-app handoff СБП.
-- Позволяет в будущем эволюционно переводить отдельные экраны (например, каталог или ленту заказов) в нативный Compose, не ломая остальной поток (гибридная миграция).
+- Immediately reuses the existing SSR storefront, multi-seller cart, 152-FZ checkboxes, legal pages, and `RU | EN` localization.
+- Avoids introducing a foreign Node.js stack (unlike Capacitor) and avoids freezing product work for a full UI rewrite (unlike Flutter/KMP).
+- Unlike TWA, it **does not depend on Google Chrome** being installed and supports **native RuStore Push SDK** plus controlled SBP app-to-app handoff.
+- Allows incrementally migrating individual screens (e.g., catalog or order feed) to native Jetpack Compose later without breaking the rest of the flow (hybrid migration).
 
 ---
 
-## 4. Детальные технические требования к Android-оболочке (MVP + v1.1)
+## 4. Detailed Technical Requirements for the Android Shell (MVP + v1.1)
 
-### 4.1. Стек, SDK и совместимость (актуально на 2027 год)
+### 4.1. Stack, SDK, and Compatibility (Current for 2027)
 
-- **Язык и библиотеки:** Kotlin 2.x, Jetpack (`androidx.core:core-ktx`, `androidx.appcompat`, `androidx.webkit`, `androidx.browser` для Chrome Custom Tabs, `androidx.swiperefreshlayout`, `androidx.core:core-splashscreen`), `okhttp3` (для LRU-кэша медиа/статики).
-- **`minSdk = 26` (Android 8.0):** обеспечивает совместимость с современными Jetpack-библиотеками, каналами уведомлений (Notification Channels появились в API 26), а также с RuStore SDK (например, Ratings & Reviews и часть модулей требуют API 26+).
+- **Language and libraries:** Kotlin 2.x, Jetpack (`androidx.core:core-ktx`, `androidx.appcompat`, `androidx.webkit`, `androidx.browser` for Chrome Custom Tabs, `androidx.swiperefreshlayout`, `androidx.core:core-splashscreen`), `okhttp3` (for media/static LRU caching).
+- **`minSdk = 26` (Android 8.0):** guarantees compatibility with modern Jetpack libraries, Notification Channels (introduced in API 26), and RuStore SDK modules (e.g., Ratings & Reviews and others require API 26+).
 - **`compileSdk = 36` / `targetSdk = 36` (Android 16):**
-  - В Google Play с **31 августа 2026 года** все новые приложения и обновления для смартфонов/планшетов обязаны таргетировать **API 36+**, а существующие приложения должны иметь не ниже API 35 для сохранения видимости новым пользователям.
-  - В **RuStore** жёсткого ежегодного дедлайна, аналогичного Google Play, нет, однако таргетирование API 36 обязательно для совместимости с Android 15/16 и единого артефакта под все каналы.
-  - **План на 2027 год:** заложить в регламент сопровождения обновление до **API 37 (Android 17)** ориентировочно к **августу 2027 года**.
-- **Поддержка 16 KB memory page sizes:** обязательно для любых нативных библиотек (`.so`) в составе SDK (актуальное базовое требование Android/Google Play на 2026–2027 гг.).
-- **Проверка версии System WebView:** при старте вызывать `WebViewCompat.getCurrentWebViewPackage(context)`. Если WebView устарел (ниже Chromium 110 / нет поддержки нужных CSS/JS), показывать ненавязчивый баннер со ссылкой на обновление в RuStore / Google Play.
+  - On Google Play, effective **2026-08-31**, all new phone/tablet apps and updates must target **API 36+**, while existing apps must target at least API 35 to remain discoverable to new users.
+  - **RuStore** does not enforce a rigid annual deadline like Google Play, but targeting API 36 is necessary for Android 15/16 compatibility and a single artifact across distribution channels.
+  - **2027 plan:** budget maintenance to bump to **API 37 (Android 17)** around **August 2027**.
+- **16 KB memory page size support:** mandatory for all native libraries (`.so`) shipped inside SDKs (current baseline Android / Google Play requirement for 2026–2027).
+- **System WebView version check:** on startup call `WebViewCompat.getCurrentWebViewPackage(context)`. If WebView is outdated (older than Chromium 110 / missing required CSS/JS support), show a non-intrusive banner linking to the update in RuStore / Google Play.
 
-### 4.2. Единый JS-мост (`MarketBaseAndroidBridge`)
+### 4.2. Unified JS Bridge (`MarketBaseAndroidBridge`)
 
-Нативная сторона регистрирует `@JavascriptInterface` под именем `window.MarketBaseAndroidBridge` (рядом с `window.Telegram.WebApp` и `window.WebApp` от MAX). В браузере и на сервере с ним работает единый JS-фасад `window.MarketBaseBridge` (см. раздел 5.2).
+The native side registers a `@JavascriptInterface` named `window.MarketBaseAndroidBridge` (alongside `window.Telegram.WebApp` and MAX's `window.WebApp`). Both browser and server interact with it through a unified JS facade `window.MarketBaseBridge` (see Section 5.2).
 
-| Метод JS → Kotlin | Параметры | Возврат | Назначение |
+| JS → Kotlin Method | Parameters | Return Value | Purpose |
 | :--- | :--- | :--- | :--- |
-| `getPlatformInfo()` | — | JSON `{platform: "android", appVersion, buildCode, flavor, webViewVersion, sdkInt}` | Определение версии приложения и окружения (для аналитики и фиче-флагов) |
-| `getSafeAreaInsets()` | — | JSON `{top, right, bottom, left}` (dp/px) | Точные отступы системных баров и вырезов при edge-to-edge |
-| `setStatusBarStyle(style)` | `"light" \| "dark"`, `bgHex` | `void` | Синхронизация цвета статус-бара и иконок с темой витрины |
-| `share(title, text, url)` | `String, String, String` | `Boolean` | Нативный системный Share Sheet для карточки товара или ссылки на заказ |
-| `openExternal(url)` | `String` | `Boolean` | Открытие платёжных URL в Chrome Custom Tabs или внешних ссылок (`tel:`, `mailto:`, карты ПВЗ, банки) в ОС |
-| `haptic(type)` | `"light" \| "medium" \| "success" \| "error"` | `void` | Лёгкий тактильный отклик при добавлении в корзину и оформлении заказа |
-| `getPushState()` | — | JSON `{provider, available, permission, tokenPresent}` | Проверка доступности RuStore/FCM Push и статуса разрешения |
-| `requestPushPermission()` | — | `void` (ответ событием) | Контекстный запрос `POST_NOTIFICATIONS` (Android 13+) после полезного действия |
-| `getPushToken()` | — | `String` (или `""`) | Получение текущего push-токена для привязки на бэкенде |
-| `setBackButtonState(visible, mode)` | `Boolean, "history" \| "confirm" \| "exit"` | `void` | Синхронизация нативного Back-жеста с открытыми модалками/корзиной |
-| `copyToClipboard(text, label)` | `String, String` | `Boolean` | Копирование трек-номера, номера заказа или реквизитов |
-| `getNetworkState()` | — | JSON `{connected, type}` | Актуальное состояние сети (`wifi`/`cellular`/`none`) |
-| `notifyAppReady()` | — | `void` | Сигнал скрытия Splash Screen после первой отрисовки витрины |
+| `getPlatformInfo()` | — | JSON `{platform: "android", appVersion, buildCode, flavor, webViewVersion, sdkInt}` | App version and environment detection (for analytics and feature flags) |
+| `getSafeAreaInsets()` | — | JSON `{top, right, bottom, left}` (dp/px) | Exact system bar and cutout insets under edge-to-edge |
+| `setStatusBarStyle(style)` | `"light" \| "dark"`, `bgHex` | `void` | Sync status bar background and icon contrast with the storefront theme |
+| `share(title, text, url)` | `String, String, String` | `Boolean` | Native system Share Sheet for product cards or order links |
+| `openExternal(url)` | `String` | `Boolean` | Open payment URLs in Chrome Custom Tabs or external links (`tel:`, `mailto:`, pickup-point maps, banks) in the OS |
+| `haptic(type)` | `"light" \| "medium" \| "success" \| "error"` | `void` | Subtle tactile feedback on add-to-cart and checkout |
+| `getPushState()` | — | JSON `{provider, available, permission, tokenPresent}` | Check RuStore/FCM Push availability and permission state |
+| `requestPushPermission()` | — | `void` (result delivered via event) | Contextual `POST_NOTIFICATIONS` prompt (Android 13+) after a meaningful user action |
+| `getPushToken()` | — | `String` (or `""`) | Retrieve the current push token for backend registration |
+| `setBackButtonState(visible, mode)` | `Boolean, "history" \| "confirm" \| "exit"` | `void` | Sync the native Back gesture with open modals/cart |
+| `copyToClipboard(text, label)` | `String, String` | `Boolean` | Copy tracking numbers, order IDs, or payment details |
+| `getNetworkState()` | — | JSON `{connected, type}` | Current network connectivity (`wifi`/`cellular`/`none`) |
+| `notifyAppReady()` | — | `void` | Signal to dismiss the Splash Screen after the storefront's first paint |
 
-**События Kotlin → JS** (отправляются через `evaluateJavascript` в `CustomEvent`):
+**Kotlin → JS events** (dispatched via `evaluateJavascript` as `CustomEvent`):
 
-- `marketbase:pushToken` — `{ provider: "rustore" | "fcm", token: "..." }` при получении или ротации токена.
-- `marketbase:appResume` — `{ source: "foreground" | "custom_tab" | "app_link" }` при возврате из банка/СБП/Custom Tab (страница заказа немедленно вызывает `sync_order_payment`).
+- `marketbase:pushToken` — `{ provider: "rustore" | "fcm", token: "..." }` on token issuance or rotation.
+- `marketbase:appResume` — `{ source: "foreground" | "custom_tab" | "app_link" }` when returning from a bank/SBP/Custom Tab (the order page immediately triggers `sync_order_payment`).
 - `marketbase:networkChange` — `{ connected: true | false, type: "..." }`.
-- `window.MarketBaseBridge._onNativeBack()` — возвращает `true`, если JS закрыл модальное окно/подсказку, иначе нативный код делает `webView.goBack()` или выход по двойному нажатию.
+- `window.MarketBaseBridge._onNativeBack()` — returns `true` if JS closed a modal or tooltip; otherwise native code executes `webView.goBack()` or double-tap-to-exit.
 
-### 4.3. UX-функции оболочки
+### 4.3. Shell UX Features
 
-- **Splash Screen (Android 12+ API):** библиотека `androidx.core:core-splashscreen`; удержание сплэша через `setKeepOnScreenCondition` до `onPageCommitVisible` или `notifyAppReady()`, но с жёстким аварийным таймаутом **2,5–3 секунды**, чтобы при медленной сети приложение не «зависало» на логотипе.
-- **Edge-to-edge и Safe Area Insets:** на Android 15/16 (API 35–36) режим edge-to-edge включён по умолчанию. Обработчик `WindowInsetsCompat.Type.systemBars() | ime()` корректно прокидывает верхний, нижний и клавиатурный отступы (критично для формы чекаута и поля адреса в `cart.html`).
-- **Pull-to-Refresh (`SwipeRefreshLayout`):** активен только когда `webView.scrollY == 0` и не открыта полноэкранная модалка/просмотрщик фото (отключается из JS при необходимости).
-- **Hardware / Predictive Back Navigation:** поддержка `OnBackPressedDispatcher` (Android 13–16 predictive back). Порядок обработки: (1) закрытие JS-модалки → (2) `webView.goBack()` → (3) переход на главную каталога → (4) подсказка «Нажмите ещё раз для выхода».
-- **File / Photo Picker (для индивидуальных заказов — v1.1):** реализация `WebChromeClient.onShowFileChooser` через системный **Android Photo Picker** (`ActivityResultContracts.PickVisualMedia`), не требующий опасных разрешений `READ_MEDIA_IMAGES` / `READ_EXTERNAL_STORAGE`.
-- **Офлайн-экран и обработка ошибок:** перехват `onReceivedError` (для main frame) и `onReceivedHttpError` (502/503/504) с показом локальной брендированной страницы из `WebViewAssetLoader` (кнопка «Повторить», телефон/email поддержки, статус сети). Системная страница Chromium (`net::ERR_INTERNET_DISCONNECTED`) пользователю не показывается.
-- **Уведомление об обновлениях (In-App Update):** при старте (не чаще 1 раза в сутки) запрос `GET /api/mobile/version/?platform=android&version=<code>&flavor=<id>`. При `status = "soft"` — закрываемый баннер; при `status = "force"` — блокирующий экран со ссылкой в RuStore (или прямую загрузку APK). Для сборок из RuStore опционально подключается **RuStore App Update SDK**.
+- **Splash Screen (Android 12+ API):** uses `androidx.core:core-splashscreen`; keeps the splash visible via `setKeepOnScreenCondition` until `onPageCommitVisible` or `notifyAppReady()`, with a hard failsafe timeout of **2.5–3 seconds** so the app never hangs on the logo on slow networks.
+- **Edge-to-edge and Safe Area Insets:** on Android 15/16 (API 35–36), edge-to-edge is enforced by default. A `WindowInsetsCompat.Type.systemBars() | ime()` listener forwards top, bottom, and keyboard insets properly (critical for the checkout form and address field in `cart.html`).
+- **Pull-to-Refresh (`SwipeRefreshLayout`):** enabled only when `webView.scrollY == 0` and no full-screen modal/image viewer is open (can be toggled off from JS when needed).
+- **Hardware / Predictive Back Navigation:** supports `OnBackPressedDispatcher` (Android 13–16 predictive back). Handling order: (1) close JS modal → (2) `webView.goBack()` → (3) navigate to catalog home → (4) prompt *"Tap again to exit"*.
+- **File / Photo Picker (for custom orders — v1.1):** implements `WebChromeClient.onShowFileChooser` via the system **Android Photo Picker** (`ActivityResultContracts.PickVisualMedia`), requiring no dangerous `READ_MEDIA_IMAGES` / `READ_EXTERNAL_STORAGE` permissions.
+- **Offline Screen and Error Handling:** intercepts `onReceivedError` (main frame) and `onReceivedHttpError` (502/503/504) and displays a branded local page served via `WebViewAssetLoader` (*"Retry"* button, support phone/email, network status). Chromium's default error page (`net::ERR_INTERNET_DISCONNECTED`) is never shown to the user.
+- **In-App Update Prompts:** on startup (at most once every 24 hours), calls `GET /api/mobile/version/?platform=android&version=<code>&flavor=<id>`. If `status = "soft"`, shows a dismissible banner; if `status = "force"`, shows a blocking screen linking to RuStore (or direct APK download). For RuStore builds, **RuStore App Update SDK** can optionally be integrated.
 
-### 4.4. Кэширование и офлайн-стратегия
+### 4.4. Caching and Offline Strategy
 
-| Тип ресурса | Стратегия HTTP (`Caddy`/Django) | Поведение в Android-оболочке |
+| Resource Type | HTTP Strategy (`Caddy`/Django) | Android Shell Behavior |
 | :--- | :--- | :--- |
-| Версионированные CSS/JS/иконки (`/static/*` с хэшем) | `Cache-Control: public, max-age=31536000, immutable` | Вечный кэш на диске + ключевые shell-ассеты вшиты в APK через `WebViewAssetLoader` |
-| Фотографии товаров (`/media/products/*`) | `Cache-Control: public, max-age=604800, stale-while-revalidate=86400`, `ETag` | **OkHttp disk LRU-кэш** (50–150 МБ настраивается по flavor; см. `shouldInterceptRequest`) |
-| HTML-страницы каталога и карточки (`/marketplace/`, `/product/<id>/`) | `Cache-Control: no-cache`, `ETag` / `Last-Modified` | Проверка свежести через `304 Not Modified`; в офлайне — локальная заглушка (v1.1: read-only снимок последней выдачи) |
-| Корзина, чекаут, заказ, API (`/cart/`, `/orders/`, `/api/*`) | `Cache-Control: private, no-store` | **Никогда не кэшируются** — защита актуальных цен, остатков и ПДн |
+| Versioned CSS/JS/icons (`/static/*` with hash) | `Cache-Control: public, max-age=31536000, immutable` | Immutable disk cache + critical shell assets bundled inside the APK via `WebViewAssetLoader` |
+| Product photos (`/media/products/*`) | `Cache-Control: public, max-age=604800, stale-while-revalidate=86400`, `ETag` | **OkHttp disk LRU cache** (50–150 MB configurable per flavor; see `shouldInterceptRequest`) |
+| Catalog and product HTML pages (`/marketplace/`, `/product/<id>/`) | `Cache-Control: no-cache`, `ETag` / `Last-Modified` | Freshness revalidation via `304 Not Modified`; offline fallback page (v1.1: read-only snapshot of last view) |
+| Cart, checkout, order, API (`/cart/`, `/orders/`, `/api/*`) | `Cache-Control: private, no-store` | **Never cached** — protects live prices, inventory, and personal data |
 
-**Ключевые архитектурные решения по кэшу:**
+**Key caching architecture decisions:**
 
-- **OkHttp-интерцептор в `WebViewClient.shouldInterceptRequest`:** перехватывает **только `GET`**-запросы к собственному домену для `/static/` и `/media/` (POST-запросы, CSRF, корзина и API идут напрямую через WebView с `CookieManager`). Это даёт предсказуемый LRU-лимит (не раздувает память устройства) и быстрый возврат фото товаров без повторных запросов к серверу.
-- **`WebViewAssetLoader`:** хранит внутри APK минимальный набор (~50–150 КБ): `offline.html`, `error.html`, логотип, `placeholder.jpg` и критический CSS офлайн-экрана под виртуальным HTTPS-хостом `https://appassets.androidplatform.net/assets/...`.
-- **Service Worker — сознательно не используется в MVP:** в Android-оболочке роль предкэша и сетевого перехвата уже выполняет пара `WebViewAssetLoader` + OkHttp-кэш + HTTP `ETag`. Добавление Service Worker создаёт риск «застрявшего» старого JS/CSRF-токена после деплоя. Для веб-версии/PWA SW можно рассмотреть отдельно на этапе v1.1+.
-- **Инвалидация кэша при деплое:** обязательное включение `ManifestStaticFilesStorage` в Django (добавление хэша содержимого в имя каждого CSS/JS файла) + передача `assets_version` в `/api/mobile/version/`, чтобы при критическом обновлении оболочка могла безопасно очистить устаревший HTTP-кэш (не трогая cookies и корзину).
+- **OkHttp interceptor in `WebViewClient.shouldInterceptRequest`:** intercepts **only `GET`** requests to the store's own domain under `/static/` and `/media/` (POST requests, CSRF, cart, and APIs flow directly through WebView with `CookieManager`). This enforces a predictable LRU cap (won't bloat device storage) and serves product photos instantaneously without redundant server round trips.
+- **`WebViewAssetLoader`:** bundles a minimal payload (~50–150 KB) inside the APK — `offline.html`, `error.html`, logo, `placeholder.jpg`, and critical offline CSS — under the virtual HTTPS origin `https://appassets.androidplatform.net/assets/...`.
+- **Service Worker intentionally omitted in MVP:** inside the Android shell, `WebViewAssetLoader` + OkHttp cache + HTTP `ETag` already cover precaching and interception. Adding a Service Worker risks pinning stale JS/CSRF tokens after deploys. For the web/PWA target, a Service Worker can be evaluated separately in v1.1+.
+- **Cache invalidation on deploy:** enabling Django's `ManifestStaticFilesStorage` (content hashes in every CSS/JS filename) + returning `assets_version` from `/api/mobile/version/` lets the shell safely purge stale HTTP cache entries on breaking updates (without wiping cookies or the cart).
 
-### 4.5. Оплата и СБП (App-to-App Handoff)
+### 4.5. Payments and SBP (App-to-App Handoff)
 
-Текущий бэкенд `marketbase` создаёт платёж ЮKassa с `confirmation.type = "redirect"` и `return_url` на страницу заказа. Для надёжной работы **ЮKassa + СБП** внутри Android-приложения требуется гибридный сценарий **Chrome Custom Tabs + `Intent`-перехват**:
+The current `marketbase` backend creates YooKassa payments with `confirmation.type = "redirect"` and a `return_url` pointing back to the order page. Reliable **YooKassa + SBP** execution inside Android requires a hybrid **Chrome Custom Tabs + `Intent` interception** flow:
 
-1. Покупатель оформляет заказ в `cart.html` (или нажимает «Оплатить шаг X/N» на `order_status.html` при `SeparatePaymentsRouting`).
-2. JS вызывает `MarketBaseBridge.openExternal(paymentUrl)`. На старте экрана корзины Kotlin заранее прогревает Custom Tab (`CustomTabsClient.warmup()` + `mayLaunchUrl()` на домен `yoomoney.ru` / `yookassa.ru`).
-3. Страница оплаты ЮKassa открывается в **Chrome Custom Tabs** (сохраняет автозаполнение карт, защищённый браузерный контекст, отсутствие багов с 3-D Secure и `window.open`). Если на устройстве нет браузера с поддержкой CCT, используется fallback на системный браузер (`Intent.ACTION_VIEW`).
-4. При выборе СБП ЮKassa редиректит на **`https://qr.nspk.ru/...`**, **`https://sub.nspk.ru/...`**, кастомные схемы банков **`bank100000000...://`** (реестр участников НСПК: `https://qr.nspk.ru/proxyapp/c2bmembers.json`) или платёжные схемы **`sberpay://`**, **`tinkoffbank://`**, **`yoomoney://`**, **`mirpay://`**, **`intent://`**.
-5. Внутри `WebViewClient.shouldOverrideUrlLoading` (если платёж или ссылка открыты в WebView) такие URI **никогда не загружаются как веб-страница**, а передаются системе через `Intent.ACTION_VIEW` с `FLAG_ACTIVITY_NEW_TASK`. Для `intent://` используется безопасный `Intent.parseUri(url, Intent.URI_INTENT_SCHEME)` с очисткой `component = null`, `selector = null` и проверкой `browser_fallback_url` только на разрешённые `https://`-хосты.
-6. Для видимости установленных банковских приложений на **Android 11+ (API 30+)** в `AndroidManifest.xml` объявляется блок `<queries>`:
+1. The buyer places an order in `cart.html` (or taps *"Pay step X/N"* on `order_status.html` under `SeparatePaymentsRouting`).
+2. JS invokes `MarketBaseBridge.openExternal(paymentUrl)`. When the cart screen opens, Kotlin warms up Custom Tabs in advance (`CustomTabsClient.warmup()` + `mayLaunchUrl()` for `yoomoney.ru` / `yookassa.ru`).
+3. The YooKassa checkout page opens in **Chrome Custom Tabs** (preserves card autofill, hardened browser context, and avoids 3-D Secure and `window.open` bugs). If no browser supports CCT, it falls back to the system browser (`Intent.ACTION_VIEW`).
+4. When SBP is chosen, YooKassa redirects to **`https://qr.nspk.ru/...`**, **`https://sub.nspk.ru/...`**, custom bank schemes **`bank100000000...://`** (NSPK participant registry: `https://qr.nspk.ru/proxyapp/c2bmembers.json`), or payment schemes **`sberpay://`**, **`tinkoffbank://`**, **`yoomoney://`**, **`mirpay://`**, **`intent://`**.
+5. Inside `WebViewClient.shouldOverrideUrlLoading` (if a payment or link is opened inside WebView), such URIs are **never loaded as web pages**; they are handed off to the OS via `Intent.ACTION_VIEW` with `FLAG_ACTIVITY_NEW_TASK`. For `intent://`, use safe `Intent.parseUri(url, Intent.URI_INTENT_SCHEME)` with `component = null`, `selector = null`, and restrict `browser_fallback_url` to allowlisted `https://` hosts.
+6. For installed banking-app visibility on **Android 11+ (API 30+)**, declare a `<queries>` block in `AndroidManifest.xml`:
 
 ```xml
 <queries>
-    <!-- СБП / НСПК -->
+    <!-- SBP / NSPK -->
     <intent>
         <action android:name="android.intent.action.VIEW" />
         <data android:scheme="https" android:host="qr.nspk.ru" />
@@ -238,15 +240,15 @@
         <action android:name="android.intent.action.VIEW" />
         <data android:scheme="intent" />
     </intent>
-    <!-- Основные платёжные схемы и банки (примеры из реестра НСПК c2bmembers.json) -->
+    <!-- Core payment schemes and banks (samples from the NSPK c2bmembers.json registry) -->
     <intent><action android:name="android.intent.action.VIEW" /><data android:scheme="sberpay" /></intent>
     <intent><action android:name="android.intent.action.VIEW" /><data android:scheme="tinkoffbank" /></intent>
     <intent><action android:name="android.intent.action.VIEW" /><data android:scheme="yoomoney" /></intent>
     <intent><action android:name="android.intent.action.VIEW" /><data android:scheme="mirpay" /></intent>
-    <intent><action android:name="android.intent.action.VIEW" /><data android:scheme="bank100000000111" /></intent> <!-- Сбербанк -->
-    <intent><action android:name="android.intent.action.VIEW" /><data android:scheme="bank100000000004" /></intent> <!-- Т-Банк -->
-    <intent><action android:name="android.intent.action.VIEW" /><data android:scheme="bank100000000005" /></intent> <!-- ВТБ -->
-    <intent><action android:name="android.intent.action.VIEW" /><data android:scheme="bank100000000008" /></intent> <!-- Альфа-Банк -->
+    <intent><action android:name="android.intent.action.VIEW" /><data android:scheme="bank100000000111" /></intent> <!-- Sberbank -->
+    <intent><action android:name="android.intent.action.VIEW" /><data android:scheme="bank100000000004" /></intent> <!-- T-Bank -->
+    <intent><action android:name="android.intent.action.VIEW" /><data android:scheme="bank100000000005" /></intent> <!-- VTB -->
+    <intent><action android:name="android.intent.action.VIEW" /><data android:scheme="bank100000000008" /></intent> <!-- Alfa-Bank -->
     <!-- Chrome Custom Tabs provider -->
     <intent>
         <action android:name="android.support.customtabs.action.CustomTabsService" />
@@ -254,57 +256,57 @@
 </queries>
 ```
 
-*(Примечание: перед релизом список схем `bank100000000...` и `package_name` сверяется и дополняется по актуальному `c2bmembers.json` от НСПК.)*
+*(Note: before release, cross-check and expand the `bank100000000...` schemes and `package_name` entries against the latest `c2bmembers.json` published by NSPK.)*
 
-7. **Если выбранный банк не установлен:** перехват `ActivityNotFoundException` с понятным сообщением («Не найдено приложение банка — выберите другой банк в списке СБП или оплатите картой»).
-8. **Возврат в приложение после оплаты:** ЮKassa перенаправляет на `return_url = https://<домен>/marketplace/orders/<id>/?t=<signed_token>`. Благодаря Android App Links (раздел 4.6) система возвращает пользователя прямо в оболочку; дополнительно при любом `onResume` после запуска CCT приложение шлёт `marketbase:appResume`, а `order_status.html` сразу запускает `sync_order_payment` (с сохранением фонового поллинга каждые 3,5 с).
-9. **Мультипродавецкие заказы (`SeparatePaymentsRouting`):** пользователь остаётся на `order_status.html`, видит статус каждой части (`Шаг 1/N`, `Шаг 2/N`) и последовательно нажимает кнопки оплаты.
-10. **Опция v2.0:** при росте оборота и необходимости привязанных карт / нативного листа оплаты возможна замена редиректа на **YooKassa Mobile Checkout SDK** (при сохранении вебхуков на бэкенде).
+7. **If the selected bank is not installed:** catch `ActivityNotFoundException` and display a clear message (*"No banking app found — choose another bank in the SBP list or pay by card"*).
+8. **Returning to the app after payment:** YooKassa redirects to `return_url = https://<domain>/marketplace/orders/<id>/?t=<signed_token>`. Android App Links (Section 4.6) route the buyer straight back into the shell; additionally, on every `onResume` after launching CCT, the app emits `marketbase:appResume` and `order_status.html` immediately triggers `sync_order_payment` (keeping background polling every 3.5 s).
+9. **Multi-seller orders (`SeparatePaymentsRouting`):** the buyer stays on `order_status.html`, sees each part's status (`Step 1/N`, `Step 2/N`), and taps the payment buttons sequentially.
+10. **v2.0 option:** once volume grows and saved cards / native checkout sheets are warranted, the redirect flow can be replaced with the **YooKassa Mobile Checkout SDK** while keeping backend webhooks intact.
 
-### 4.6. Deep Links и Android App Links
+### 4.6. Deep Links and Android App Links
 
-- **Файл верификации:** `https://<домен>/.well-known/assetlinks.json`.
-  - Обязательные условия: строгий HTTPS (валидный публичный сертификат), `Content-Type: application/json`, **без HTTP-редиректов**, размер существенно меньше 128 КБ, доступен без авторизации и cookie.
-  - В массиве `sha256_cert_fingerprints` указываются отпечатки **релизного ключа RuStore** (и отдельно ключа **Google Play App Signing**, если используется GP).
-  - Важно: если в `AndroidManifest.xml` указано несколько `android:host`, **все** они обязаны успешно пройти проверку `assetlinks.json`, иначе Android может отклонить авто-верификацию всего пакета. Для `staging` и `prod` используйте разные `applicationId` и разные `productFlavors`.
-- **Маршруты `intent-filter` (`android:autoVerify="true"`):**
-  - `/marketplace/` (каталог)
-  - `/marketplace/product/` (карточка товара)
-  - `/marketplace/orders/` (страница заказа — с подписанным токеном `?t=...`)
-  - `/marketplace/cart/` (корзина)
-  - `/admin/` и служебные `/api/` в `intent-filter` **не включаются**.
-- **Отладка и проверка при тестировании:**
+- **Verification file:** `https://<domain>/.well-known/assetlinks.json`.
+  - Mandatory requirements: strict HTTPS (valid public certificate), `Content-Type: application/json`, **zero HTTP redirects**, payload well under 128 KB, accessible without auth or cookies.
+  - `sha256_cert_fingerprints` lists the **RuStore release signing key** fingerprint (and separately the **Google Play App Signing** key if GP is used).
+  - Important: if `AndroidManifest.xml` declares multiple `android:host` values, **all** of them must pass `assetlinks.json` verification or Android may reject auto-verification for the entire package. Use distinct `applicationId`s and `productFlavors` for `staging` and `prod`.
+- **`intent-filter` routes (`android:autoVerify="true"`):**
+  - `/marketplace/` (catalog)
+  - `/marketplace/product/` (product detail page)
+  - `/marketplace/orders/` (order status page — with signed token `?t=...`)
+  - `/marketplace/cart/` (cart)
+  - `/admin/` and internal `/api/` paths are **excluded** from `intent-filter`.
+- **Debugging and verification during testing:**
   ```bash
   adb shell pm get-app-links <applicationId>
   adb shell pm verify-app-links --re-verify <applicationId>
   adb logcat -s IntentFilterIntentSvc DomainVerificationManager
   ```
 
-### 4.7. Push-уведомления
+### 4.7. Push Notifications
 
-- **Основной провайдер для РФ — RuStore Push SDK:**
-  - Maven-репозиторий: `https://artifactory-external.vkpartner.ru/artifactory/maven`.
-  - Актуальная линейка на конец 2026 / начало 2027 года: `ru.rustore.sdk:pushclient` **7.6.x–7.7.x / 8.x** (синхронизация версий через **`ru.rustore.sdk:rustore-bom`**).
-  - **Требования к устройству:** установленный RuStore (либо резервный дистрибьютор экосистемы VK, поддерживаемый в SDK 7.6+), разрешённая фоновая работа и **авторизация пользователя в приложении RuStore**. Для проверки доступности перед запросом токена обязательно вызывается `RuStorePushClient.getInstance().available()`.
-  - **Преимущество по 152-ФЗ:** доставка через российскую инфраструктуру без трансграничной передачи метаданных в серверы Google (FCM).
-- **Опциональный мультипровайдер (для v1.1 / Google Play flavor):**
-  - **RuStore Universal Push SDK** (`universalpush`, `universalrustore`, `universalfcm`, `universalhms`) либо отдельные Gradle flavors (`rustore` без Firebase и `gms` с FCM). Для сборки под РФ/RuStore **не включать FCM**, чтобы не создавать трансграничный канал передачи данных и лишние SDK-декларации.
-- **Каналы уведомлений (Notification Channels, Android 8+):**
-  - `orders_critical` (IMPORTANCE_HIGH) — «Статусы заказов и доставка» (сборка, отправка, трек-номер, прибытие в ПВЗ).
-  - `orders_payment` (IMPORTANCE_HIGH) — «Оплата и возвраты» (подтверждение, отмена, возврат).
-  - `promos_news` (IMPORTANCE_LOW/DEFAULT, по умолчанию **выключен** до отдельного opt-in) — «Акции и новинки».
-- **Запрос разрешения (`POST_NOTIFICATIONS`, Android 13+ / API 33+):** запрещено показывать системный диалог на первом холодном старте. Запрос выполняется **в контекстный момент** (после оформления заказа или при нажатии «Получать уведомления о статусе» на экране заказа) с предварительным коротким объяснением.
-- **Жизненный цикл токена:**
-  - Получение при старте / в `RuStorePushService.onNewToken(token)` → `POST /api/mobile/push-token/` с `installation_id` (случайный UUID установки), `provider="rustore"`, `app_version`, `locale`, `promos_opt_in`.
-  - При ротации токена — перезапись по `installation_id`.
-  - При удалении данных / отзыве согласия / HTTP 404/410 от API RuStore Push — деактивация записи (`is_active=False`).
-- **Минимизация ПДн в теле Push (152-ФЗ):** в тексте уведомления передаётся только номер заказа, статус и ссылка `/marketplace/orders/<id>/?t=<signed_token>` — **без ФИО, телефона, адреса и полного списка товаров** (экран блокировки виден посторонним).
+- **Primary provider for Russia — RuStore Push SDK:**
+  - Maven repository: `https://artifactory-external.vkpartner.ru/artifactory/maven`.
+  - Current release line as of late 2026 / early 2027: `ru.rustore.sdk:pushclient` **7.6.x–7.7.x / 8.x** (align versions via **`ru.rustore.sdk:rustore-bom`**).
+  - **Device prerequisites:** RuStore installed (or a VK ecosystem fallback distributor supported in SDK 7.6+), background execution allowed, and **user signed into the RuStore app**. Always check `RuStorePushClient.getInstance().available()` before requesting a token.
+  - **152-FZ advantage:** delivery stays on Russian infrastructure without cross-border transmission of metadata to Google servers (FCM).
+- **Optional multi-provider setup (for v1.1 / Google Play flavor):**
+  - **RuStore Universal Push SDK** (`universalpush`, `universalrustore`, `universalfcm`, `universalhms`) or separate Gradle flavors (`rustore` without Firebase and `gms` with FCM). For the Russia/RuStore build, **omit FCM** to avoid introducing a cross-border data channel and extra SDK disclosures.
+- **Notification Channels (Android 8+):**
+  - `orders_critical` (IMPORTANCE_HIGH) — *"Order Status and Delivery"* (packing, dispatch, tracking number, pickup-point arrival).
+  - `orders_payment` (IMPORTANCE_HIGH) — *"Payments and Returns"* (confirmation, cancellation, refund).
+  - `promos_news` (IMPORTANCE_LOW/DEFAULT, **disabled** by default pending separate opt-in) — *"Promotions and News"*.
+- **Permission prompt (`POST_NOTIFICATIONS`, Android 13+ / API 33+):** never show the system prompt on first cold launch. Request it **contextually** (after placing an order or tapping *"Receive status notifications"* on the order screen) with a brief pre-prompt explanation.
+- **Token lifecycle:**
+  - Acquired on startup / in `RuStorePushService.onNewToken(token)` → `POST /api/mobile/push-token/` with `installation_id` (random installation UUID), `provider="rustore"`, `app_version`, `locale`, `promos_opt_in`.
+  - On token rotation — overwrite keyed by `installation_id`.
+  - On data deletion / consent withdrawal / HTTP 404/410 from the RuStore Push API — deactivate the record (`is_active=False`).
+- **PD minimization in push payloads (152-FZ):** include only the order number, status, and deep link `/marketplace/orders/<id>/?t=<signed_token>` — **no full name, phone number, address, or full item list** (lock screens are visible to bystanders).
 
-### 4.8. Безопасность и сертификаты
+### 4.8. Security and Certificates
 
-- **Origin Allowlist в WebView:** все навигации внутри WebView разрешены только для `https://<домен-магазина>` (и `appassets.androidplatform.net` для офлайн-экрана). Переход на любой внешний домен (оплата, банки, соцсети, карты ПВЗ) отправляется наружу в Chrome Custom Tabs / системный браузер.
-- **Защита `@JavascriptInterface`:** в начале каждого метода проверяется текущий `webView.url` (чтобы случайный редирект или iframe не мог вызвать нативный мост). `WebView` работает без сторонних JS-скриптов.
-- **Жёсткие флаги `WebSettings`:**
+- **Origin allowlist in WebView:** in-WebView navigation is permitted only for `https://<store-domain>` (and `appassets.androidplatform.net` for the offline screen). Any navigation to an external domain (payments, banks, social networks, pickup-point maps) is routed out to Chrome Custom Tabs or the system browser.
+- **Hardening `@JavascriptInterface`:** verify the current `webView.url` at the entry of every exposed method (so accidental redirects or iframes cannot call the native bridge). WebView runs with no third-party JS scripts.
+- **Strict `WebSettings` flags:**
   - `allowFileAccess = false`
   - `allowContentAccess = false`
   - `allowFileAccessFromFileURLs = false`
@@ -312,165 +314,165 @@
   - `mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW`
   - `safeBrowsingEnabled = true`
   - `setSupportMultipleWindows(false)`
-  - `WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)` — отладка **строго выключена** в release-сборке.
-- **TLS / SSL:** в `onReceivedSslError` **категорически запрещён** `handler.proceed()` — всегда `handler.cancel()` и экран понятной ошибки соединения (защита от MITM).
+  - `WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)` — debugging **strictly disabled** in release builds.
+- **TLS / SSL:** calling `handler.proceed()` inside `onReceivedSslError` is **strictly forbidden** — always call `handler.cancel()` and display a clear connection-error screen (MITM protection).
 - **`network_security_config.xml`:**
-  - `cleartextTrafficPermitted="false"` в production-сборке (HTTP разрешён только в `debug` buildType для локальной разработки).
-  - **Позиция по сертификатам Минцифры (`russian_trusted_root_ca.cer` из `max_ssl.py`):** на Android 7+ пользовательские сертификаты не доверяются приложениями по умолчанию. Для собственного домена витрины нужно использовать публичный CA (Let's Encrypt и т. п.) и **не** вшивать сторонние корневые сертификаты. Запрещено включать `<certificates src="user" />` в `<base-config>` release-сборки (риск MITM и замечания модерации). Встраивать `russian_trusted_root_ca.cer` допустимо **только в точечный `<domain-config>`** для конкретных российских доменов, если без этого сервис действительно недоступен.
-- **R8 / ProGuard и обфускация:** включить `isMinifyEnabled = true`, `isShrinkResources = true` для release. Обязательно сохранить parcelable-классы RuStore Push SDK:
+  - `cleartextTrafficPermitted="false"` in production builds (HTTP permitted only in the `debug` buildType for local development).
+  - **Stance on Mintsifry certificates (`russian_trusted_root_ca.cer` from `max_ssl.py`):** on Android 7+, user-installed CAs are not trusted by apps by default. Use a public CA (Let's Encrypt, etc.) for the storefront domain and **do not** bundle third-party root CAs. Never add `<certificates src="user" />` to `<base-config>` in release builds (MITM risk and moderation rejection). Embedding `russian_trusted_root_ca.cer` is acceptable **only inside a scoped `<domain-config>`** for specific Russian domains if a service is genuinely unreachable otherwise.
+- **R8 / ProGuard and obfuscation:** enable `isMinifyEnabled = true` and `isShrinkResources = true` for release builds. Be sure to keep RuStore Push SDK parcelable classes:
   ```pro
   -keep public class com.vk.push.** extends android.os.Parcelable
   ```
-- **Хранение ключа подписи (Keystore Custody):** релизный `.jks` хранится вне Git (локальный зашифрованный сейф владельца + резервная копия + GitHub Actions Secrets в base64). Потеря ключа делает невозможным обновление уже установленных у пользователей приложений (в RuStore и при прямом APK).
+- **Keystore custody:** store the release `.jks` outside Git (owner's encrypted vault + offline backup + base64-encoded GitHub Actions Secrets). Losing the signing key makes it impossible to push updates to existing installs (both on RuStore and direct APK).
 
 ---
 
-## 5. Необходимые доработки в `marketbase` и бэкенде
+## 5. Required Changes in `marketbase` and the Backend
 
-Чтобы не дублировать логику между магазинами, следующие доработки выполняются один раз в `marketbase` и переиспользуются во всех витринах (включая `artmarket`).
+To avoid duplicating logic across stores, the following changes belong once in `marketbase` and are reused by every storefront (including `artmarket`).
 
-### 5.1. Определение платформы и оптимизация middleware / шаблонов
+### 5.1. Platform Detection and Middleware / Template Optimization
 
-- **Детект платформы:** кастомный `User-Agent` суффикс оболочки (`MarketBaseAndroid/<version> (<flavor>)`) + HTTP-заголовок `X-MarketBase-Platform: android` (для fetch-запросов) → context processor выставляет `app_platform` (`web | telegram | max | android`).
-- **Облегчение `<head>` в `base.html`:** не загружать `telegram-web-app.js` (124,8 КБ) и `max-web-app.js` (27,9 КБ), если `app_platform == 'android'` (или `'web'` без хэша/параметров мессенджера) — экономия **156,3 КБ (82% статики)**.
-- **Сверка middleware:** убрать дубликат `apps/marketplace/middleware.py` в витрине в пользу единого `market_base.django_app.middleware.AdaptiveCookieMiddleware`. Добавить проверку, что `X-Frame-Options: DENY` сохраняется на `/admin/`, а `frame-ancestors` не ограничивает работу top-level WebView. Для `android` при HTTPS оставить `Secure; SameSite=Lax` (или `None`, т. к. витрина открывается top-level в собственном WebView).
+- **Platform detection:** custom shell `User-Agent` suffix (`MarketBaseAndroid/<version> (<flavor>)`) + HTTP header `X-MarketBase-Platform: android` (for fetch requests) → context processor exposes `app_platform` (`web | telegram | max | android`).
+- **Lighter `<head>` in `base.html`:** omit `telegram-web-app.js` (124.8 KB) and `max-web-app.js` (27.9 KB) whenever `app_platform == 'android'` (or `'web'` with no messenger hash/params) — saving **156.3 KB (82% of static assets)**.
+- **Middleware deduplication:** remove the storefront copy of `apps/marketplace/middleware.py` in favor of the single `market_base.django_app.middleware.AdaptiveCookieMiddleware`. Verify that `X-Frame-Options: DENY` stays on `/admin/` and `frame-ancestors` does not interfere with top-level WebView. For `android` over HTTPS, retain `Secure; SameSite=Lax` (or `None`, since the storefront loads top-level inside the app's own WebView).
 
-### 5.2. Единый фронтенд-адаптер `window.MarketBaseBridge`
+### 5.2. Unified Frontend Adapter `window.MarketBaseBridge`
 
-Вынести логику из `base.html` и `cart.js` в общий модуль `static/market_base/js/bridge.js`:
+Extract the logic from `base.html` and `cart.js` into a shared module `static/market_base/js/bridge.js`:
 
-- Унифицирует четыре среды: `web | telegram | max | android`.
-- Общие методы: `getPlatform()`, `openExternalUrl(url)`, `share(...)`, `haptic(type)`, `setBackButton(visible)`, `getSafeArea()`, `requestPushPermission()`, `syncOrderOnResume(callback)`.
-- Обновить `cart.html`: вместо хардкода `max | telegram | web` передавать фактический `platform = MarketBaseBridge.getPlatform()` (чтобы заказы из приложения размечались `messenger_platform='android'`).
-- Обновить `order_status.html`: вызывать `MarketBaseBridge.openExternalUrl(url)` также для `platform === 'android'`, и подписываться на событие `marketbase:appResume` для немедленного запуска `sync_order_payment()`.
+- Unifies all four environments: `web | telegram | max | android`.
+- Shared methods: `getPlatform()`, `openExternalUrl(url)`, `share(...)`, `haptic(type)`, `setBackButton(visible)`, `getSafeArea()`, `requestPushPermission()`, `syncOrderOnResume(callback)`.
+- Update `cart.html`: instead of hardcoding `max | telegram | web`, pass `platform = MarketBaseBridge.getPlatform()` (so orders placed in the app record `messenger_platform='android'`).
+- Update `order_status.html`: invoke `MarketBaseBridge.openExternalUrl(url)` for `platform === 'android'` as well, and subscribe to `marketbase:appResume` to trigger `sync_order_payment()` immediately.
 
-### 5.3. Новые эндпоинты и модели
+### 5.3. New Endpoints and Models
 
-| Эндпоинт / Артефакт | Метод | Назначение и контракт |
+| Endpoint / Artifact | Method | Purpose and Contract |
 | :--- | :---: | :--- |
-| `/.well-known/assetlinks.json` | `GET` | Отдача Digital Asset Links без редиректов, `Content-Type: application/json`, значения из настроек `ANDROID_ASSETLINKS` (по списку пакетов и SHA-256 отпечатков). |
-| `/api/mobile/version/` | `GET` | Параметры `platform`, `version_code`, `flavor`. Ответ: `{ min_version_code, latest_version_code, update_mode: "none" \| "soft" \| "force", store_url, direct_apk_url, apk_sha256, assets_version, message }`. |
-| `/api/mobile/push-token/` | `POST` / `DELETE` | Регистрация, обновление и отзыв push-токена. Валидация CSRF/origin + rate limit. Модель `MobileDeviceToken` (`installation_id`, `platform`, `provider`, `token`, `app_version`, `promos_opt_in`, `is_active`, `last_seen_at`, опциональная привязка к `Order`). |
-| `/manifest.webmanifest` | `GET` | Базовый манифест (имя, цвета, иконки) — дёшево закрывает PWA-установку и пригодится, если позже потребуется веб-установка. |
-| `RuStorePushNotifier` | Бэкенд-сервис | Новый модуль в `src/market_base/notifications/rustore_push.py` рядом с `django_smtp.py`; подключается в `notify_order_paid` и при смене статуса доставки. |
+| `/.well-known/assetlinks.json` | `GET` | Serves Digital Asset Links with zero redirects, `Content-Type: application/json`, sourced from `ANDROID_ASSETLINKS` settings (package list and SHA-256 fingerprints). |
+| `/api/mobile/version/` | `GET` | Query params: `platform`, `version_code`, `flavor`. Response: `{ min_version_code, latest_version_code, update_mode: "none" \| "soft" \| "force", store_url, direct_apk_url, apk_sha256, assets_version, message }`. |
+| `/api/mobile/push-token/` | `POST` / `DELETE` | Register, update, and revoke a push token. CSRF/origin validation + rate limit. `MobileDeviceToken` model (`installation_id`, `platform`, `provider`, `token`, `app_version`, `promos_opt_in`, `is_active`, `last_seen_at`, optional FK to `Order`). |
+| `/manifest.webmanifest` | `GET` | Baseline manifest (name, colors, icons) — cheaply enables PWA installation and helps if web install is needed later. |
+| `RuStorePushNotifier` | Backend service | New module at `src/market_base/notifications/rustore_push.py` beside `django_smtp.py`; wired into `notify_order_paid` and delivery status transitions. |
 
-### 5.4. Подписанные ссылки `order_status` (критический блокер безопасности)
+### 5.4. Signed `order_status` Links (Critical Security Blocker)
 
-- Добавить на модель `Order` поле `public_token` (криптостойкий UUID/token 32+ байта с индексом) либо использовать `django.core.signing.Signer` с длительным сроком жизни.
-- Проверять токен в `order_status` и `sync_order_payment` (с сохранением обратной совместимости через сессию браузера, оформившего заказ).
-- Передавать **только подписанную ссылку** `/marketplace/orders/<id>/?t=<token>` в:
-  - `return_url` ЮKassa,
-  - тело email-писем и сообщений ботов,
-  - payload push-уведомлений RuStore,
+- Add a `public_token` field (cryptographically secure UUID/token, 32+ bytes, indexed) to `Order`, or use a long-lived `django.core.signing.Signer` token.
+- Validate the token in `order_status` and `sync_order_payment` (while keeping backward compatibility with the browser session that created the order).
+- Send **only the signed URL** `/marketplace/orders/<id>/?t=<token>` in:
+  - YooKassa `return_url`,
+  - email bodies and bot messages,
+  - RuStore push notification payloads,
   - Android App Links.
 
-### 5.5. Статика, медиа и заголовки кэша
+### 5.5. Static Assets, Media, and Cache Headers
 
-- Включить `ManifestStaticFilesStorage` (или `CompressedManifestStaticFilesStorage` через WhiteNoise) в базовой рекомендации `marketbase`.
-- Обновить эталонный `Caddyfile`: раздача `/static/` с `immutable` на 1 год и `/media/` с `max-age=604800, stale-while-revalidate=86400` + `ETag`.
-- Добавить генерацию миниатюр **WebP** при загрузке `Product.image` (Pillow уже есть в `marketbase/pyproject.toml`): вариант `thumb` (600px) для каталога и `large` (1400px) для карточки товара и зума.
-
----
-
-## 6. Дистрибуция, публикация и юридические требования (2027, РФ)
-
-### 6.1. RuStore (основной канал для РФ)
-
-- **Аккаунт разработчика:** регистрация и верификация в RuStore Консоли (физлицо, ИП или юрлицо); обязательно указать актуальные контакты поддержки (email, сайт или официальную группу).
-- **Модерация (автоматическая + ручная):** проверяются APK/AAB на стабильность и вредоносный код, соответствие законодательству РФ, корректность возрастного рейтинга, качество скриншотов и совпадение иконки в карточке с иконкой в устройстве. Если есть закрытый функционал — готовятся тестовые данные для модератора.
-- **Платёжная политика и внешние платежи (ключевой пункт):**
-  - Продажа **физических товаров** через сторонний эквайринг (ЮKassa, СБП) **разрешена**, однако правила модерации RuStore **обязывают явно задекларировать в RuStore Консоли все используемые платёжные решения** (включая собственный эквайринг и оплату на внешних веб-страницах). Скрытые незадекларированные платежи являются основанием для отказа или блокировки.
-  - Требования ЗоЗПП (ФЗ № 2300-1) и 54-ФЗ / НПД должны соблюдаться полностью: итоговая цена, состав заказа и условия возврата видны до подтверждения оплаты.
-  - **Ограничение «Честный ЗНАК»:** штатная платёжная система RuStore Pay не поддерживает товары с обязательной маркировкой; при появлении таких категорий на стороне продавцов используется внешний эквайринг (ЮKassa) с корректной фискализацией.
-- **RuStore Push Console:** привязка проекта (`project_id`) и загрузка SHA-256 отпечатка сертификата подписи (обязательное условие получения push-токенов).
-- **Новое системное требование 2026–2027 — Google Android Developer Verification:**
-  - Google запустил проверку личности разработчика и регистрацию `applicationId` + ключа подписи на уровне сертифицированной ОС Android (8.0+): с **30 сентября 2026 года** пилот стартовал в Бразилии, Индонезии, Сингапуре и Таиланде, а в **2027 году** распространяется глобально на **все источники установки** (включая RuStore и прямой APK).
-  - Это **не запрещает RuStore и sideloading**, но устраняет анонимную установку на сертифицированных Android-устройствах. Для бесшовной установки в 2027 году разработчику понадобится зарегистрировать пакет и отпечаток подписи в **Android Developer Console** (отдельно от публикации в Google Play) либо предусмотреть риск системного предупреждения/расширенного сценария установки у пользователей с GMS.
-
-### 6.2. Прямой APK (сайт магазина)
-
-- Публикуется на отдельной странице `https://<домен>/app/` с кнопкой скачивания, версией, датой сборки и **контрольной суммой SHA-256**.
-- Обновление контролируется через `/api/mobile/version/`.
-- **Плюсы:** нулевая зависимость от модерации сторов, мгновенный хотфикс.
-- **Минусы:** предупреждения Android при установке из «неизвестных источников», **не работают RuStore Push** без авторизованного RuStore и соответствующего сертификата (хотя если APK подписан тем же ключом, что и в RuStore, Push продолжает работать), а также влияние упомянутой выше проверки Android Developer Verification в 2027 году.
-
-### 6.3. Google Play (нюансы 2027 для РФ)
-
-- **Статус монетизации для российских аккаунтов:** с **26 декабря 2024 года** Google полностью приостановил услуги продавца для аккаунтов с российскими банками (финальные выплаты проведены 15 января 2025 года); покупки приложений, IAP и подписки через GP Billing для таких аккаунтов не проходят.
-- **Почему продажа физических товаров технически не требует GP Billing:** правила Google Play не запрещают сторонний эквайринг для оплаты физических товаров и доставки (ЮKassa/СБП), поэтому **бесплатное** приложение-витрина теоретически не упирается в биллинг-комиссию Google.
-- **Практические барьеры на 2027 год:**
-  - Сложности создания, оплаты регистрационного взноса ($25) и верификации аккаунта из РФ (необходимость зарубежного юрлица/счёта для полноценной работы и стабильного доступа).
-  - Риск отклонения по политике **Minimum Functionality** (Google строже, чем RuStore, относится к WebView-приложениям; потребуются нативный Push, App Links, кэш и офлайн-UX).
-  - Требование обязательного таргета **API 36+** (и **API 37** к августу 2027).
-- **Рекомендация:** для российского маркетплейса **не начинать с Google Play**. Выходить туда стоит только при наличии зарубежной аудитории/юрлица и после успешного запуска в RuStore.
-
-### 6.4. 152-ФЗ и приватность (нормы 2025–2027 гг.)
-
-1. **Локализация БД в РФ (ч. 5 ст. 18 152-ФЗ):** первичная запись и хранение ПДн покупателей и токенов устройств выполняются исключительно на серверах на территории РФ.
-2. **Запрет «пакетных» согласий (действует с сентября 2025 г.):**
-   - Согласие на обработку ПДн **нельзя** объединять с публичной офертой или политикой конфиденциальности.
-   - В чекауте — отдельный неснятый чекбокс согласия на ПДн со ссылкой на самостоятельный документ; для рекламных push-уведомлений — **отдельный** opt-in (требование ст. 18 38-ФЗ «О рекламе»).
-3. **Политика конфиденциальности и раскрытие SDK:**
-   - Ссылка на политику указывается **и в карточке RuStore**, **и внутри приложения** (доступна без оформления заказа).
-   - В тексте политики явно перечисляются все сторонние SDK, подключённые в APK: **RuStore Push SDK (VK)**, при наличии — российская аналитика/краш-репортинг (**Tracer**, **AppMetrica** или self-hosted **Sentry**).
-   - Использование Firebase/FCM/Google Analytics в российской сборке **не рекомендуется** во избежание трансграничной передачи ПДн без отдельного согласия и уведомления РКН.
-4. **Отзыв согласия и удаление данных:** внутри приложения (в разделе настроек/о приложении) должна быть понятная кнопка/инструкция: отключение push-уведомлений (удаляет `MobileDeviceToken` на бэкенде), сброс локального кэша и ссылка/email для требования об удалении персональных данных и истории заказов в установленные законом сроки.
-5. **Уведомление РКН:** проверить актуальность уведомления оператора ПДн (обновление состава данных при добавлении `installation_id` и push-токенов).
+- Enable `ManifestStaticFilesStorage` (or `CompressedManifestStaticFilesStorage` via WhiteNoise) in `marketbase`'s recommended baseline config.
+- Update the reference `Caddyfile`: serve `/static/` with `immutable` (1 year) and `/media/` with `max-age=604800, stale-while-revalidate=86400` + `ETag`.
+- Add **WebP** thumbnail generation on `Product.image` upload (Pillow is already in `marketbase/pyproject.toml`): `thumb` (600px) for the catalog and `large` (1400px) for product pages and zoom.
 
 ---
 
-## 7. Трудозатраты, этапы, ресурсы, риски и критерии Go/No-Go
+## 6. Distribution, Publishing, and Legal Requirements (2027, Russia)
 
-### 7.1. Поэтапная оценка трудозатрат (WBS)
+### 6.1. RuStore (Primary Channel for Russia)
 
-Оценки даны для **одного разработчика middle/senior уровня** (Python/Django + базовый/средний Kotlin).  
-ИИ-ассистент даёт наибольшее ускорение (**2–2,5×**) на генерации бойлерплейта Kotlin-оболочки, JS-моста, новых эндпоинтов Django, ProGuard/manifest-файлов и тестов, но **не ускоряет** тестирование СБП на реальных банковских приложениях, выпуск ключей и ожидание модерации RuStore.
+- **Developer account:** register and verify in RuStore Console (individual, IE, or legal entity); provide current support contacts (email, website, or official community page).
+- **Moderation (automated + manual):** checks APK/AAB for stability and malware, compliance with Russian law, accurate age rating, screenshot quality, and consistency between the store-listing icon and launcher icon. Provide test credentials if any area requires login.
+- **Payment policy and external payments (critical):**
+  - Selling **physical goods** via third-party acquiring (YooKassa, SBP) is **permitted**, but RuStore moderation rules **require explicitly declaring all payment methods used** in RuStore Console (including third-party acquiring and external web checkouts). Undeclared hidden payments are grounds for rejection or removal.
+  - Consumer Rights Protection Law (No. 2300-1) and 54-FZ / NPD obligations must be met in full: final price, order items, and return terms must be visible before payment confirmation.
+  - **Chestny ZNAK limitation:** RuStore Pay's built-in billing does not support mandatorily marked goods; if sellers list such categories, route them through external acquiring (YooKassa) with proper fiscalization.
+- **RuStore Push Console:** bind the project (`project_id`) and upload the SHA-256 signing certificate fingerprint (required to issue push tokens).
+- **New 2026–2027 system requirement — Google Android Developer Verification:**
+  - Google rolled out developer identity verification and `applicationId` + signing key registration at the certified Android OS level (8.0+): the pilot launched on **2026-09-30** in Brazil, Indonesia, Singapore, and Thailand, expanding globally in **2027** to **all installation sources** (including RuStore and direct APKs).
+  - This **does not ban RuStore or sideloading**, but eliminates anonymous installs on certified Android devices. For frictionless installation in 2027, register the package name and signing fingerprint in **Android Developer Console** (separately from publishing on Google Play) or account for system warnings / extended install prompts for GMS users.
 
-| Этап | Состав работ | Обычная разработка (ч / рабочие дни) | С ИИ-ассистентом (ч / рабочие дни) | Зависимости / календарный лаг |
+### 6.2. Direct APK (Store Website)
+
+- Published on a dedicated page `https://<domain>/app/` with a download button, version, build date, and **SHA-256 checksum**.
+- Updates are managed via `/api/mobile/version/`.
+- **Pros:** zero store-moderation dependency, instant hotfixes.
+- **Cons:** Android "unknown sources" install warnings, **RuStore Push does not work** without an authenticated RuStore app and matching certificate (though if signed with the same key as the RuStore release, Push keeps working), plus exposure to Android Developer Verification in 2027.
+
+### 6.3. Google Play (2027 Nuances for Russia)
+
+- **Monetization status for Russian accounts:** effective **2024-12-26**, Google suspended all merchant services for accounts tied to Russian banks (final payouts processed 2025-01-15); paid apps, IAP, and subscriptions via GP Billing are unavailable for those accounts.
+- **Why physical goods technically don't require GP Billing:** Google Play policy permits external acquiring for physical goods and delivery (YooKassa/SBP), so a **free** storefront app does not theoretically hit Google's billing commission.
+- **Practical barriers in 2027:**
+  - Difficulty creating, paying the $25 registration fee, and verifying an account from Russia (requires a foreign legal entity / bank account for reliable access).
+  - Risk of rejection under **Minimum Functionality** (Google scrutinizes WebView apps more strictly than RuStore; native Push, App Links, caching, and offline UX are required).
+  - Mandatory **API 36+** target (and **API 37** by August 2027).
+- **Recommendation:** for a Russian marketplace, **do not start with Google Play**. Consider it only if targeting foreign audiences with a foreign entity after a successful RuStore launch.
+
+### 6.4. 152-FZ and Privacy (2025–2027 Rules)
+
+1. **DB localization in Russia (Art. 18(5) of 152-FZ):** initial recording and storage of buyers' personal data and device tokens must reside strictly on servers within Russia.
+2. **Ban on bundled consents (effective September 2025):**
+   - Consent to PD processing **cannot** be combined with the public offer (terms of service) or privacy policy.
+   - At checkout, provide a separate unchecked PD consent checkbox linking to a standalone document; promotional push notifications require a **separate** opt-in (Art. 18 of 38-FZ on Advertising).
+3. **Privacy policy and SDK disclosures:**
+   - Link the policy both in the **RuStore listing** and **inside the app** (accessible without placing an order).
+   - Explicitly list every third-party SDK bundled in the APK: **RuStore Push SDK (VK)**, plus any Russian analytics/crash reporting (**Tracer**, **AppMetrica**, or self-hosted **Sentry**).
+   - Avoid Firebase / FCM / Google Analytics in the Russian build to prevent cross-border PD transfer without separate consent and RKN notification.
+4. **Consent withdrawal and data deletion:** inside the app (settings / about screen), provide a clear button or instructions to disable push notifications (deletes `MobileDeviceToken` on the backend), clear local cache, and contact email / link to request deletion of personal data and order history within statutory deadlines.
+5. **RKN notification:** confirm the PD operator notification is up to date (covering `installation_id` and push tokens).
+
+---
+
+## 7. Effort Estimation, Phases, Resources, Risks, and Go/No-Go Criteria
+
+### 7.1. Phased Effort Estimate (WBS)
+
+Estimates assume **one mid/senior developer** (Python/Django + basic-to-intermediate Kotlin).  
+An AI coding assistant provides the largest speedup (**2–2.5×**) on Kotlin shell boilerplate, the JS bridge, new Django endpoints, ProGuard/manifest files, and tests, but **does not speed up** testing SBP against real banking apps, key generation, or waiting on RuStore moderation.
+
+| Phase | Scope of Work | Standard Dev (h / workdays) | With AI Assistant (h / workdays) | Dependencies / Calendar Lag |
 | :--- | :--- | :---: | :---: | :--- |
-| **Этап 0: Подготовка бэкенда (`marketbase` + витрина)** | Детект платформы, отключение мессенджер-SDK для Android, `window.MarketBaseBridge`, подписанный `public_token` для `order_status`/`sync`, `/.well-known/assetlinks.json`, `/api/mobile/version/`, `ManifestStaticFilesStorage`, `Cache-Control` в Caddyfile, базовый WebP-конвейер | 24–40 ч (3–5 дн.) | 10–18 ч (1,5–2,5 дн.) | Выполнена часть Stage 1–2 (продовый HTTPS-домен) |
-| **Этап 1: Базовый Android MVP (оболочка + UX)** | Проект Kotlin/Jetpack (`minSdk 26`, `targetSdk 36`), `productFlavors` white-label, `WebView`, `MarketBaseAndroidBridge`, Splash Screen (Android 12+), edge-to-edge/IME, Pull-to-Refresh, Predictive Back, офлайн/ошибки, экран обновления, R8, `network_security_config.xml` | 40–72 ч (5–9 дн.) | 18–34 ч (2,5–4,5 дн.) | Наличие staging HTTPS-витрины |
-| **Этап 2: Оплата/СБП и кэширование** | Chrome Custom Tabs (`warmup`), перехват `qr.nspk.ru` / `bank100000000*://` / `sberpay://` / `tinkoffbank://` / `yoomoney://` / `mirpay://` / `intent://`, `<queries>`, OkHttp LRU-кэш изображений + `WebViewAssetLoader`, тесты возврата и `SeparatePaymentsRouting` | 28–52 ч (3,5–6,5 дн.) | 12–24 ч (1,5–3 дн.) | Живой Android-телефон + тест-оплата СБП |
-| **Этап 3: Push-уведомления и App Links** | Интеграция RuStore Push SDK (`pushclient`), каналы уведомлений, контекстный `POST_NOTIFICATIONS`, `/api/mobile/push-token/` + `MobileDeviceToken` + `RuStorePushNotifier`, `autoVerify` App Links (`assetlinks.json`), минимизация ПДн в push | 32–56 ч (4–7 дн.) | 14–26 ч (2–3,5 дн.) | Верифицированный аккаунт RuStore + Push Console |
-| **Этап 4: Тестирование, CI и публикация в RuStore** | Регрессия на 2–3 устройствах (Android 8/10, 13, 15/16, без GMS / Huawei), релизный keystore, GitHub Actions сборка APK/AAB, подготовка карточки RuStore, декларация ЮKassa, прохождение модерации, страница `/app/` с SHA-256 | 32–64 ч (4–8 дн.) | 16–36 ч (2–4,5 дн.) | Модерация RuStore: обычно **+1–5 календарных дней** |
-| **ИТОГО: MVP (без Push, Этапы 0+1+2+базовый тест/APK)** | Быстрый запуск рабочего APK с оплатой СБП и кэшем | **108–196 ч (14–25 раб. дн.)** | **48–92 ч (6–12 раб. дн.)** | ~2–4 календарные недели с ИИ |
-| **ИТОГО: Полный v1.0 (Этапы 0–4, RuStore + Push + App Links)** | Полноценный релиз в RuStore с пушами и deep links | **156–284 ч (20–36 раб. дн.)** | **70–138 ч (9–17 раб. дн.)** | ~3–5 календарных недель с ИИ (+ модерация) |
-| **White-label запуск нового магазина (на готовом `marketbase`)** | Новый Gradle flavor, иконка/сплэш/палитра, `assetlinks.json`, RuStore Project ID и карточка, прогон чекаута/СБП | **8–16 ч (1–2 раб. дн.)** | **4–8 ч (0,5–1 раб. дн.)** | + время верификации/модерации новой карточки |
+| **Phase 0: Backend prep (`marketbase` + storefront)** | Platform detection, disabling messenger SDKs on Android, `window.MarketBaseBridge`, signed `public_token` for `order_status`/`sync`, `/.well-known/assetlinks.json`, `/api/mobile/version/`, `ManifestStaticFilesStorage`, `Cache-Control` in Caddyfile, basic WebP pipeline | 24–40 h (3–5 d) | 10–18 h (1.5–2.5 d) | Parts of Stages 1–2 done (production HTTPS domain) |
+| **Phase 1: Core Android MVP (shell + UX)** | Kotlin/Jetpack project (`minSdk 26`, `targetSdk 36`), white-label `productFlavors`, `WebView`, `MarketBaseAndroidBridge`, Splash Screen (Android 12+), edge-to-edge/IME, Pull-to-Refresh, Predictive Back, offline/errors, update screen, R8, `network_security_config.xml` | 40–72 h (5–9 d) | 18–34 h (2.5–4.5 d) | Staging HTTPS storefront ready |
+| **Phase 2: Payments/SBP and caching** | Chrome Custom Tabs (`warmup`), `qr.nspk.ru` / `bank100000000*://` / `sberpay://` / `tinkoffbank://` / `yoomoney://` / `mirpay://` / `intent://` interception, `<queries>`, OkHttp LRU image cache + `WebViewAssetLoader`, return-flow and `SeparatePaymentsRouting` tests | 28–52 h (3.5–6.5 d) | 12–24 h (1.5–3 d) | Physical Android phone + live SBP test payment |
+| **Phase 3: Push notifications and App Links** | RuStore Push SDK (`pushclient`), Notification Channels, contextual `POST_NOTIFICATIONS`, `/api/mobile/push-token/` + `MobileDeviceToken` + `RuStorePushNotifier`, `autoVerify` App Links (`assetlinks.json`), PD minimization in push payloads | 32–56 h (4–7 d) | 14–26 h (2–3.5 d) | Verified RuStore account + Push Console |
+| **Phase 4: QA, CI, and RuStore publishing** | Regression testing on 2–3 devices (Android 8/10, 13, 15/16, non-GMS / Huawei), release keystore, GitHub Actions APK/AAB build, RuStore listing, YooKassa declaration, moderation, `/app/` page with SHA-256 | 32–64 h (4–8 d) | 16–36 h (2–4.5 d) | RuStore moderation: typically **+1–5 calendar days** |
+| **TOTAL: MVP (no Push, Phases 0+1+2+basic QA/APK)** | Fast launch of a working APK with SBP payments and caching | **108–196 h (14–25 workdays)** | **48–92 h (6–12 workdays)** | ~2–4 calendar weeks with AI |
+| **TOTAL: Full v1.0 (Phases 0–4, RuStore + Push + App Links)** | Complete RuStore release with push notifications and deep links | **156–284 h (20–36 workdays)** | **70–138 h (9–17 workdays)** | ~3–5 calendar weeks with AI (+ moderation) |
+| **White-label launch of a new store (on ready `marketbase`)** | New Gradle flavor, icon/splash/palette, `assetlinks.json`, RuStore Project ID and listing, checkout/SBP smoke test | **8–16 h (1–2 workdays)** | **4–8 h (0.5–1 workday)** | + verification/moderation time for the new listing |
 
-*(Опционально для v1.1: Photo Picker для референс-фото индивидуальных заказов — +6–12 ч без ИИ / +3–6 ч с ИИ; RuStore App Update SDK — +4–8 ч / +2–4 ч; Google Play `gms` flavor — от +24–40 ч с учётом тестирования и ревью.)*
+*(Optional for v1.1: Photo Picker for custom-order reference images — +6–12 h without AI / +3–6 h with AI; RuStore App Update SDK — +4–8 h / +2–4 h; Google Play `gms` flavor — +24–40 h including testing and review.)*
 
-### 7.2. Необходимые инструменты, инфраструктура и бюджет
+### 7.2. Required Tools, Infrastructure, and Budget
 
-| Ресурс | Назначение | Стоимость |
+| Resource | Purpose | Cost |
 | :--- | :--- | :--- |
-| **Android Studio + Kotlin/Gradle SDK** | Разработка, профилирование, эмулятор | Бесплатно |
-| **Тестовые Android-смартфоны (1–2 шт.)** | Живая проверка СБП (Сбер/Т-Банк/ВТБ), Push, жестов Back, камеры и медленной сети (желательно 1 Android 13–16 и 1 старый Android 8–10 / Huawei) | Имеющийся смартфон или 10–25 тыс. ₽ разово (б/у/бюджетный тест-фон) |
-| **RuStore Консоль разработчика** | Публикация, Push Console, App Update, аналитика сбоев | Бесплатно |
-| **Боевой HTTPS-домен + сервер в РФ** | SSL (публичный CA), `assetlinks.json`, API, 152-ФЗ локализация | Уже требуется для веб-сайта (VPS ~500–2 500 ₽/мес) |
-| **CI/CD (GitHub Actions)** | Автоматическая сборка, тесты, подпись APK/AAB | Бесплатно в рамках free-tier лимитов для приватных/публичных репо |
-| **Google Play Console *(опционально)*** | Только если планируется выход на зарубежный рынок | $25 разово (требуется зарубежная карта/аккаунт) |
-| **Поддержка (обновление SDK / `targetSdk` / багфиксы)** | Ежегодный переход API 36 → API 37, обновление RuStore Push SDK, регрессия СБП | ~12–24 ч/год (~1–3 дня в год) |
+| **Android Studio + Kotlin/Gradle SDK** | Development, profiling, emulator | Free |
+| **Test Android phones (1–2 units)** | Live testing of SBP (Sber/T-Bank/VTB), Push, Back gestures, camera, and slow networks (ideally 1 Android 13–16 and 1 older Android 8–10 / Huawei) | Existing phone or 10–25k RUB one-time (used/budget test unit) |
+| **RuStore Developer Console** | Publishing, Push Console, App Update, crash analytics | Free |
+| **Production HTTPS domain + server in Russia** | SSL (public CA), `assetlinks.json`, APIs, 152-FZ localization | Already needed for the website (VPS ~500–2,500 RUB/mo) |
+| **CI/CD (GitHub Actions)** | Automated build, tests, APK/AAB signing | Free within free-tier limits for private/public repos |
+| **Google Play Console *(optional)*** | Only if expanding to international markets | $25 one-time (requires foreign card/account) |
+| **Maintenance (SDK / `targetSdk` bumps / bugfixes)** | Annual API 36 → API 37 upgrade, RuStore Push SDK updates, SBP regression checks | ~12–24 h/year (~1–3 days per year) |
 
-### 7.3. Ключевые риски и меры снижения
+### 7.3. Key Risks and Mitigations
 
-| Риск | Вероятность | Влияние | Мера снижения |
+| Risk | Likelihood | Impact | Mitigation |
 | :--- | :---: | :---: | :--- |
-| Сбой возврата или открытия банка в СБП на части прошивок (MIUI/HyperOS/ColorOS/EMUI) | Средняя | Высокое | Использовать Chrome Custom Tabs + `<queries>` + явный `Intent` fallback + ручной автополлинг `sync_order_payment` на `onResume` |
-| Отсутствие RuStore или разлогиненный пользователь → нет push-токена | Средняя | Среднее | Всегда дублировать критичные статусы заказа на **email** (и при привязке — в Telegram/MAX); проверять `available()` |
-| Блокировка установки APK в 2027 году политикой Google Android Developer Verification | Средняя | Высокое | Заранее отслеживать глобальный rollout, зарегистрировать `applicationId` и сертификат подписи в Android Developer Console |
-| Отклонение модерацией RuStore из-за «незадекларированных платежей» или слабой карточки | Низкая–средняя | Среднее | Явно задекларировать ЮKassa/СБП в консоли, подготовить качественные скриншоты, честное описание и политику 152-ФЗ |
-| Потеря релизного keystore | Низкая | Критическое | Хранить зашифрованный бэкап `.jks` + пароли в менеджере паролей и CI Secrets; описать runbook восстановления |
-| Утечка чужих заказов по последовательному `order_id` при появлении App Links / Push | Высокая (без фикса) | Критическое | Блокер Этапа 0: внедрить подписанный `public_token` до первой публичной сборки |
-| Регрессия безопасности через WebView (инъекция стороннего URL в JS-мост) | Низкая | Высокое | Строгий origin allowlist, проверка URL внутри `@JavascriptInterface`, запрет `allowFileAccess` и `handler.proceed()` |
+| Bank-launch or return failure during SBP on certain OEM ROMs (MIUI/HyperOS/ColorOS/EMUI) | Medium | High | Use Chrome Custom Tabs + `<queries>` + explicit `Intent` fallback + automatic `sync_order_payment` polling on `onResume` |
+| Missing RuStore app or signed-out user → no push token | Medium | Medium | Always mirror critical order status updates via **email** (and Telegram/MAX if linked); check `available()` |
+| APK install blocks in 2027 due to Google Android Developer Verification | Medium | High | Track global rollout early; register `applicationId` and signing certificate in Android Developer Console |
+| RuStore moderation rejection over "undeclared payments" or weak store listing | Low–medium | Medium | Explicitly declare YooKassa/SBP in the console; provide polished screenshots, honest description, and 152-FZ policy |
+| Loss of release keystore | Low | Critical | Keep encrypted `.jks` backup + passwords in a password manager and CI Secrets; maintain a recovery runbook |
+| Exposure of other buyers' orders via sequential `order_id` once App Links / Push ship | High (unfixed) | Critical | Phase 0 blocker: roll out signed `public_token` before the first public build |
+| Security regression via WebView (external URL injection into JS bridge) | Low | High | Strict origin allowlist, URL check inside `@JavascriptInterface`, disable `allowFileAccess` and `handler.proceed()` |
 
-### 7.4. Критерии Go / No-Go
+### 7.4. Go / No-Go Criteria
 
-**Решение `NO-GO` (пока оставаться на Web + Telegram/MAX Mini Apps), если:**
-- Ещё не запущен боевой веб-сайт с HTTPS, ЮKassa, боевым SMTP, реальными реквизитами продавца и заменёнными/отключёнными заглушками доставки (Boxberry/5Post).
-- Нет подтверждённого потока повторных заказов (ориентир: < 30–50 заказов/мес или нет стабильной базы постоянных покупателей).
-- У команды нет ресурса выделить 3–5 недель на v1.0 и ~1–3 дня/год на обновление SDK.
+**`NO-GO` (stay on Web + Telegram/MAX Mini Apps for now) if:**
+- The production website with HTTPS, YooKassa, live SMTP, real seller details, and replaced/disabled delivery stubs (Boxberry/5Post) is not yet live.
+- There is no validated repeat-order volume (rule of thumb: < 30–50 orders/month or no steady returning customer base).
+- The team cannot spare 3–5 weeks for v1.0 and ~1–3 days/year for SDK maintenance.
 
-**Решение `GO` (переходить к Этапу 0 и сборке Android-приложения), если:**
-- Основная веб-витрина и платёжно-доставочный контур успешно работают в проде (закрыты Stage 2–3 релизной готовности).
-- Есть подтверждённые повторные покупатели (или запуск второго/третьего white-label магазина на `marketbase`, что окупает единую оболочку).
-- Появился бизнес-триггер: нестабильность/блокировки Telegram, потребность в бесплатных прямых push-уведомлениях для статусов заказов или требование присутствия в RuStore для роста доверия и конверсии.
+**`GO` (proceed to Phase 0 and build the Android app) if:**
+- The core web storefront and payment/delivery stack are running stably in production (Stages 2–3 of release readiness closed).
+- Repeat buyers are validated (or a second/third white-label store on `marketbase` is launching, amortizing the shared shell).
+- A business trigger arises: Telegram instability/blocking, need for free direct push notifications for order statuses, or RuStore presence to lift trust and conversion.

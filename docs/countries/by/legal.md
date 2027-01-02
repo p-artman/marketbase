@@ -1,102 +1,104 @@
-# Правовые требования: Беларусь (`BY`)
+# Legal Requirements: Belarus (`BY`)
 
-> **Дата последней актуализации:** `2027-01-01`  
-> **Статус поддержки в `marketbase`:** **В планах (ЕАЭС)** — частично поддержан `country_code='BY'` в `CdekProvider`.  
-> **Правовой дисклеймер:** документ носит справочно-технический характер и не является юридической консультацией. Перед открытием продаж в Республике Беларусь (как кросс-бордер `РФ→РБ`, так и через локальное юрлицо/ИП РБ) требуется обязательная проверка у белорусского юриста и налогового консультанта.
+> 🌐 **Languages:** **English** | [Русский](../../ru/countries/by/legal.md)
+
+> **Last updated:** `2027-01-01`  
+> **Support status in `marketbase`:** **Planned (EAEU)** — `country_code='BY'` is partially supported in `CdekProvider`.  
+> **Legal disclaimer:** this document is for reference and technical purposes only and does not constitute legal advice. Before launching sales in the Republic of Belarus (either cross-border `RU→BY` or via a local Belarusian legal entity / sole proprietor), mandatory review by a Belarusian lawyer and tax advisor is required.
 
 ---
 
-## 1. Два сценария работы (`РФ→РБ` vs локальный продавец РБ)
+## 1. Two Operating Scenarios (`RU→BY` vs. Local Seller in Belarus)
 
-| Параметр | Сценарий A: Кросс-бордер (`РФ → РБ`) | Сценарий B: Локальный магазин / продавец в РБ |
+| Parameter | Scenario A: Cross-Border (`RU → BY`) | Scenario B: Local Store / Seller in Belarus |
 | :--- | :--- | :--- |
-| **Субъект** | Продавец в РФ (ООО / ИП / НПД) продаёт физлицам в РБ | Юрлицо (ООО/ЧУП) или ИП, зарегистрированные в РБ |
-| **Домен / хостинг / БелГИЭ** | Сайт размещён в РФ (проверить с юристом РБ, не образует ли постоянное присутствие / таргетинг на РБ обязанность регистрации в РБ) | **Обязательно:** домен `.by` / `.бел`, физический хостинг в ЦОД РБ, регистрация ресурса в **БелГИЭ** (Указ № 60) |
-| **Торговый реестр РБ** | Не требуется для иностранного продавца *(подтвердить при открытии филиала/склада в РБ)* | **Обязательно** включение интернет-магазина в Торговый реестр РБ **до** старта приёма платежей |
-| **НДС** | Проверить обязанность постановки на учёт в МНС РБ и уплаты НДС РБ по **ст. 141-1 НК РБ** (см. раздел 4) | Стандартный режим НК РБ (основная ставка НДС **20%**) |
-| **Кассовое оборудование** | ККТ 54-ФЗ / «Мой налог» РФ (проверить с юристом РБ достаточность для покупателя РБ) | Программная касса / КСА с **СКНО / СККО** |
+| **Entity** | Seller in Russia (LLC / IE / NPD) selling to individuals in Belarus | Legal entity (OOO / UP) or sole proprietor (IE) registered in Belarus |
+| **Domain / hosting / BelGIE** | Website hosted in Russia (verify with a Belarus lawyer whether permanent presence / targeting Belarus triggers registration requirements) | **Mandatory:** `.by` / `.bel` domain, physical hosting in a Belarusian data center, and resource registration with **BelGIE** (Decree No. 60) |
+| **Trade Register of Belarus** | Not required for a foreign seller *(confirm if opening a branch or warehouse in Belarus)* | **Mandatory** inclusion of the online store in the Trade Register of Belarus **before** accepting payments |
+| **VAT** | Verify registration obligation with the Ministry of Taxes and Duties (MNS) of Belarus and Belarusian VAT payment under **Art. 141-1 of the Belarus Tax Code** (see Section 4) | Standard Belarus Tax Code regime (standard VAT rate **20%**) |
+| **Cash register equipment** | RF 54-FZ KKT / Moy Nalog (My Tax) *(confirm with a Belarus lawyer whether sufficient for a Belarusian buyer)* | Software cash register / KSA with **SKNO / SKKO** |
 
 ---
 
-## 2. Персональные данные (`Закон РБ № 99-З`, `НЦЗПД`)
+## 2. Personal Data (`Belarus Law No. 99-Z`, `NCPDP`)
 
-- Базовый акт: **Закон Республики Беларусь от 07.05.2021 № 99-З «О защите персональных данных»**.
-- Уполномоченный орган (регулятор): **Национальный центр защиты персональных данных (НЦЗПД)** — проводит проверки и разъясняет порядок обработки ПДн.
-- **Ключевые обязанности оператора:**
-  1. Назначить лицо (или подразделение), ответственное за внутренний контроль за обработкой ПДн.
-  2. Разработать и опубликовать Политику в отношении обработки ПДн (в открытом доступе на сайте/в мини-приложении, с перечнем целей, правовых оснований, сроков хранения и прав субъектов).
-  3. Получать **свободное, однозначное, информированное согласие** (отдельно от оферты; чекбокс не должен быть предзаполнен) при отсутствии иных законных оснований (договор).
-  4. Обеспечить технические и организационные меры защиты (доступ, шифрование, резервное копирование, журнал инцидентов).
-- **Трансграничная передача (ст. 9 Закона № 99-З):**
-  - РФ входит в перечень государств, обеспечивающих **надлежащий уровень защиты** ПДн (сторона Конвенции Совета Европы № 108 / соглашений ЕАЭС — *сверить актуальный приказ НЦЗПД на 2027 г.*). При передаче в государства без надлежащей защиты (например, серверы вне РФ/РБ/ЕАЭС) требуются отдельные основания (согласие с предупреждением о рисках или разрешение НЦЗПД).
-
----
-
-## 3. Интернет-торговля, Указ № 60, БелГИЭ и Торговый реестр
-
-- **Указ Президента РБ от 01.02.2010 № 60** («О мерах по совершенствованию использования национального сегмента сети Интернет»):
-  - Все коммерческие сайты и интернет-магазины белорусских субъектов хозяйствования обязаны физически размещаться на серверах на территории РБ и быть зарегистрированы в Государственном реестре (через хостинг-провайдера в **БелГИЭ**).
-- **Торговый реестр РБ (МАРТ / исполкомы):**
-  - Для локального интернет-магазина продажа и приём платежей **запрещены до внесения** в Торговый реестр.
-- **Запрет стихийных продаж в соцсетях и мессенджерах:**
-  - Instagram, Telegram, TikTok, Viber в РБ **не признаются** самостоятельными интернет-магазинами: они могут использоваться лишь как «витрина» с обязательным указанием УНП/статуса/регистрации, а оформление продажи ведётся через официальный интернет-магазин в зоне `.by` / `.бел`.
-- **Ограничения для ИП РБ на маркетплейсах:**
-  - Белорусские ИП ограничены в оптовых схемах перепродажи чужого товара через маркетплейсы: допускается продажа товаров **собственного производства** либо классическая розница конечному покупателю; для масштабной перепродажи требуется регистрация юрлица (ООО).
+- Primary law: **Law of the Republic of Belarus No. 99-Z of 2021-05-07 "On Personal Data Protection"**.
+- Competent authority (regulator): **National Center for Personal Data Protection (NCPDP)** — conducts audits and issues guidance on PD processing.
+- **Key operator obligations:**
+  1. Designate a person (or unit) responsible for internal oversight of PD processing.
+  2. Draft and publish a Personal Data Processing Policy (publicly accessible on the website / mini app, listing purposes, legal bases, retention periods, and data subject rights).
+  3. Obtain **free, unambiguous, informed consent** (separate from the public offer; the checkbox must not be pre-checked) when no other legal basis (e.g., contract) applies.
+  4. Implement technical and organizational safeguards (access control, encryption, backups, incident log).
+- **Cross-border transfer (Art. 9 of Law No. 99-Z):**
+  - Russia is included on the list of jurisdictions providing an **adequate level of PD protection** (party to Council of Europe Convention No. 108 / EAEU agreements — *verify the current NCPDP order for 2027*). Transfers to countries without adequate protection (e.g., servers outside RU/BY/EAEU) require separate grounds (consent with risk disclosure or an NCPDP permit).
 
 ---
 
-## 4. Налоги, НДС (`ст. 141-1 НК РБ`) и реформа ЕАЭС 2027
+## 3. E-Commerce, Decree No. 60, BelGIE, and the Trade Register
 
-- **Статья 141-1 НК РБ (электронная дистанционная продажа товаров):**
-  - Если иностранный продавец или маркетплейс (в том числе из РФ) дистанционно продаёт товары физическим лицам с доставкой на территорию Республики Беларусь, **местом реализации признаётся территория РБ** — возникает обязанность исчисления и уплаты белорусского НДС (основная ставка **20%**) и постановки на налоговый учёт в РБ («кабинет иностранной организации»).
-  - **Важно:** аналогичного европейскому OSS «порога освобождения 10 000 EUR» в ст. 141-1 НК РБ **нет** — *проверить с налоговым юристом РБ актуальный порог/освобождение для малого оборота и освобождаются ли российские самозанятые (НПД) на 2027 год*.
-- **Реформа внешней электронной торговли ЕАЭС (старт `01.01.2027`):**
-  - Посылки с площадок **третьих стран** (вне ЕАЭС) выделены в отдельную категорию «товары электронной торговли» с институтом *оператора электронной торговли*, электронным декларированием и порогом беспошлинного ввоза 200 EUR (для товаров внутри ЕАЭС `РФ→РБ` таможенных пошлин нет, но действует налоговый контроль НДС и прослеживаемость).
-
----
-
-## 5. Права потребителей (`Закон РБ № 90-З`) и цены
-
-- **Закон РБ от 09.01.2002 № 90-З «О защите прав потребителей»** и Правила продажи товаров при осуществлении дистанционной торговли (Постановление Совмина РБ):
-  - **Окно возврата/обмена товара надлежащего качества:** **14 дней** с момента передачи товара (при сохранении товарного вида и потребительских свойств, за исключением законодательного перечня невозвратных товаров и изделий по индивидуальному заказу).
-  - Продавец обязан заранее донести информацию о порядке, сроках и месте возврата, а также о компенсации стоимости обратной доставки.
-  - **Валюта цен для локальных магазинов РБ:** цены на витрине должны быть указаны **в белорусских рублях (`BYN`)** *(показ справочной цены в RUB возможен только как дополнительный, уточнить с юристом РБ)*.
+- **Presidential Decree No. 60 of 2010-02-01** ("On Measures to Improve the Use of the National Segment of the Internet"):
+  - All commercial websites and online stores of Belarusian businesses must be physically hosted on servers within Belarus and registered in the State Register (via the hosting provider with **BelGIE**).
+- **Trade Register of Belarus (MART / local executive committees):**
+  - For a local online store, selling and accepting payments are **prohibited prior to entry** into the Trade Register.
+- **Ban on informal sales via social networks and messengers:**
+  - Instagram, Telegram, TikTok, and Viber are **not recognized** in Belarus as standalone online stores: they may only serve as a "showcase" with mandatory disclosure of UNP / status / registration details, while actual checkout must take place through an official online store on `.by` / `.bel`.
+- **Restrictions for Belarusian sole proprietors (IEs) on marketplaces:**
+  - Belarusian IEs face restrictions on wholesale resale of third-party goods via marketplaces: sales of **self-produced goods** or traditional retail to end consumers are allowed, whereas large-scale resale requires forming a legal entity (LLC/OOO).
 
 ---
 
-## 6. Платежи и фискализация
+## 4. Taxes, VAT (`Art. 141-1 of the Belarus Tax Code`), and the 2027 EAEU Reform
 
-- **ЕРИП** (Единое расчетное и информационное пространство) — базовый стандарт безналичной оплаты онлайн-заказов в РБ.
-- **Белкарт / МИР:** межсистемная интеграция позволяет принимать карты **Белкарт** на российских эквайерах (через сеть **МИР**) и карты МИР в РБ *(проверить конкретный банк-эквайер и лимиты с ЮKassa)*.
-- **Локальные эквайеры (для юрлица РБ):** bePaid, WEBPAY, Express Pay (ЕРИП) и др.
-- **Фискализация в РБ:** при приёме наличных или карт курьером/в ПВЗ либо через локальный интернет-эквайринг обязательны **программные кассы** или КСА, подключённые к **СККО** через **СКНО** (для кросс-бордер оплаты по картам через ЮKassa РФ — согласовать с бухгалтером РБ, требуется ли чек СККО дополнительно к чеку РФ).
-
----
-
-## 7. Доставка `РФ → РБ`
-
-- **СДЭК:** поддерживает прямую доставку `РФ → РБ` (без таможенной очистки внутри ЕАЭС). В `marketbase` (`src/market_base/delivery/cdek.py`) уже добавлен параметр `country_code='BY'` в `autocomplete_cities()`, `find_city_code()` и `get_pickup_points()`.
-- **Почта России / Белпочта:** альтернатива для небольших городов и сёл РБ (подлежит реализации в `RussianPostProvider` на Stage 3).
-- **Европочта:** популярный локальный перевозчик внутри РБ (для локальных продавцов).
+- **Article 141-1 of the Belarus Tax Code (electronic distance selling of goods):**
+  - If a foreign seller or marketplace (including one in Russia) sells goods remotely to individuals with delivery to the Republic of Belarus, **Belarus is recognized as the place of supply** — triggering an obligation to calculate and remit Belarusian VAT (standard rate **20%**) and register for tax in Belarus (via the "foreign organization portal").
+  - **Important:** there is **no** EU OSS-style "10,000 EUR exemption threshold" in Art. 141-1 of the Belarus Tax Code — *verify with a Belarusian tax lawyer whether any current small-turnover threshold/exemption exists and whether Russian self-employed sellers (NPD) are exempt in 2027*.
+- **EAEU external e-commerce reform (effective `2027-01-01`):**
+  - Parcels from platforms in **third countries** (outside the EAEU) are classified as a separate "e-commerce goods" category with an *e-commerce operator* institution, electronic customs declarations, and a 200 EUR duty-free threshold (for intra-EAEU goods `RU→BY` there are no customs duties, though VAT control and traceability apply).
 
 ---
 
-## 8. Технический чек-лист включения `BY` в `marketbase`
+## 5. Consumer Rights (`Belarus Law No. 90-Z`) and Pricing
 
-- [ ] Расширить `Money.currency` и модели цен/платежей поддержкой `BYN` (с курсом конвертации при кросс-бордере или отдельными прайсами для продавца РБ).
-- [ ] Расширить `AbstractSeller`: добавить поле `country_code` (`RU`/`BY`/`KZ`), альтернативный налоговый идентификатор **УНП** (9 цифр для РБ вместо российского ИНН 10/12), поле номера регистрации в **Торговом реестре РБ**.
-- [ ] Расширить `CdekProvider.calculate_rates()` и `artmarket/views.py` передачей `country_code='BY'` в `to_location` и фронтенд-выбором страны.
-- [ ] Реализовать интерфейс `PaymentProvider` для **ЕРИП / Белкарт** (напр. `BePaidProvider` или проверка приёма Белкарт-МИР в `YooKassaProvider`).
-- [ ] Реализовать `ReceiptStrategy` для **СККО** (локальный продавец РБ) и ставку НДС **20%** по ст. 141-1 НК РБ.
-- [ ] Добавить шаблоны юридических страниц под РБ (Политика по Закону № 99-З с контактами ответственного, оферта и 14-дневный возврат по Закону № 90-З, УНП и дата включения в Торговый реестр).
-- [ ] Для локального магазина РБ: вынести прод-инстанс на **белорусский хостинг** с регистрацией в **БелГИЭ** и доменом `.by` / `.бел`.
-- [ ] Написать контрактные тесты для валидатора УНП, `country_code='BY'` в СДЭК и сценария возврата 14 дней.
+- **Law of the Republic of Belarus No. 90-Z of 2002-01-09 "On Consumer Rights Protection"** and the Distance Selling Rules (Council of Ministers Resolution):
+  - **Return/exchange window for goods of proper quality:** **14 days** from handover (provided salable condition and consumer properties are preserved, excluding the statutory list of non-returnable goods and custom-made items).
+  - The seller must inform the buyer in advance about return procedures, deadlines, return location, and reimbursement of return shipping costs.
+  - **Pricing currency for local Belarusian stores:** storefront prices must be displayed **in Belarusian rubles (`BYN`)** *(displaying a reference price in RUB may only be supplementary — confirm with a Belarus lawyer)*.
 
 ---
 
-## 9. Пункты на обязательную проверку белорусскому юристу
+## 6. Payments and Fiscalization
 
-1. Распространяется ли обязанность постановки на учёт и уплаты НДС по **ст. 141-1 НК РБ** на российского **самозанятого (НПД)** при разовых B2C-продажах в РБ с доставкой СДЭК?
-2. Требуется ли регистрация в БелГИЭ / Торговом реестре РБ для российской витрины при продаже в РБ через Telegram/MAX Mini App без белорусского юрлица?
-3. Допускается ли приём платежей по картам Белкарт-МИР напрямую в российский магазин ЮKassa (валютный контроль РФ и РБ, возвраты)?
-4. Актуальный перечень государств с надлежащим уровнем защиты ПДн по приказу НЦЗПД на 2027 год (для серверов в РФ, SMTP, Telegram).
+- **ERIP** (Single Settlement and Information Space) is the baseline standard for cashless online order payments in Belarus.
+- **Belkart / Mir:** inter-system integration enables acceptance of **Belkart** cards on Russian acquirers (via the **Mir** network) and Mir cards in Belarus *(verify specific acquiring bank and limits with YooKassa)*.
+- **Local acquirers (for a Belarusian legal entity):** bePaid, WEBPAY, Express Pay (ERIP), and others.
+- **Fiscalization in Belarus:** accepting cash or cards via courier/pickup point or local online acquiring requires **software cash registers** or KSA devices connected to **SKKO** via **SKNO** (for cross-border card payments through Russian YooKassa, confirm with a Belarusian accountant whether an SKKO receipt is required in addition to the Russian receipt).
+
+---
+
+## 7. Delivery `RU → BY`
+
+- **CDEK:** supports direct `RU → BY` shipping (no customs clearance within the EAEU). `marketbase` (`src/market_base/delivery/cdek.py`) already supports `country_code='BY'` in `autocomplete_cities()`, `find_city_code()`, and `get_pickup_points()`.
+- **Russian Post / Belpochta:** alternative for small towns and rural areas in Belarus (scheduled for `RussianPostProvider` in Stage 3).
+- **Evropochta:** popular domestic carrier within Belarus (for local sellers).
+
+---
+
+## 8. Technical Checklist for Enabling `BY` in `marketbase`
+
+- [ ] Extend `Money.currency` and pricing/payment models to support `BYN` (with FX conversion for cross-border sales or separate price lists for Belarusian sellers).
+- [ ] Extend `AbstractSeller`: add `country_code` (`RU`/`BY`/`KZ`), alternative tax identifier **UNP** (9 digits for Belarus instead of the 10/12-digit Russian TIN), and **Trade Register of Belarus** registration number field.
+- [ ] Extend `CdekProvider.calculate_rates()` and `artmarket/views.py` to pass `country_code='BY'` in `to_location` and add country selection in the checkout UI.
+- [ ] Implement `PaymentProvider` for **ERIP / Belkart** (e.g., `BePaidProvider` or verify Belkart-Mir acceptance in `YooKassaProvider`).
+- [ ] Implement `ReceiptStrategy` for **SKKO** (local Belarusian seller) and the **20%** VAT rate under Art. 141-1 of the Belarus Tax Code.
+- [ ] Add legal page templates for Belarus (Law No. 99-Z Privacy Policy with responsible officer contacts, public offer and 14-day return notice under Law No. 90-Z, UNP, and Trade Register entry date).
+- [ ] For a local Belarusian store: deploy the production instance on **Belarusian hosting** with **BelGIE** registration and a `.by` / `.bel` domain.
+- [ ] Write contract tests for the UNP validator, `country_code='BY'` in CDEK, and the 14-day return workflow.
+
+---
+
+## 9. Items Requiring Mandatory Review by a Belarusian Lawyer
+
+1. Does the VAT registration and payment obligation under **Art. 141-1 of the Belarus Tax Code** apply to a Russian **self-employed seller (NPD)** for occasional B2C sales to Belarus shipped via CDEK?
+2. Is BelGIE / Trade Register registration required for a Russian storefront selling into Belarus via a Telegram/MAX Mini App without a Belarusian legal entity?
+3. Are direct Belkart-Mir card payments into a Russian YooKassa merchant account permitted (Russian and Belarusian currency controls, refunds)?
+4. Current list of countries with adequate PD protection under the 2027 NCPDP order (for servers in Russia, SMTP, and Telegram).

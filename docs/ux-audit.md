@@ -1,124 +1,126 @@
-# Отчёт по интерактивному UX-аудиту (`Part 3c`)
+# Interactive UX Audit Report (`Part 3c`)
 
-> **Дата аудита:** 2027-01-01 (2027 год)  
-> **Стенд проверки:** изолированный демо-сервер `http://127.0.0.1:8091/marketplace/` (`demo_yoomoney.sqlite3`, `MEDIA_ROOT=demo-runtime\media`, 7 демо-товаров с локальными изображениями, 1 оплаченный демо-заказ `#1`, суперпользователь `demo_admin`). Живой локальный сервер `:8080` и каталог `C:\Code\artmarket-local-data` **не затрагивались**.  
-> **Инструмент:** встроенный браузер Orca (`orca browser`) с реальными измерениями DOM (`scrollWidth`, `clientWidth`, `naturalWidth`, `getBoundingClientRect`), переключением `RU / EN`, проверкой пустого поиска, консоли браузера и визуальной проверкой скриншотов.
+> 🌐 **Languages:** **English** | [Русский](ru/ux-audit.md)
+
+> **Audit date:** 2027-01-01 (2027)  
+> **Test environment:** isolated demo server `http://127.0.0.1:8091/marketplace/` (`demo_yoomoney.sqlite3`, `MEDIA_ROOT=demo-runtime\media`, 7 demo products with local images, 1 paid demo order `#1`, superuser `demo_admin`). The live local server `:8080` and directory `C:\Code\artmarket-local-data` **were not modified**.  
+> **Tooling:** built-in Orca browser (`orca browser`) with live DOM measurements (`scrollWidth`, `clientWidth`, `naturalWidth`, `getBoundingClientRect`), `RU / EN` language switching, empty-search verification, browser console inspection, and visual screenshot review.
 
 ---
 
-## 1. Сводная матрица режимов и метрик (после исправлений)
+## 1. Summary Matrix of Modes and Metrics (After Fixes)
 
-| Режим / экран | Viewport | Горизонтальный скролл (`scrollW / clientW`) | Битые изображения | Ошибки консоли JS | Элементы `< 32 px` (`smallTargets`)* | Вердикт |
+| Mode / Screen | Viewport | Horizontal scroll (`scrollW / clientW`) | Broken images | JS console errors | Elements `< 32 px` (`smallTargets`)* | Verdict |
 |---|---|---|---|---|---|---|
-| Desktop Catalog | `1440×900` | `1425 / 1425` (**нет**) | `0 / 7` | `0` | 11 | **OK** |
-| Desktop Product Detail | `1440×900` | `1425 / 1425` (**нет**) | `0 / 2` | `0` | 10 | **OK** |
-| Desktop Cart & Delivery | `1440×900` | `1425 / 1425` (**нет**) | `0 / 1` | `0` | 13 | **OK** |
-| Desktop Order Status `#1` | `1440×900` | `1425 / 1425` (**нет**) | `0 / 0` | `0` | 9 | **OK** |
-| Legal: Реквизиты | `1440×900` | `1440 / 1440` (**нет**) | `0 / 0` | `0` | 9 | **OK** |
-| Legal: Публичная оферта | `1440×900` | `1425 / 1425` (**нет**) | `0 / 0` | `0` | 10 | **OK** |
-| Legal: Политика ПДн (152-ФЗ) | `1440×900` | `1425 / 1425` (**нет**) | `0 / 0` | `0` | 10 | **OK** |
-| Legal: Доставка и возврат | `1440×900` | `1425 / 1425` (**нет**) | `0 / 0` | `0` | 10 | **OK** |
-| Admin DB Manager (`/admin/database-tools/`) | `1440×900` | `1425 / 1425` (**нет**) | `0 / 0` | `0` | 30 (ссылки меню Django Admin) | **OK** |
-| Tablet Catalog | `768×1024` | `753 / 753` (**нет**) | `0 / 7` | `0` | 11 | **OK** |
-| Tablet Cart | `768×1024` | `753 / 753` (**нет**) | `0 / 1` | `0` | 13 | **OK** |
-| Mobile Catalog | `390×844` (2x, touch) | `390 / 390` (**нет**) | `0 / 7` | `0` | 10 | **OK** |
-| Mobile Product Detail | `390×844` (2x, touch) | `390 / 390` (**нет**) | `0 / 2` | `0` | 9 | **OK** |
-| Mobile Cart & Checkout Modal | `390×844` (2x, touch) | `390 / 390` (**нет**) | `0 / 1` | `0` | 20 (вкл. чекбокс и крестик) | **OK** |
-| Telegram Mini App Catalog (compact) | `390×844` (2x, touch) | `390 / 390` (**нет**) | `0 / 7` | `0` | 11 | **OK** |
-| Telegram Mini App Cart (compact) | `390×844` (2x, touch) | `390 / 390` (**нет**) | `0 / 1` | `0` | 15 | **OK** |
-| MAX Mini App Catalog (`/marketplace/max/`) | `390×844` (2x, touch) | `390 / 390` (**нет**) | `0 / 7` | `0` | 11 | **OK** |
+| Desktop Catalog | `1440×900` | `1425 / 1425` (**none**) | `0 / 7` | `0` | 11 | **OK** |
+| Desktop Product Detail | `1440×900` | `1425 / 1425` (**none**) | `0 / 2` | `0` | 10 | **OK** |
+| Desktop Cart & Delivery | `1440×900` | `1425 / 1425` (**none**) | `0 / 1` | `0` | 13 | **OK** |
+| Desktop Order Status `#1` | `1440×900` | `1425 / 1425` (**none**) | `0 / 0` | `0` | 9 | **OK** |
+| Legal: Seller Details | `1440×900` | `1440 / 1440` (**none**) | `0 / 0` | `0` | 9 | **OK** |
+| Legal: Public Offer | `1440×900` | `1425 / 1425` (**none**) | `0 / 0` | `0` | 10 | **OK** |
+| Legal: Personal Data Policy (152-FZ) | `1440×900` | `1425 / 1425` (**none**) | `0 / 0` | `0` | 10 | **OK** |
+| Legal: Delivery and Returns | `1440×900` | `1425 / 1425` (**none**) | `0 / 0` | `0` | 10 | **OK** |
+| Admin DB Manager (`/admin/database-tools/`) | `1440×900` | `1425 / 1425` (**none**) | `0 / 0` | `0` | 30 (Django Admin menu links) | **OK** |
+| Tablet Catalog | `768×1024` | `753 / 753` (**none**) | `0 / 7` | `0` | 11 | **OK** |
+| Tablet Cart | `768×1024` | `753 / 753` (**none**) | `0 / 1` | `0` | 13 | **OK** |
+| Mobile Catalog | `390×844` (2x, touch) | `390 / 390` (**none**) | `0 / 7` | `0` | 10 | **OK** |
+| Mobile Product Detail | `390×844` (2x, touch) | `390 / 390` (**none**) | `0 / 2` | `0` | 9 | **OK** |
+| Mobile Cart & Checkout Modal | `390×844` (2x, touch) | `390 / 390` (**none**) | `0 / 1` | `0` | 20 (incl. checkbox and close button) | **OK** |
+| Telegram Mini App Catalog (compact) | `390×844` (2x, touch) | `390 / 390` (**none**) | `0 / 7` | `0` | 11 | **OK** |
+| Telegram Mini App Cart (compact) | `390×844` (2x, touch) | `390 / 390` (**none**) | `0 / 1` | `0` | 15 | **OK** |
+| MAX Mini App Catalog (`/marketplace/max/`) | `390×844` (2x, touch) | `390 / 390` (**none**) | `0 / 7` | `0` | 11 | **OK** |
 
-\* В `smallTargets` попадают преимущественно строчные ссылки футера, переключатель языка `RU | EN` (текстовые ссылки без рамки), чекбокс согласия `152-ФЗ` и компактные кнопки `+/-` в корзине. Основные CTA-кнопки («В корзину», «Оформить заказ», «Перейти к оплате», «Проверить оплату») имеют комфортную высоту `≥ 40–48 px`.
+\* `smallTargets` consists primarily of inline footer links, the `RU | EN` language switcher (borderless text links), the `152-FZ` consent checkbox, and compact `+/-` cart buttons. Primary CTA buttons ("Add to Cart", "Checkout", "Proceed to Payment", "Check Payment") maintain a comfortable `≥ 40–48 px` height.
 
-### Интерактивные проверки
-- **Переключение языка `RU ↔ EN`:** проверено на главной странице — ссылка навигации переключилась `{"en": "Catalog", "ru": "Каталог"}` без перезагрузки страницы.
-- **Пустое состояние поиска (`/marketplace/?search=nonexistent_xyz_2027`):** отображается корректное сообщение `«Товары не найдены»` (`EMPTY_SEARCH_OK=True`).
-- **Карточка на главной странице Django Admin (`/admin/`):** видна суперпользователю (`ADMIN_INDEX_CARD=True`), ведёт на `/admin/database-tools/`.
-- **Консоль браузера:** `0` ошибок (`CONSOLE_ERRORS=0`).
-
----
-
-## 2. Найденные и исправленные в Stage 2A дефекты UX / CSS (P1)
-
-Первичный прогон и **визуальный осмотр реальных скриншотов** выявили 7 конкретных дефектов, связанных с тем, что статический файл `static/marketplace/css/app.css` (~12 КБ) представляет собой предсобранное подмножество Tailwind без части новых утилитарных классов (а `node`/`npm` не установлен в окружении). Все P1-дефекты исправлены семантическими CSS-правилами, не зависящими от пересборки Tailwind, и повторно проверены на перезапущенном `:8091`:
-
-1. **Слипшиеся ссылки в футере (P1, все страницы):** отсутствовали классы `gap-x-4`, `gap-y-1`.  
-   *Исправление:* добавлен класс `.footer-links` с `display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 18px;` в `templates/base.html`.
-2. **Бледные/чёрно-белые бейджи платёжных систем (P1):** отсутствовали `text-emerald-700`, `text-blue-900`.  
-   *Исправление:* добавлены классы `.pay-badges`, `.pay-badge`, `.pay-badge-mir` (`#047857`), `.pay-badge-visa` (`#1e3a8a`), `.pay-badge-mc` (`#1e293b`), `.pay-badge-sbp` (`#312e81`) в `base.html` и применены в футере, сводке корзины и модальном окне оплаты (`cart.html`).
-3. **Пропавшие рамки, тени и отступы на страницах заказа и правовых документов (P1):** `border-2`, `shadow-[4px/6px_0px_#0f172a]`, `p-6 sm:p-10` не были в `app.css`.  
-   *Исправление:* добавлены `.legal-card` (`base.html`) и `.order-card` (`order_status.html`) с аккуратными рамками, отступами и адаптивным padding на `≤ 640 px`.
-4. **Схлопнутый жёлтый квадрат логотипа и перенос кнопки корзины в мобильном заголовке (P1):** `w-3.5 h-3.5` отсутствовали, а на `390×844` кнопка `🛒 Корзина` переносилась на 2 строки.  
-   *Исправление:* добавлен `.brand-dot` (`14×14 px`, `#facc15`), `white-space: nowrap` для элементов навигации и компактные отступы при `@media (max-width: 520px)`.
-5. **Обрезание кнопок оплаты в мобильном модальном окне чекаута и разрыв `350.00 / ₽` (P1):** в `390×844` нижние кнопки уходили за сгиб модалки.  
-   *Исправление:* в `cart.html` добавлены липкая панель действий `.modal-actions-sticky`, компактная вертикальная сетка на `@media (max-width: 640px)` и `white-space: nowrap` для `#checkoutDeliveryPrice`. После пересчёта скриншота `07-mobile-cart-modal.png` обе кнопки («Отмена», «Перейти к оплате») полностью видны.
-6. **Плавающая кнопка «Перейти в корзину» мешала чтению правовых страниц и была слишком крупной на мобильном (P1):**  
-   *Исправление:* кнопка скрыта на `order_status.html`, `seller_requisites.html`, `offer.html`, `privacy_policy.html`, `delivery_returns.html`; на `≤ 640 px` уменьшена до `144×42 px` с учётом `env(safe-area-inset-bottom)`.
-7. **Кадрирование `4:3` изображений и разная высота карточек в каталоге + перенос ссылки «Назад в каталог» (P1/P2):**  
-   *Исправление:* в `marketplace.html` карточки переведены на `display: flex; flex-direction: column; height: 100%;` с прижатой к низу ценой и кнопкой «В корзину», а изображения — на `object-fit: contain` на светлом фоне `#f8fafc`. В `product_detail.html` добавлен `white-space: nowrap` на ссылку «Назад в каталог».
-8. **Обрезка текста внутри `<select>` в блоке 6 Admin DB UI (P1):** в тёмной теме Django Admin текст `PostgreSQL (рекомендуется для...` обрезался снизу.  
-   *Исправление:* в `db_manager.html` для `.mb-field select` заданы `min-height: 38px; line-height: 1.4; padding: 6px 10px;`.
+### Interactive Checks
+- **`RU ↔ EN` language switching:** verified on the home page — the navigation link toggled `{"en": "Catalog", "ru": "Каталог"}` without reloading the page.
+- **Empty search state (`/marketplace/?search=nonexistent_xyz_2027`):** displays the expected empty-state message `"No products found"` (RU: `Товары не найдены`, `EMPTY_SEARCH_OK=True`).
+- **Django Admin index card (`/admin/`):** visible to superusers (`ADMIN_INDEX_CARD=True`), links to `/admin/database-tools/`.
+- **Browser console:** `0` errors (`CONSOLE_ERRORS=0`).
 
 ---
 
-## 3. Оценка по режимам и пользовательским сценариям
+## 2. UX / CSS Defects Found and Fixed in Stage 2A (P1)
+
+The initial run and **visual inspection of actual screenshots** identified 8 specific defects caused by the static file `static/marketplace/css/app.css` (~12 KB) containing a prebuilt subset of Tailwind without several newer utility classes (and `node`/`npm` not being installed in this environment). All P1 defects were resolved with semantic CSS rules independent of Tailwind rebuilds and re-verified on the restarted `:8091` instance:
+
+1. **Footer links jammed together (P1, all pages):** missing `gap-x-4`, `gap-y-1`.  
+   *Fix:* added `.footer-links` with `display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 18px;` in `templates/base.html`.
+2. **Washed-out / monochrome payment system badges (P1):** missing `text-emerald-700`, `text-blue-900`.  
+   *Fix:* added `.pay-badges`, `.pay-badge`, `.pay-badge-mir` (`#047857`), `.pay-badge-visa` (`#1e3a8a`), `.pay-badge-mc` (`#1e293b`), and `.pay-badge-sbp` (`#312e81`) in `base.html`, applied across the footer, cart summary, and checkout modal (`cart.html`).
+3. **Missing borders, shadows, and padding on order and legal pages (P1):** `border-2`, `shadow-[4px/6px_0px_#0f172a]`, and `p-6 sm:p-10` were absent from `app.css`.  
+   *Fix:* added `.legal-card` (`base.html`) and `.order-card` (`order_status.html`) with crisp borders, spacing, and responsive padding at `≤ 640 px`.
+4. **Collapsed yellow logo square and wrapped cart button in the mobile header (P1):** `w-3.5 h-3.5` were missing, and on `390×844` the cart button wrapped onto 2 lines.  
+   *Fix:* added `.brand-dot` (`14×14 px`, `#facc15`), `white-space: nowrap` on nav items, and compact spacing under `@media (max-width: 520px)`.
+5. **Clipped payment buttons in the mobile checkout modal and wrapped `350.00 / RUB` (P1):** at `390×844`, the bottom buttons scrolled past the modal fold.  
+   *Fix:* added a sticky action bar `.modal-actions-sticky` in `cart.html`, compact vertical layout under `@media (max-width: 640px)`, and `white-space: nowrap` on `#checkoutDeliveryPrice`. Re-capturing `07-mobile-cart-modal.png` confirmed both buttons ("Cancel" and "Proceed to Payment") are fully visible.
+6. **Floating "Go to Cart" button obscured legal reading and was oversized on mobile (P1):**  
+   *Fix:* hid the button on `order_status.html`, `seller_requisites.html`, `offer.html`, `privacy_policy.html`, and `delivery_returns.html`; resized to `144×42 px` at `≤ 640 px` respecting `env(safe-area-inset-bottom)`.
+7. **`4:3` image cropping, uneven catalog card heights, and wrapped "Back to Catalog" link (P1/P2):**  
+   *Fix:* switched catalog cards in `marketplace.html` to `display: flex; flex-direction: column; height: 100%;` with prices and "Add to Cart" pinned to the bottom, and changed images to `object-fit: contain` over `#f8fafc`. Added `white-space: nowrap` on the "Back to Catalog" link in `product_detail.html`.
+8. **Clipped text inside `<select>` in Block 6 of the Admin DB UI (P1):** in Django Admin's dark theme, the `PostgreSQL (recommended for...` option text was clipped at the bottom.  
+   *Fix:* set `min-height: 38px; line-height: 1.4; padding: 6px 10px;` for `.mb-field select` in `db_manager.html`.
+
+---
+
+## 3. Evaluation by Mode and User Journey
 
 ### Desktop (`1440×900`)
-- Каталог, карточка товара, корзина, чекаут-модалка, статус заказа и все 4 юридические страницы отображаются ровно, с единым стилем neo-brutalist (`#0f172a` + тени).
-- Все 7 карточек имеют одинаковую высоту по рядам; подписи, цены, бейджи наличия и кнопки «В корзину» выровнены.
-- Секция «Управление базой данных» (`/admin/database-tools/`) читаема в тёмной теме Django Admin, логически разбита на 6 карточек, явно выделяет режим `Демо / тестовый контур` и никогда не показывает пароли.
+- Catalog, product detail, cart, checkout modal, order status, and all 4 legal pages render cleanly in a consistent neo-brutalist style (`#0f172a` + offset shadows).
+- All 7 cards share equal row height; titles, prices, stock badges, and "Add to Cart" buttons align neatly.
+- The Database Management section (`/admin/database-tools/`) is legible in Django Admin's dark theme, logically organized into 6 cards, clearly flags **Demo / test environment**, and never exposes passwords.
 
 ### Tablet (`768×1024`)
-- Сетка каталога корректно перестраивается без горизонтальной прокрутки (`753 / 753`).
-- Корзина и модальное окно доставки/оплаты сохраняют читаемую ширину и аккуратную иерархию.
+- The catalog grid reflows cleanly without horizontal scrolling (`753 / 753`).
+- The cart and delivery/checkout modal maintain comfortable widths and clear hierarchy.
 
 ### Mobile (`390×844`)
-- Одноколоночный каталог удобен для прокрутки, кнопка `🛒 Корзина` в шапке не переносится на две строки.
-- Модальное окно оформления заказа помещается на экран целиком вместе с платёжными бейджами, чекбоксом согласия `152-ФЗ` и кнопками «Отмена» / «Перейти к оплате».
+- The single-column catalog scrolls smoothly, and the cart button in the header stays on a single line.
+- The checkout modal fits completely on screen with payment badges, the `152-FZ` consent checkbox, and the "Cancel" / "Proceed to Payment" buttons.
 
 ### Telegram Mini App (`390×844`, `tg-compact`)
-- Компактный режим с учётом `--tg-content-safe-area-inset-top` и `env(safe-area-inset-bottom)` работает без горизонтального скролла; `BackButton`/`MainButton` интегрированы через `base.html` и `order_status.html`.
+- Compact mode respects `--tg-content-safe-area-inset-top` and `env(safe-area-inset-bottom)` with zero horizontal overflow; `BackButton`/`MainButton` integrate through `base.html` and `order_status.html`.
 
 ### MAX Mini App (`390×844`, `/marketplace/max/`)
-- Оболочка `max-compact` отображает тот же каталог с пояснительным баннером о MAX Bridge `initData` и нулевыми ошибками консоли.
+- The `max-compact` shell renders the same catalog with an explanatory MAX Bridge `initData` banner and zero console errors.
 
 ---
 
-## 4. Оставшиеся рекомендации (P2 / P3 для Stage 3 и далее)
+## 4. Remaining Recommendations (P2 / P3 for Stage 3 and Beyond)
 
-| Приоритет | Наблюдение | Рекомендация |
+| Priority | Observation | Recommendation |
 |---|---|---|
-| **P2** | В шапке на `390 px` подзаголовок `.brand-sub` («маркетплейс авторских работ») переносится в 3 узкие строки | Скрывать `.brand-sub` при `@media (max-width: 440px)`, оставив чистый заголовок `ArtMarket` |
-| **P2** | Статический файл `app.css` не содержит часть новых классов Tailwind | Добавить шаг сборки Tailwind CSS в CI (либо продолжать использовать семантические CSS-классы в `base.html`) |
-| **P2** | Мелкие интерактивные элементы (`smallTargets`: ссылки футера, чекбокс `152-ФЗ`, переключатель `RU | EN`) ниже рекомендуемых `44×44 px` на тач-экранах | Увеличить вертикальные отступы (`padding: 8px 6px`) у мобильных ссылок футера и вокруг чекбокса `152-ФЗ` |
-| **P3** | В реальных WebView iOS/Android стоит дополнительно прогнать экранную клавиатуру внутри модалок доставки и чекаута | При тестировании на реальных устройствах Telegram/MAX (Stage 3/5) проверить прокрутку к `input` при открытой клавиатуре |
-| **P3** | Единый индикатор количества товаров в корзине (сейчас скрыт через `display: none` в `#navCartCount`) | Рассмотреть компактный бейдж количества рядом с «Корзина» |
-| **P3** | Демо-страница `/marketplace/orders/1/` в демо-режиме показывает реальное время создания `02.01.2027` | Для воспроизводимых скриншотов допустимо оставить либо фиксировать `created_at` в `seed_demo_store --with-demo-order` |
+| **P2** | On `390 px` headers, the `.brand-sub` subtitle ("author crafts marketplace") wraps into 3 narrow lines | Hide `.brand-sub` at `@media (max-width: 440px)`, leaving a clean `ArtMarket` title |
+| **P2** | Static `app.css` omits several newer Tailwind classes | Add a Tailwind CSS build step in CI (or continue using semantic CSS classes in `base.html`) |
+| **P2** | Small interactive targets (`smallTargets`: footer links, `152-FZ` checkbox, `RU | EN` switcher) are below the recommended `44×44 px` touch target size | Increase vertical padding (`padding: 8px 6px`) on mobile footer links and around the `152-FZ` checkbox |
+| **P3** | On real iOS/Android WebViews, test on-screen keyboard behavior inside the delivery and checkout modals | During live device testing in Telegram/MAX (Stages 3/5), verify scroll-into-view behavior for `input` fields when the keyboard opens |
+| **P3** | Unified cart item count indicator (currently hidden via `display: none` on `#navCartCount`) | Consider a compact count badge next to the Cart button |
+| **P3** | Demo order `/marketplace/orders/1/` displays the live creation date `02.01.2027` | Acceptable as-is, or pin `created_at` in `seed_demo_store --with-demo-order` for deterministic screenshots |
 
 ---
 
-## 5. Полный индекс сохранённых скриншотов
+## 5. Full Index of Saved Screenshots
 
-### Модерация ЮKassa / ЮMoney (`artmarket/docs/screenshots/yoomoney/`)
-1. `01-catalog-desktop.png` — каталог товаров (Desktop `1440×900`, бейджи МИР/Visa/Mastercard/СБП)
-2. `02-product-detail.png` — карточка товара, описание, блок мастерской и срок отправки
-3. `03-cart-and-delivery.png` — корзина и блок расчёта доставки
-4. `04-checkout-modal.png` — модальное окно оформления заказа с согласием `152-ФЗ` и уведомлением PCI DSS
-5. `05-order-status.png` — статус оплаченного демо-заказа `#1` (трек-номер, состав, сумма)
-6. `06-legal-requisites.png` — реквизиты продавца (демо-НПД, ИНН `500100732259`)
-7. `07-legal-offer.png` — публичная оферта (актуально на 2027 год)
-8. `08-legal-privacy.png` — политика обработки ПДн (`152-ФЗ`, актуально на 2027 год)
-9. `09-legal-delivery-returns.png` — условия доставки и возврата (с учётом ПП РФ № 2463)
-10. `10-admin-db-manager.png` — панель управления БД (`/admin/database-tools/`, суперпользователь `demo_admin`)
+### YooKassa / YooMoney Moderation (`artmarket/docs/screenshots/yoomoney/`)
+1. `01-catalog-desktop.png` — product catalog (Desktop `1440×900`, Mir/Visa/Mastercard/SBP badges)
+2. `02-product-detail.png` — product detail page, description, workshop block, and dispatch schedule
+3. `03-cart-and-delivery.png` — cart and delivery calculator
+4. `04-checkout-modal.png` — checkout modal with `152-FZ` consent and PCI DSS notice
+5. `05-order-status.png` — paid demo order `#1` status (tracking number, items, total)
+6. `06-legal-requisites.png` — seller details (demo NPD, INN `500100732259`)
+7. `07-legal-offer.png` — Public Offer (current for 2027)
+8. `08-legal-privacy.png` — Personal Data Processing Policy (`152-FZ`, current for 2027)
+9. `09-legal-delivery-returns.png` — delivery and return terms (PP RF No. 2463)
+10. `10-admin-db-manager.png` — DB management panel (`/admin/database-tools/`, superuser `demo_admin`)
 
-### UX-аудит (`artmarket/docs/screenshots/ux/`)
-1. `01-desktop-catalog.png` — Desktop `1440×900` (каталог)
-2. `02-desktop-cart.png` — Desktop `1440×900` (корзина)
-3. `03-tablet-catalog.png` — Tablet `768×1024` (каталог)
-4. `04-tablet-cart.png` — Tablet `768×1024` (корзина)
-5. `05-mobile-catalog.png` — Mobile `390×844` (каталог)
-6. `06-mobile-product.png` — Mobile `390×844` (карточка товара)
-7. `07-mobile-cart-modal.png` — Mobile `390×844` (модалка чекаута)
-8. `08-telegram-miniapp-catalog.png` — Telegram Mini App `390×844` (`tg-compact`, каталог)
-9. `09-telegram-miniapp-cart.png` — Telegram Mini App `390×844` (`tg-compact`, корзина)
-10. `10-max-miniapp-catalog.png` — MAX Mini App `390×844` (`/marketplace/max/`, каталог)
+### UX Audit (`artmarket/docs/screenshots/ux/`)
+1. `01-desktop-catalog.png` — Desktop `1440×900` (catalog)
+2. `02-desktop-cart.png` — Desktop `1440×900` (cart)
+3. `03-tablet-catalog.png` — Tablet `768×1024` (catalog)
+4. `04-tablet-cart.png` — Tablet `768×1024` (cart)
+5. `05-mobile-catalog.png` — Mobile `390×844` (catalog)
+6. `06-mobile-product.png` — Mobile `390×844` (product detail)
+7. `07-mobile-cart-modal.png` — Mobile `390×844` (checkout modal)
+8. `08-telegram-miniapp-catalog.png` — Telegram Mini App `390×844` (`tg-compact`, catalog)
+9. `09-telegram-miniapp-cart.png` — Telegram Mini App `390×844` (`tg-compact`, cart)
+10. `10-max-miniapp-catalog.png` — MAX Mini App `390×844` (`/marketplace/max/`, catalog)

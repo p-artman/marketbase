@@ -1,100 +1,102 @@
-# Правовые требования: Казахстан (`KZ`)
+# Legal Requirements: Kazakhstan (`KZ`)
 
-> **Дата последней актуализации:** `2027-01-01`  
-> **Статус поддержки в `marketbase`:** **В планах (ЕАЭС)** — архитектурное проектирование.  
-> **Правовой дисклеймер:** документ носит справочно-технический характер и не является юридической или налоговой консультацией. Перед запуском продаж в Республике Казахстан (как `РФ→КЗ`, так и с локальным продавцом ТОО/ИП РК) требуется обязательная проверка у казахстанского юриста и бухгалтера.
+> 🌐 **Languages:** **English** | [Русский](../../ru/countries/kz/legal.md)
+
+> **Last updated:** `2027-01-01`  
+> **Support status in `marketbase`:** **Planned (EAEU)** — architectural design stage.  
+> **Legal disclaimer:** this document is for reference and technical purposes only and does not constitute legal or tax advice. Before launching sales in the Republic of Kazakhstan (either `RU→KZ` or with a local LLP/IE seller in Kazakhstan), mandatory review by a Kazakhstani lawyer and accountant is required.
 
 ---
 
-## 1. Два сценария работы (`РФ→КЗ` vs локальный продавец РК)
+## 1. Two Operating Scenarios (`RU→KZ` vs. Local Seller in Kazakhstan)
 
-| Параметр | Сценарий A: Кросс-бордер (`РФ → КЗ`) | Сценарий B: Локальный магазин / продавец в РК |
+| Parameter | Scenario A: Cross-Border (`RU → KZ`) | Scenario B: Local Store / Seller in Kazakhstan |
 | :--- | :--- | :--- |
-| **Субъект** | Продавец в РФ (ООО / ИП / НПД) продаёт физлицам в РК | ТОО или ИП, зарегистрированные в РК (БИН/ИИН 12 цифр) |
-| **НДС и учёт** | **Условная регистрация в КГД МФ РК** для иностранных онлайн-площадок и уплата НДС **16%** (с 01.01.2026) — риск блокировки при уклонении! | Обязательная постановка на учёт по НДС **16%** при обороте > **10 000 МРП** (~46,93 млн ₸ в 2027 г.) |
-| **Фискализация** | ККТ 54-ФЗ / «Мой налог» РФ + налоговый учёт НДС в РК при применимости | Онлайн-ККМ + **ОФД** (например, **WebKassa**) |
-| **Персональные данные** | **Закон РК № 94-V** (вкл. локализацию при сборе ПДн граждан РК и ст. 16 трансгран. передача) | Обязательное хранение базы ПДн граждан РК на серверах в РК (Закон № 94-V) |
-| **Платёжные рельсы** | Трансгран. карты / FreedomPay (с учётом валютного контроля) | **Kaspi Pay / QR**, **FreedomPay**, локальный эквайринг Halyk/BCC |
+| **Entity** | Seller in Russia (LLC / IE / NPD) selling to individuals in Kazakhstan | LLP (TOO) or sole proprietor (IE) registered in Kazakhstan (12-digit BIN/IIN) |
+| **VAT and registration** | **Conditional registration with the SRC (KGD) of the Ministry of Finance of Kazakhstan** for foreign online platforms and **16%** VAT (effective 2026-01-01) — risk of site blocking for non-compliance! | Mandatory VAT registration at **16%** when turnover exceeds **10,000 MCI** (~46.93M KZT in 2027) |
+| **Fiscalization** | RF 54-FZ KKT / Moy Nalog (My Tax) + Kazakhstan VAT reporting where applicable | Online cash register (KKM) + **OFD** (e.g., **WebKassa**) |
+| **Personal data** | **Kazakhstan Law No. 94-V** (incl. localization when collecting PD of Kazakh citizens and Art. 16 cross-border transfer) | Mandatory storage of the PD database of Kazakh citizens on servers inside Kazakhstan (Law No. 94-V) |
+| **Payment rails** | Cross-border cards / FreedomPay (subject to currency controls) | **Kaspi Pay / QR**, **FreedomPay**, local Halyk/BCC acquiring |
 
 ---
 
-## 2. Новый Налоговый кодекс РК (`2026–2027`) и показатели 2027 года
+## 2. New Tax Code of Kazakhstan (`2026–2027`) and 2027 Indicators
 
-С **1 января 2026 года** в Казахстане действует **Новый Налоговый кодекс РК**:
-- **Основная ставка НДС:** повышена с 12% до **16%** (применяется к облагаемым оборотам и импорту). Пониженные ставки (5% в 2026 г., 10% с 2027 г.) предусмотрены лишь для социально значимых категорий (например, медицина/лекарства).
-- **Порог обязательной постановки на учёт по НДС:** снижен до **10 000 МРП**.
-- **Бюджетные показатели РК на `2027` год** *(впервые применён разделённый МРП — сверить финальные значения закона о бюджете 2027–2029 с бухгалтером РК)*:
-  - **Основной МРП:** **4 693 ₸** (для налогов, штрафов, госпошлин, порога НДС ≈ **46,93 млн ₸**).
-  - **Социальный МРП:** **4 325 ₸** (для отдельных соцвыплат).
-  - **МЗП:** **110 000 ₸** (в 2026 г. была 85 000 ₸).
-- **Специальные налоговые режимы (СНР):** оптимизированы в 2026 г. (сохранены базовые режимы для самозанятых, упрощённой декларации и КФХ).
-
----
-
-## 3. Электронная торговля в ЕАЭС и условная регистрация в КГД МФ РК
-
-- **Иностранные интернет-площадки и маркетплейсы (с `01.01.2026`):**
-  - Зарубежные онлайн-платформы, реализующие товары/услуги физлицам в РК, обязаны пройти **условную регистрацию** в Комитете государственных доходов (**КГД МФ РК**) и уплачивать НДС (**16%**) до 20-го числа месяца, следующего за отчётным.
-  - За уклонение предусмотрена санкция вплоть до **ограничения (блокировки) доступа к интернет-ресурсу** на территории РК. КГД и Нацбанк РК мониторят трансграничные платежи.
-- **Торговля внутри ЕАЭС (`РФ → КЗ`) vs третьи страны (с `01.01.2027`):**
-  - Для **третьих стран** (вне ЕАЭС: AliExpress, Temu и др.) с `01.01.2027` введена отдельная категория «товары электронной торговли» (беспошлинный порог **200 EUR**, весовой лимит 31 кг отменён; при превышении — пошлина **5%** на всю стоимость, но не менее 1 EUR/кг, плюс **НДС 16%**).
-  - Для товаров, произведённых/выпущенных внутри **ЕАЭС (`РФ → КЗ`)**, таможенной пошлины нет, однако B2B-поставки требуют **СНТ** (сопроводительные накладные на товары), ЭСФ и прослеживаемости в виртуальных складах; для B2C действуют правила электронного НДС.
+Effective **2026-01-01**, Kazakhstan's **New Tax Code** is in force:
+- **Standard VAT rate:** raised from 12% to **16%** (applies to taxable supplies and imports). Reduced rates (5% in 2026, 10% starting in 2027) apply only to socially significant categories (e.g., medicine/pharmaceuticals).
+- **Mandatory VAT registration threshold:** lowered to **10,000 MCI**.
+- **Kazakhstan budget indicators for `2027`** *(a split MCI was introduced for the first time — verify final figures from the 2027–2029 budget law with a local accountant)*:
+  - **Base MCI (MRP):** **4,693 KZT** (for taxes, fines, state fees, and the VAT threshold ≈ **46.93M KZT**).
+  - **Social MCI (MRP):** **4,325 KZT** (for select social benefits).
+  - **Minimum wage (MZP):** **110,000 KZT** (up from 85,000 KZT in 2026).
+- **Special tax regimes (SNR):** streamlined in 2026 (retaining core regimes for the self-employed, simplified declarations, and peasant/farm households).
 
 ---
 
-## 4. Персональные данные (`Закон РК № 94-V`)
+## 3. EAEU E-Commerce and Conditional Registration with SRC (KGD)
 
-- Базовый акт: **Закон Республики Казахстан от 21.05.2013 № 94-V «О персональных данных и их защите»**.
-- **Локализация БД (ст. 12):** базы данных, содержащие персональные данные граждан РК (ФИО, ИИН, телефон, адрес, заказы), **обязаны храниться на серверах на территории Республики Казахстан**.
-- **Трансграничная передача (ст. 16):** допускается при наличии согласия субъекта (либо в страны, обеспечивающие защиту ПДн, при соблюдении условий закона). Для схемы `РФ → КЗ` логистические операторы (СДЭК и др.) и витрина обязаны явно запрашивать согласие на трансграничную передачу.
-- **Права субъектов:** строгие требования к блокированию, маскированию/обезличиванию и полному удалению ПДн по требованию субъекта при исчерпании законных оснований; запрещено принятие критических решений исключительно автоматизированной обработкой без согласия.
-- **Ответственность:** ужесточённые административные штрафы за утечки и незаконную обработку ПДн (для крупного бизнеса могут достигать **2 000 МРП** и выше; при МРП 4 693 ₸ — от ~9,4 млн ₸).
-
----
-
-## 5. Права потребителей (`Закон РК № 274-IV`) и языковые требования
-
-- **Закон РК «О защите прав потребителей» (№ 274-IV)** и новые нормы по маркетплейсам:
-  - **Окно возврата/обмена товара надлежащего качества:** **14 календарных дней** с момента получения (при сохранении товарного вида и пломб, кроме перечня невозвратных товаров и изделий на заказ).
-  - Маркетплейсы обязаны закреплять в договорах с продавцами соблюдение прав потребителей, раскрывать данные продавца, характеристики и сроки годности товаров и удалять недобросовестных продавцов.
-- **Закон РК «О языках»:** витрина, карточки товаров, юридические документы, чеки и интерфейс для покупателей в РК должны обеспечивать поддержку **казахского (`kk`)** и **русского (`ru`)** языков *(сейчас в `artmarket` реализованы только `ru` и `en`)*.
+- **Foreign online platforms and marketplaces (since `2026-01-01`):**
+  - Foreign online platforms selling goods or services to individuals in Kazakhstan must complete **conditional registration** with the State Revenue Committee (**SRC / KGD**) of the Ministry of Finance of Kazakhstan and remit **16%** VAT by the 20th day of the month following the reporting period.
+  - Non-compliance carries sanctions up to **restricting (blocking) access to the website** in Kazakhstan. The SRC and the National Bank of Kazakhstan monitor cross-border payments.
+- **Intra-EAEU trade (`RU → KZ`) vs. third countries (effective `2027-01-01`):**
+  - For **third countries** (outside the EAEU: AliExpress, Temu, etc.), a separate "e-commerce goods" category took effect on `2027-01-01` (**200 EUR** duty-free threshold, the 31 kg weight cap abolished; above the threshold, a **5%** duty applies to the full value, minimum 1 EUR/kg, plus **16% VAT**).
+  - For goods produced or released within the **EAEU (`RU → KZ`)**, there is no customs duty; however, B2B shipments require **SNT** (accompanying waybills for goods), **ESF** (electronic invoices), and virtual-warehouse traceability, while B2C sales follow electronic VAT rules.
 
 ---
 
-## 6. Платежи и фискализация
+## 4. Personal Data (`Kazakhstan Law No. 94-V`)
 
-- **Платежи:**
-  - **Kaspi Pay / Kaspi QR** — доминирующий локальный платёжный канал в РК (требует резидентства РК: ТОО/ИП).
-  - **FreedomPay** — популярный платёжный агрегатор с поддержкой карт, Apple/Google Pay и трансграничных сценариев *(проверить условия приёма KZT/RUB и комплаенса для продавца из РФ)*.
-- **Фискализация (локальный продавец РК):**
-  - Онлайн-ККМ с передачей данных через **ОФД** (Казахтелеком, Транстелеком, ОФД Beeline и др.). Наиболее распространённый программный шлюз с REST API — **WebKassa** (поддержка выдачи фискальных чеков на `kk`/`ru`, возвратов и Z-отчётов).
-
----
-
-## 7. Доставка `РФ → КЗ`
-
-- **СДЭК:** зрелая сеть ПВЗ и курьеров по Казахстану (Алматы, Астана, Шымкент и регионы); поддерживается `country_code='KZ'` в `CdekProvider` (проверить тарифы, коды городов и требования к описанию вложений в API v2).
-- **Альтернативы для Stage 3+:** **DPD** (ЕАЭС), **Почта России / Казпочта**, **Яндекс Доставка KZ** (при унификации через `YandexDeliveryProvider`).
+- Primary law: **Law of the Republic of Kazakhstan No. 94-V of 2013-05-21 "On Personal Data and Their Protection"**.
+- **Database localization (Art. 12):** databases containing personal data of Kazakhstani citizens (full name, IIN, phone, address, orders) **must be stored on servers located within the Republic of Kazakhstan**.
+- **Cross-border transfer (Art. 16):** permitted with the data subject's consent (or to countries ensuring PD protection, subject to statutory conditions). For the `RU → KZ` model, logistics carriers (CDEK, etc.) and the storefront must explicitly request consent to cross-border transfer.
+- **Data subject rights:** strict obligations to block, mask/anonymize, and completely delete PD upon the data subject's request once legal grounds expire; solely automated decision-making with critical legal effects without consent is prohibited.
+- **Liability:** tightened administrative fines for breaches and unlawful PD processing (for large businesses, reaching **2,000 MCI** or higher — from ~9.4M KZT at an MCI of 4,693 KZT).
 
 ---
 
-## 8. Технический чек-лист включения `KZ` в `marketbase`
+## 5. Consumer Rights (`Kazakhstan Law No. 274-IV`) and Language Requirements
 
-- [ ] Расширить `Money.currency` и модели цен поддержкой `KZT` (`₸`) и округления без тиын / по правилам эквайера.
-- [ ] Расширить `AbstractSeller`: `country_code='KZ'`, валидатор **ИИН / БИН** (12 цифр со специфичной контрольной суммой РК, отлично от российского ИНН!), налоговые режимы РК и флаг плательщика НДС **16%**.
-- [ ] Реализовать провайдеры оплаты: `FreedomPayProvider` и/или `KaspiPayProvider` (под контрактом `PaymentProvider`).
-- [ ] Реализовать `ReceiptStrategy` для **WebKassa / ОФД** (`KzOfdReceiptStrategy`).
-- [ ] Добавить локализацию **казахского языка (`kk`)** в Django (`LANGUAGES`), шаблоны и словарь `I18N` (сейчас только `ru`/`en`).
-- [ ] Обновить `CdekProvider` и фронтенд чекаута для `country_code='KZ'`, формата телефонов (`+7 7xx ...`) и почтовых индексов РК.
-- [ ] Спроектировать хранение ПДн граждан РК на сервере в ЦОД РК (для локального или крупного присутствия по Закону № 94-V).
-- [ ] Подготовить юридические страницы на `kk`/`ru` (Политика по Закону № 94-V, оферта и 14-дневный возврат по Закону № 274-IV).
-- [ ] Добавить контрактные тесты на валидацию ИИН/БИН, НДС 16%, `country_code='KZ'` и API WebKassa/FreedomPay (mock).
+- **Law of the Republic of Kazakhstan "On Consumer Rights Protection" (No. 274-IV)** and updated marketplace rules:
+  - **Return/exchange window for goods of proper quality:** **14 calendar days** from receipt (if salable condition and seals are preserved, excluding the list of non-returnable goods and custom-made items).
+  - Marketplaces must bind sellers contractually to consumer protection compliance, disclose seller identity, product specs, and shelf lives, and remove non-compliant sellers.
+- **Kazakhstan Law on Languages:** the storefront, product cards, legal documents, receipts, and UI for buyers in Kazakhstan must support both **Kazakh (`kk`)** and **Russian (`ru`)** *(currently `artmarket` implements only `ru` and `en`)*.
 
 ---
 
-## 9. Пункты на обязательную проверку казахстанскому юристу
+## 6. Payments and Fiscalization
 
-1. Подпадает ли небольшой российский нишевый магазин/витрина (на НПД или ИП) под **условную регистрацию в КГД МФ РК** с первой B2C-продажи в Казахстан, или действуют исключения/агентский порог?
-2. Подтвердить актуальные ставки и параметры Нового Налогового кодекса РК и финально утверждённые значения **МРП / МЗП на 2027 год** (основной МРП `4 693 ₸`, социальный `4 325 ₸`, МЗП `110 000 ₸`).
-3. Подтвердить допустимую архитектуру локализации баз данных граждан РК (Закон № 94-V ст. 12) для трансграничной площадки с основным сервером в РФ (выделенный shard/БД в ЦОД РК vs трансграничное согласие).
-4. Уточнить требования по двуязычию (`kk`/`ru`) для иностранного интернет-магазина, продающего в РК, и список невозвратных категорий для авторских изделий ручной работы.
+- **Payments:**
+  - **Kaspi Pay / Kaspi QR** — dominant local payment channel in Kazakhstan (requires local residency: LLP/IE).
+  - **FreedomPay** — widely used payment aggregator supporting cards, Apple/Google Pay, and cross-border scenarios *(verify KZT/RUB acceptance terms and compliance for a Russian seller)*.
+- **Fiscalization (local seller in Kazakhstan):**
+  - Online cash register (KKM) transmitting data through an **OFD** (Kazakhtelecom, Transtelecom, Beeline OFD, etc.). The most common software gateway with a REST API is **WebKassa** (supports fiscal receipts in `kk`/`ru`, refunds, and Z-reports).
+
+---
+
+## 7. Delivery `RU → KZ`
+
+- **CDEK:** mature pickup-point and courier network across Kazakhstan (Almaty, Astana, Shymkent, and regions); `country_code='KZ'` is supported in `CdekProvider` (verify rates, city codes, and item description requirements in API v2).
+- **Alternatives for Stage 3+:** **DPD** (EAEU), **Russian Post / Kazpost**, and **Yandex Delivery KZ** (unified under `YandexDeliveryProvider`).
+
+---
+
+## 8. Technical Checklist for Enabling `KZ` in `marketbase`
+
+- [ ] Extend `Money.currency` and pricing models to support `KZT` (`₸`) and rounding without tiyn / per acquirer rules.
+- [ ] Extend `AbstractSeller`: `country_code='KZ'`, **IIN / BIN** validator (12 digits with Kazakhstan-specific checksum, distinct from the Russian TIN!), Kazakhstani tax regimes, and a **16%** VAT payer flag.
+- [ ] Implement payment providers: `FreedomPayProvider` and/or `KaspiPayProvider` (under the `PaymentProvider` contract).
+- [ ] Implement `ReceiptStrategy` for **WebKassa / OFD** (`KzOfdReceiptStrategy`).
+- [ ] Add **Kazakh (`kk`)** localization in Django (`LANGUAGES`), templates, and the `I18N` dictionary (currently only `ru`/`en`).
+- [ ] Update `CdekProvider` and checkout frontend for `country_code='KZ'`, phone format (`+7 7xx ...`), and Kazakhstani postal codes.
+- [ ] Design storage for Kazakh citizens' PD on a server in a Kazakhstan data center (for local or large-scale presence under Law No. 94-V).
+- [ ] Prepare legal pages in `kk`/`ru` (Privacy Policy under Law No. 94-V, public offer, and 14-day return notice under Law No. 274-IV).
+- [ ] Add contract tests for IIN/BIN validation, 16% VAT, `country_code='KZ'`, and mocked WebKassa/FreedomPay APIs.
+
+---
+
+## 9. Items Requiring Mandatory Review by a Kazakhstani Lawyer
+
+1. Does a small Russian niche store/storefront (NPD or IE) fall under **conditional registration with SRC (KGD)** from the very first B2C sale to Kazakhstan, or do exemptions / agency thresholds apply?
+2. Confirm current rates and provisions of the New Tax Code of Kazakhstan and the finally enacted **2027 MCI / MZP values** (base MCI `4,693 KZT`, social MCI `4,325 KZT`, MZP `110,000 KZT`).
+3. Confirm an acceptable database localization architecture for Kazakh citizens' PD (Law No. 94-V, Art. 12) for a cross-border platform whose primary server sits in Russia (dedicated shard/DB in a Kazakhstan data center vs. cross-border consent).
+4. Clarify bilingualism (`kk`/`ru`) requirements for a foreign online store selling into Kazakhstan, and the list of non-returnable categories for handmade author-created items.

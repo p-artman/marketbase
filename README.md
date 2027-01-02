@@ -1,20 +1,22 @@
 # MarketBase — Base Store Layer (BSL)
 
+> 🌐 **Languages:** **English** | [Русский](README.ru.md)
+
 > **Base Store Layer (BSL): core framework, provider abstractions, and backend engine for omnichannel marketplace platforms**
 
-`marketbase` is an extensible foundation library for building custom online stores and marketplace bots (Web, Telegram Mini Apps, MAX Messenger). It provides multi-seller order splitting, Russian tax regime & receipt strategies (422-FZ NPD without 54-FZ + My Tax income tracking; 54-FZ for IE/LLC with up-to-date 2027 VAT rates), YooKassa payment provider & routing, CDEK / Boxberry / 5Post delivery adapters, reusable Django abstract models, and notification services. The `bsl_*` compatibility shim packages (`bsl_core`, `bsl_delivery`, `bsl_messengers`, `bsl_notifications`, `bsl_payments`) stand for **Base Store Layer** and re-export canonical `market_base.*` modules for backwards compatibility.
+`marketbase` is an extensible foundation library for building custom online stores and marketplace bots (Web, Telegram Mini Apps, MAX Messenger). It provides multi-seller order splitting, Russian tax regime and receipt strategies (422-FZ NPD without 54-FZ + Moy Nalog income tracking; 54-FZ for IE/LLC with up-to-date 2027 VAT rates), YooKassa payment provider and routing, CDEK / Boxberry / 5Post delivery adapters, reusable Django abstract models, and notification services. The `bsl_*` compatibility shim packages (`bsl_core`, `bsl_delivery`, `bsl_messengers`, `bsl_notifications`, `bsl_payments`) stand for **Base Store Layer** and re-export canonical `market_base.*` modules for backwards compatibility.
 
-> **Важное руководство перед боевым запуском:** см. [docs/legal-and-yookassa-guide.md](docs/legal-and-yookassa-guide.md) — пошаговое подключение боевой ЮKassa и чеков самозанятого («Мой налог»), обзор требований законодательства РФ (54-ФЗ, 422-ФЗ, 152-ФЗ, ЗоЗПП, ПП РФ № 2463, 38-ФЗ) и подробный аудит готовности каналов **Сайт / MAX / Telegram**.
+> **Important pre-launch guide:** see [docs/legal-and-yookassa-guide.md](docs/legal-and-yookassa-guide.md) — step-by-step setup of production YooKassa and self-employed receipts (Moy Nalog / My Tax), an overview of Russian legal requirements (54-FZ, 422-FZ, 152-FZ, Consumer Protection Law, PP RF No. 2463, 38-FZ), and a detailed readiness audit of the **Website / MAX / Telegram** channels.
 
 ---
 
 ## What is BSL actually?
 
-- **Base Store Layer** *(основное официальное значение — базовый слой онлайн-магазина)*
-- **Busy Seller Lab** *(для занятых продавцов и мастеров, которым нужен готовый инструмент без рутины)*
-- **Base Shop Library** *(переиспользуемая библиотека-конструктор для витрин)*
-- **Business Store Launchpad** *(стартовая площадка для быстрого запуска магазина на сайте и в мессенджерах)*
-- **Boutique Seller Lab** *(для авторских и камерных магазинов вроде ArtMarket)*
+- **Base Store Layer** *(primary official meaning — the foundational layer of an online store)*
+- **Busy Seller Lab** *(for busy sellers and makers who need a ready-to-use tool without routine overhead)*
+- **Base Shop Library** *(a reusable building-block library for storefronts)*
+- **Business Store Launchpad** *(a launchpad for quickly shipping a store on the web and in messengers)*
+- **Boutique Seller Lab** *(for creator-led and boutique storefronts like ArtMarket)*
 
 ---
 
@@ -25,7 +27,7 @@
   - `PaymentProvider` protocol & `build_idempotency_key(order_id, part_id, attempt)`
   - `YooKassaProvider`: multi-shop isolated YooKassa SDK integration (lock-protected credentials, mandatory `PAYMENT_RETURN_URL`, deterministic idempotency keys, API re-verified webhooks with optional official YooKassa IP check, `payment.waiting_for_capture` / `payment.canceled` / `refund.succeeded`, `POST /v3/payments` `transfers` & `POST /v3/receipts` `on_behalf_of`)
   - Receipt strategies (`ReceiptStrategy`):
-    - `NpdReceiptStrategy` + `ManualNpdRegistrar` / `MoyNalogStubRegistrar` — **no 54-FZ receipt sent to YooKassa** for self-employed (NPD); records full gross income for «Мой налог» on `payment.succeeded` and marks annulment on refund
+    - `NpdReceiptStrategy` + `ManualNpdRegistrar` / `MoyNalogStubRegistrar` — **no 54-FZ receipt sent to YooKassa** for self-employed (NPD); records full gross income for Moy Nalog (My Tax) on `payment.succeeded` and marks annulment on refund
     - `Fz54ReceiptStrategy` — 54-FZ fiscal receipts for IE and LLC with `tax_system_code`, configurable `vat_code` (1..12, up to date for 2027), strict sum verification before API calls, and **real customer contacts only** (no placeholder email/phone fallbacks)
   - Order splitting (`split_order_by_seller`, `compute_order_status_from_parts`, `cancel_order_part`, `refund_order_part`)
   - Payment routing (`PaymentRouting`):
@@ -46,60 +48,60 @@
 
 ---
 
-## 👥 Несколько продавцов и налоговые режимы
+## 👥 Multi-Seller Support and Tax Regimes
 
-### Фокус 1-го этапа и масштабирование
-На первом этапе площадка может работать с **одним продавцом — самозанятым на НПД**: сценарий работает из коробки без лишних шагов (`split_order_by_seller` возвращает 1 часть на 100% суммы, `SeparatePaymentsRouting` выдаёт одну ссылку на оплату без блока 54-ФЗ, а `ManualNpdRegistrar` фиксирует задачу на регистрацию дохода до подключения авточеков ЮKassa). По мере роста можно добавлять других самозанятых, ИП и ООО без переписывания архитектуры.
+### Stage 1 Focus and Scaling
+At Stage 1, the platform can operate with **a single self-employed seller (NPD, 422-FZ)**: this scenario works out of the box with no extra steps (`split_order_by_seller` returns 1 part for 100% of the amount, `SeparatePaymentsRouting` issues a single payment link without a 54-FZ receipt block, and `ManualNpdRegistrar` logs an income registration task until YooKassa automated receipts are enabled). As the store grows, you can add more self-employed sellers, sole proprietors (IE), and LLCs without rewriting the architecture.
 
-### Юридическое ограничение 422-ФЗ и три варианта маршрутизации платежей
+### 422-FZ Legal Restriction and Three Payment Routing Options
 
-> **Предупреждение (422-ФЗ):** самозанятый (плательщик НПД) **не вправе** перепродавать чужие товары, выступать агентом и принимать на свой счёт деньги за других продавцов в одном платеже. Поэтому **владелец площадки-самозанятый может использовать только `SeparatePaymentsRouting`**. Принимать единый платёж за нескольких продавцов вправе только площадка в статусе **ИП или ООО** по отдельному договору с ЮKassa.
+> **Warning (422-FZ):** A self-employed individual (NPD taxpayer) **may not** resell third-party goods, act as an agent, or collect money on behalf of other sellers in a single payment. Therefore, **a self-employed platform owner may only use `SeparatePaymentsRouting`**. Only a platform operating as an **IE or LLC** under a separate agreement with YooKassa may accept a single payment covering multiple sellers.
 
-1. **Вариант A — Отдельный платёж на каждого продавца (`SeparatePaymentsRouting`, основной, включён по умолчанию):**
-   - Корзина разбивается по продавцам; для каждой части создаётся отдельный платёж в магазине ЮKassa этого продавца.
-   - Не требует отдельного договора площадки с ЮKassa, рекомендуется для старта.
-   - Для Telegram и MAX возвращает упорядоченные кнопки последовательной оплаты (`PaymentRoutingResult.build_messenger_keyboard(...)`).
-2. **Вариант B — Сплитование платежей ЮKassa (`SplitPaymentsRouting`, выключен по умолчанию, заготовка на будущее):**
-   - Один платёж покупателя (`POST /v3/payments` с `transfers`) и отдельные чеки по каждому получателю (`POST /v3/receipts` с `on_behalf_of`, до 50 чеков на платёж).
-   - **Переход в будущем:** если владелец площадки перейдёт на **ИП или ООО** и заключит договор сплитования с ЮKassa, можно переключить приоритет (`YOOKASSA_SPLIT_PAYMENTS_ENABLED=true`, `PAYMENT_ROUTING_MODE=split`), оставив `SeparatePaymentsRouting` запасным. Перед переходом уточните условия договора у менеджера ЮKassa (включая допустимость самозанятых в роли получателей).
-3. **Вариант C — «Безопасная сделка + выплаты» (архитектурная опция на будущее):**
-   - Требует статуса ИП/ООО и отдельного соглашения с ЮKassa; условия вариантов B и C (включая участие самозанятых в роли получателей) уточняются у менеджера ЮKassa.
+1. **Variant A — Separate payment per seller (`SeparatePaymentsRouting`, primary, enabled by default):**
+   - The cart is split by seller, and a separate payment is created in each seller's own YooKassa shop.
+   - Requires no separate platform agreement with YooKassa; recommended for launch.
+   - For Telegram and MAX, returns ordered sequential payment buttons (`PaymentRoutingResult.build_messenger_keyboard(...)`).
+2. **Variant B — YooKassa split payments (`SplitPaymentsRouting`, disabled by default, future-ready stub):**
+   - A single buyer payment (`POST /v3/payments` with `transfers`) and separate receipts per recipient (`POST /v3/receipts` with `on_behalf_of`, up to 50 receipts per payment).
+   - **Future migration path:** If the platform owner transitions to an **IE or LLC** and signs a split-payments agreement with YooKassa, you can flip the priority (`YOOKASSA_SPLIT_PAYMENTS_ENABLED=true`, `PAYMENT_ROUTING_MODE=split`) while keeping `SeparatePaymentsRouting` as a fallback. Confirm contract terms with your YooKassa account manager before switching (including whether self-employed sellers are eligible as recipients).
+3. **Variant C — "Safe Deal + Payouts" (future architectural option):**
+   - Requires IE/LLC status and a separate agreement with YooKassa; terms for Variants B and C (including participation of self-employed sellers as recipients) must be confirmed with your YooKassa account manager.
 
-### Таблица налоговых режимов (`TaxRegime`) и формирования чеков
+### Tax Regimes (`TaxRegime`) and Receipt Generation Table
 
-| `TaxRegime` | Описание | `tax_system_code` (ЮKassa) | Как формируется чек |
+| `TaxRegime` | Description | `tax_system_code` (YooKassa) | How the receipt is issued |
 |---|---|---|---|
-| `NPD` | Самозанятый (НПД, 422-ФЗ) | `None` (чек 54-ФЗ **не передаётся**) | Блок `receipt` в ЮKassa не отправляется. После `payment.succeeded` вызывается `NpdIncomeRegistrar` (полная сумма до комиссии, покупатель — физлицо); в проде рекомендуется услуга ЮKassa «Чеки для самозанятых» / «Мой налог». При возврате чек аннулируется. |
-| `OSN` | Общая система (ОСН) | `1` | Чек 54-ФЗ через `Fz54ReceiptStrategy` (реальный email/телефон покупателя, точная сверка суммы). |
-| `USN_INCOME` | УСН «Доходы» | `2` | Чек 54-ФЗ через `Fz54ReceiptStrategy` (включая ставки НДС УСН 5%/7% при необходимости). |
-| `USN_INCOME_EXPENSE` | УСН «Доходы минус расходы» | `3` | Чек 54-ФЗ через `Fz54ReceiptStrategy`. |
-| `ESHN` | ЕСХН | `5` | Чек 54-ФЗ через `Fz54ReceiptStrategy`. |
-| `PATENT` | ПСН (Патент) | `6` | Чек 54-ФЗ через `Fz54ReceiptStrategy`. |
+| `NPD` | Self-Employed (NPD, 422-FZ) | `None` (no 54-FZ receipt **sent**) | No `receipt` block is sent to YooKassa. After `payment.succeeded`, `NpdIncomeRegistrar` is invoked (full gross amount before fees; buyer must be an individual). In production, YooKassa's "Receipts for the Self-Employed" / Moy Nalog (My Tax) integration is recommended. On refund, the receipt is annulled. |
+| `OSN` | General Tax System (OSN) | `1` | 54-FZ receipt via `Fz54ReceiptStrategy` (real buyer email/phone, exact sum verification). |
+| `USN_INCOME` | Simplified Tax System "Income" (USN) | `2` | 54-FZ receipt via `Fz54ReceiptStrategy` (including 5%/7% USN VAT rates where applicable). |
+| `USN_INCOME_EXPENSE` | Simplified Tax System "Income minus Expenses" (USN) | `3` | 54-FZ receipt via `Fz54ReceiptStrategy`. |
+| `ESHN` | Unified Agricultural Tax (ESHN) | `5` | 54-FZ receipt via `Fz54ReceiptStrategy`. |
+| `PATENT` | Patent Tax System (PSN) | `6` | 54-FZ receipt via `Fz54ReceiptStrategy`. |
 
-*(Код `4` в API ЮKassa — устаревший ЕНВД, не используется.)*
+*(Code `4` in the YooKassa API is the deprecated UTII/ENVD regime and is not used.)*
 
-### Актуальные коды ставок НДС ЮKassa (`vat_code`, актуально на 2027 год)
+### Up-to-Date YooKassa VAT Codes (`vat_code`, valid for 2027)
 
-Таблица конфигурируется через аргумент `vat_code_map` или настройку Django `YOOKASSA_VAT_CODE_MAP` (значения по умолчанию в `DEFAULT_YOOKASSA_VAT_CODES`):
+This mapping is configurable via the `vat_code_map` argument or the Django setting `YOOKASSA_VAT_CODE_MAP` (defaults are defined in `DEFAULT_YOOKASSA_VAT_CODES`):
 
-| Ключ `VatRate` | `vat_code` | Ставка НДС |
+| `VatRate` key | `vat_code` | VAT rate |
 |---|---:|---|
-| `none` | `1` | Без НДС |
-| `0` | `2` | НДС 0% |
-| `10` | `3` | НДС 10% |
-| `20` | `4` | НДС 20% (действовала до 1 января 2026 г.) |
-| `10/110` | `5` | Расчётная ставка 10/110 |
-| `20/120` | `6` | Расчётная ставка 20/120 (до 1 января 2026 г.) |
-| `5` | `7` | НДС 5% (УСН) |
-| `7` | `8` | НДС 7% (УСН) |
-| `5/105` | `9` | Расчётная ставка 5/105 (УСН) |
-| `7/107` | `10` | Расчётная ставка 7/107 (УСН) |
-| `22` | `11` | **НДС 22% (основная ставка с 1 января 2026 г., действует в 2027 г.)** |
-| `22/122` | `12` | **Расчётная ставка 22/122 (с 1 января 2026 г., действует в 2027 г.)** |
+| `none` | `1` | No VAT |
+| `0` | `2` | VAT 0% |
+| `10` | `3` | VAT 10% |
+| `20` | `4` | VAT 20% (applied through December 31, 2025) |
+| `10/110` | `5` | Estimated rate 10/110 |
+| `20/120` | `6` | Estimated rate 20/120 (through December 31, 2025) |
+| `5` | `7` | VAT 5% (USN) |
+| `7` | `8` | VAT 7% (USN) |
+| `5/105` | `9` | Estimated rate 5/105 (USN) |
+| `7/107` | `10` | Estimated rate 7/107 (USN) |
+| `22` | `11` | **VAT 22% (standard rate from January 1, 2026; active in 2027)** |
+| `22/122` | `12` | **Estimated rate 22/122 (from January 1, 2026; active in 2027)** |
 
-### Подключение `Seller` к `Product` в конкретном проекте
+### Connecting `Seller` to `Product` in a Concrete Project
 
-Связь товара с продавцом задаётся через `ForeignKey` в модели проекта — аналогично `category`. Базовая модель `AbstractProduct` автоматически использует `get_seller()` для проверок 422-ФЗ (запрет подакцизных, маркируемых и перепродаваемых товаров для НПД) и расчёта эффективной ставки НДС:
+A product is linked to its seller through a `ForeignKey` in your project model, just like `category`. `AbstractProduct` automatically uses `get_seller()` for 422-FZ validation (blocking excisable, marked, and resold goods for NPD) and effective VAT rate calculation:
 
 ```python
 from django.db import models
@@ -138,15 +140,15 @@ class NpdIncomeRecord(AbstractNpdIncomeRecord):
     pass
 ```
 
-Полный рабочий пример с двумя продавцами (самозанятый НПД + ИП на УСН) и командой `manage.py seed_demo` смотрите в [`examples/demo_shop/`](examples/demo_shop/).
+See a complete working example with two sellers (self-employed NPD + IE on USN) and a `manage.py seed_demo` command in [`examples/demo_shop/`](examples/demo_shop/).
 
 ---
 
-## 🔍 Готовность каналов: Сайт / MAX / Telegram
+## 🔍 Channel Readiness: Website / MAX / Telegram
 
-Краткий итог аудита (полная версия — в [docs/legal-and-yookassa-guide.md](docs/legal-and-yookassa-guide.md#блок-в-аудит-готовности-каналов-продаж-сайт-web-max-и-telegram)):
-- **Готово на уровне `marketbase`:** сценарий 1-го этапа (1 продавец НПД) и расширение на N продавцов (`SeparatePaymentsRouting`), генерация клавиатур для Telegram и MAX, строгая валидация реальных контактов без фейков, верифицированные вебхуки ЮKassa, частичная оплата (`partially_paid`), полная оплата (`paid`), частичные отмены/возвраты с аннулированием НПД, 100% совместимость `src/bsl_payments/`.
-- **Требуется на стороне `artmarket` перед релизом:** перевести `create_order` с передачи `receipt_items` (где сейчас есть риск 54-ФЗ для НПД и умножение цены на количество) на `split_order_by_seller` + `SeparatePaymentsRouting`, обновить `yookassa_webhook`, убрать предвыбранный `checked` у чекбокса ПДн, добавить Публичную оферту и реквизиты продавца, перевести MAX-бота на HTTPS webhook и отключить тестовый `/testpay` с фейковым email в Telegram-боте.
+Audit summary (see the full version in [docs/legal-and-yookassa-guide.md](docs/legal-and-yookassa-guide.md#part-c-sales-channel-readiness-audit-website-web-max-and-telegram)):
+- **Ready in `marketbase`:** Stage 1 single-seller NPD flow and scaling to N sellers (`SeparatePaymentsRouting`), keyboard generation for Telegram and MAX, strict validation of real customer contacts with no placeholders, API re-verified YooKassa webhooks, partial payment (`partially_paid`), full payment (`paid`), partial cancellations/refunds with NPD annulment, and 100% compatibility of `src/bsl_payments/`.
+- **Required in `artmarket` before release:** migrate `create_order` away from passing `receipt_items` (which risks issuing 54-FZ receipts for NPD and multiplying unit price by quantity) to `split_order_by_seller` + `SeparatePaymentsRouting`, update `yookassa_webhook`, remove the pre-selected `checked` attribute from the personal data consent checkbox, add a Public Offer and seller details, move the MAX bot to HTTPS webhooks, and disable the test `/testpay` command with a fake email in the Telegram bot.
 
 ---
 
@@ -167,15 +169,15 @@ marketbase = { path = "../marketbase", editable = true }
 
 ## 📚 Documentation
 
-- [Руководство по боевой ЮKassa, чекам НПД и требованиям РФ (`docs/legal-and-yookassa-guide.md`)](docs/legal-and-yookassa-guide.md)
-- [Аудит готовности к релизу (`docs/release-readiness-audit.md`)](docs/release-readiness-audit.md)
-- [Руководство по управлению БД и миграциям (`docs/database-management-and-migration-guide.md`)](docs/database-management-and-migration-guide.md)
-- [Отчёт по UX-аудиту (`docs/ux-audit.md`)](docs/ux-audit.md)
-- [Аудит безопасности (`docs/security-audit.md`)](docs/security-audit.md)
-- [Аудит производительности (`docs/performance-audit.md`)](docs/performance-audit.md)
-- [Правовые пакеты по странам: RU / BY / KZ (`docs/countries/README.md`)](docs/countries/README.md)
-- [Требования к Android-приложению (`docs/android-app-requirements.md`)](docs/android-app-requirements.md)
-- [Руководство по SDD (OpenSpec 1.x) и TDD (`docs/sdd-tdd-guide.md`)](docs/sdd-tdd-guide.md)
+- [Production YooKassa, NPD Receipts, and Russian Legal Requirements (`docs/legal-and-yookassa-guide.md`)](docs/legal-and-yookassa-guide.md)
+- [Release Readiness Audit (`docs/release-readiness-audit.md`)](docs/release-readiness-audit.md)
+- [Database Management and Migration Guide (`docs/database-management-and-migration-guide.md`)](docs/database-management-and-migration-guide.md)
+- [UX Audit Report (`docs/ux-audit.md`)](docs/ux-audit.md)
+- [Security Audit (`docs/security-audit.md`)](docs/security-audit.md)
+- [Performance Audit (`docs/performance-audit.md`)](docs/performance-audit.md)
+- [Country Legal Packages: RU / BY / KZ (`docs/countries/README.md`)](docs/countries/README.md)
+- [Android App Requirements (`docs/android-app-requirements.md`)](docs/android-app-requirements.md)
+- [SDD (OpenSpec 1.x) and TDD Guide (`docs/sdd-tdd-guide.md`)](docs/sdd-tdd-guide.md)
 
 ---
 

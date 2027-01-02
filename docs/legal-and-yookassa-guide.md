@@ -1,43 +1,45 @@
-# Руководство по боевой ЮKassa, чекам самозанятого («Мой налог»), требованиям законодательства РФ и аудиту каналов (Сайт / MAX / Telegram)
+# Production YooKassa, Self-Employed Receipts (Moy Nalog), Russian Legal Requirements, and Channel Audit (Website / MAX / Telegram)
 
-> **Актуальность обзора:** данные сверены по состоянию на **2027 год** (с указанием исторических дат вступления норм в силу).
+> 🌐 **Languages:** **English** | [Русский](ru/legal-and-yookassa-guide.md)
+
+> **Last verified:** **2027** (with historical effective dates noted where applicable).
 >
-> **Правовой дисклеймер:** данный документ носит исключительно **справочно-технический характер** и не является юридической, налоговой или бухгалтерской консультацией. Законодательство РФ и регламенты ЮKassa/ФНС периодически обновляются. Перед промышленным запуском обязательно согласуйте финальные тексты публичной оферты, политики обработки персональных данных, согласий и условия платёжного договора с профильным юристом и персональным менеджером ЮKassa.
+> **Legal disclaimer:** This document is provided strictly for **reference and technical guidance** and does not constitute legal, tax, or accounting advice. Russian legislation and YooKassa/FTS regulations change periodically. Before launching to production, have your final Public Offer, Personal Data Processing Policy, consent notices, and payment agreement terms reviewed by a qualified lawyer and your dedicated YooKassa account manager.
 >
-> **Мультистрановая документация (`2027-01-01`):** актуальный модульный пакет по РФ вынесен в [`countries/ru/legal.md`](./countries/ru/legal.md); обзор поддерживаемых стран (RU / BY / KZ) и шаблон подключения новых юрисдикций см. в [`countries/README.md`](./countries/README.md).
+> **Multi-country documentation (`2027-01-01`):** The modular Russian legal package has been moved to [`countries/ru/legal.md`](./countries/ru/legal.md); for an overview of supported countries (RU / BY / KZ) and the onboarding template for new jurisdictions, see [`countries/README.md`](./countries/README.md).
 
 ---
 
-## Содержание
+## Table of Contents
 
-- [Блок А. Подключение боевой ЮKassa и автоматизация чеков самозанятого («Мой налог»)](#блок-а-подключение-боевой-юkassa-и-автоматизация-чеков-самозанятого-мой-налог)
-- [Блок Б. Юридические и законодательные требования РФ для интернет-магазина (Сайт / Telegram / MAX)](#блок-б-юридические-и-законодательные-требования-рф-для-интернет-магазина-сайт--telegram--max)
-- [Блок В. Аудит готовности каналов продаж: Сайт (Web), MAX и Telegram](#блок-в-аудит-готовности-каналов-продаж-сайт-web-max-и-telegram)
+- [Part A. Connecting Production YooKassa and Automating Self-Employed Receipts (Moy Nalog)](#part-a-connecting-production-yookassa-and-automating-self-employed-receipts-moy-nalog)
+- [Part B. Russian Legal and Regulatory Requirements for an Online Store (Website, Telegram, and MAX)](#part-b-russian-legal-and-regulatory-requirements-for-an-online-store-website-telegram-and-max)
+- [Part C. Sales Channel Readiness Audit: Website (Web), MAX, and Telegram](#part-c-sales-channel-readiness-audit-website-web-max-and-telegram)
 
 ---
 
-## Блок А. Подключение боевой ЮKassa и автоматизация чеков самозанятого («Мой налог»)
+## Part A. Connecting Production YooKassa and Automating Self-Employed Receipts (Moy Nalog)
 
-### А.1. Боевой магазин ЮKassa для самозанятого (НПД)
+### A.1. Production YooKassa Shop for the Self-Employed (NPD)
 
-1. **Регистрация и проверка документов:**
-   - Зарегистрируйтесь в личном кабинете ЮKassa в статусе **самозанятого (плательщика НПД)** (требуется действующая постановка на учёт в ФНС «Мой налог»).
-   - Заполните анкету, прикрепите паспортные данные, ИНН, банковские реквизиты (счёт/карта на имя самозанятого) и ссылку на действующую витрину (сайт или бот/мини-приложение с каталогом, ценами, офертой и контактами).
-   - Дождитесь модерации витрины и подписания/акцепта договора с ООО НКО «ЮМани» (ЮKassa).
-2. **Получение `shopId` и секретного ключа:**
-   - В личном кабинете ЮKassa откройте раздел **Интеграция → Ключи API**, скопируйте `shopId` (числовой идентификатор боевого магазина) и выпустите **секретный ключ** (`live_...`).
-   - **Разделение сред (test vs prod):** используйте отдельные магазины и отдельные наборы переменных окружения для тестового (`test_...`) и боевого (`live_...`) контуров. Никогда не подключайте боевой ключ на локальных/dev-стендах.
-3. **Безопасное хранение секретов:**
-   - **Запрещено** хранить секретный ключ ЮKassa в базе данных в открытом виде или коммитить его в git (`.env` всегда в `.gitignore`).
-   - В модели `AbstractSeller` хранятся только публичный `yookassa_shop_id` и **ссылка на секрет**: имя переменной окружения (`yookassa_secret_env_var`, например `YOOKASSA_SELLER_1_SECRET`) или URI внешнего хранилища секретов (`yookassa_secret_ref`, например `vault://...` / `env://...`).
-4. **Обязательный `return_url`:**
-   - В `marketbase` удалена небезопасная подстановка `https://t.me/`. При инициализации `YooKassaProvider` переменная `PAYMENT_RETURN_URL` (или `default_return_url`) **обязательна**, иначе выбрасывается `ValueError`.
-   - Задайте реальный HTTPS URL страницы статуса заказа вашего магазина (например, `https://your-domain.ru/marketplace/orders/`).
-5. **Настройка HTTP-уведомлений (вебхуков) и проверка IP ЮKassa:**
-   - В личном кабинете ЮKassa перейдите в **Интеграция → HTTP-уведомления** и укажите публичный HTTPS endpoint вашего бэкенда (например, `https://your-domain.ru/marketplace/api/webhooks/yookassa/`).
-   - Включите события: `payment.succeeded`, `payment.waiting_for_capture`, `payment.canceled`, `refund.succeeded`.
-   - `YooKassaProvider.parse_webhook()` **не доверяет телу запроса**: по `payment_id` (и `refund_id` для возвратов) выполняется повторный запрос к API ЮKassa (`get_status` / `get_refund_status`) со сверкой статуса, суммы, валюты и `metadata.order_id`.
-   - Дополнительно включите проверку IP-адреса отправителя (`YOOKASSA_VERIFY_WEBHOOK_IP=true` в окружении или Django settings). По умолчанию `marketbase` сверяет IP с официальными подсетями ЮKassa:
+1. **Registration and document verification:**
+   - Register in the YooKassa merchant dashboard as a **self-employed individual (NPD taxpayer)** (active registration in the FTS Moy Nalog (My Tax) app is required).
+   - Complete the application, attach passport details, INN, bank details (account/card registered to the self-employed individual), and a link to a live storefront (website, bot, or Mini App with catalog, prices, offer, and contact information).
+   - Wait for storefront moderation and execute/accept the agreement with OOO NKO "YooMoney" (YooKassa).
+2. **Obtaining `shopId` and the secret key:**
+   - In the YooKassa dashboard, open **Integration → API Keys**, copy your `shopId` (numeric ID of the production shop), and issue a **secret key** (`live_...`).
+   - **Environment separation (test vs prod):** Use separate shops and separate environment-variable sets for test (`test_...`) and production (`live_...`). Never configure a production key on local or dev environments.
+3. **Secure secret storage:**
+   - It is **forbidden** to store the YooKassa secret key in plain text in the database or commit it to git (`.env` must always stay in `.gitignore`).
+   - `AbstractSeller` stores only the public `yookassa_shop_id` and a **secret reference**: an environment variable name (`yookassa_secret_env_var`, e.g., `YOOKASSA_SELLER_1_SECRET`) or an external secret-manager URI (`yookassa_secret_ref`, e.g., `vault://...` / `env://...`).
+4. **Mandatory `return_url`:**
+   - `marketbase` removed the unsafe `https://t.me/` fallback. When initializing `YooKassaProvider`, `PAYMENT_RETURN_URL` (or `default_return_url`) is **mandatory**; otherwise a `ValueError` is raised.
+   - Set it to a real HTTPS order-status page on your store (for example, `https://your-domain.ru/marketplace/orders/`).
+5. **Configuring HTTP notifications (webhooks) and YooKassa IP verification:**
+   - In the YooKassa dashboard, go to **Integration → HTTP Notifications** and configure your backend's public HTTPS endpoint (for example, `https://your-domain.ru/marketplace/api/webhooks/yookassa/`).
+   - Enable the events: `payment.succeeded`, `payment.waiting_for_capture`, `payment.canceled`, `refund.succeeded`.
+   - `YooKassaProvider.parse_webhook()` **does not trust the request payload**: it re-queries the YooKassa API by `payment_id` (and `refund_id` for refunds) via `get_status` / `get_refund_status` and verifies status, amount, currency, and `metadata.order_id`.
+   - Additionally enable sender IP verification (`YOOKASSA_VERIFY_WEBHOOK_IP=true` in environment variables or Django settings). By default, `marketbase` checks the IP against official YooKassa subnets:
      - `185.71.76.0/27`
      - `185.71.77.0/27`
      - `77.75.153.0/25`
@@ -45,178 +47,178 @@
      - `77.75.156.35/32`
      - `77.75.154.128/25`
      - `2a02:5180::/32`
-   - При работе за reverse proxy (Nginx / Caddy) убедитесь, что прокси перезаписывает `X-Real-IP` / `X-Forwarded-For` реальным IP клиента и не позволяет внешнему клиенту подделать заголовок.
+   - When running behind a reverse proxy (Nginx / Caddy), ensure the proxy overwrites `X-Real-IP` / `X-Forwarded-For` with the real client IP so external callers cannot spoof the header.
 
 ---
 
-### А.2. Автоматическое формирование чеков для самозанятого в ФНС «Мой налог»
+### A.2. Automating Self-Employed Receipts in FTS Moy Nalog (My Tax)
 
-1. **Официальная интеграция ЮKassa с ФНС «Мой налог» («Чеки для самозанятых»):**
-   - Самозанятый на НПД **не использует ККТ 54-ФЗ**, поэтому при создании платежа в ЮKassa блок `receipt` не передаётся (`NpdReceiptStrategy.build()` возвращает `None`).
-   - Для автоматической выдачи чеков подключите в личном кабинете ЮKassa официальную услугу **«Чеки для самозанятых» / интеграцию с «Мой налог»**.
-   - Затем откройте приложение **«Мой налог»** (раздел **Прочее → Партнёры**) и **подтвердите запрос от ООО НКО «ЮМани» (ЮKassa)** на право регистрировать и аннулировать чеки от вашего имени.
-   - После подключения ЮKassa будет автоматически регистрировать чек в «Мой налог» на **полную сумму оплаты покупателя до вычета комиссии ЮKassa** и аннулировать чек при возврате платежа.
-2. **Работа до включения автоматизации (`ManualNpdRegistrar`):**
-   - Если авторегистрация в ЮKassa ещё не подключена, в `marketbase` по умолчанию работает `ManualNpdRegistrar`:
-     - после подтверждённого `payment.succeeded` создаётся запись в админке (`AbstractNpdIncomeRecord`) с наименованием товара/заказа, **полной суммой до комиссии** и типом покупателя (`individual` — физлицо);
-     - продавцу отправляется email-уведомление через существующий `EmailNotifier` с напоминанием пробить чек в «Мой налог»;
-     - при возврате (`refund_order_part` / `refund.succeeded`) запись переводится в статус `annulled`, фиксируется причина, а продавцу отправляется уведомление о необходимости аннулировать чек в «Мой налог».
-3. **Ограничения прямого API «Мой налог»:**
-   - Официальный программный API ФНС «Мой налог» доступен **только аккредитованным партнёрам ФНС** (банкам, платёжным агрегаторам, крупным платформам). Неофициальные клиенты нарушают правила ФНС и нестабильны.
-   - В `marketbase` предусмотрен заменяемый интерфейс `NpdIncomeRegistrar` и заглушка `MoyNalogStubRegistrar` на случай будущей интеграции через аккредитованного партнёра или расширенный API чеков ЮKassa.
-
----
-
-### А.3. Будущий переход на ИП/ООО и сплитование (`SplitPaymentsRouting`)
-
-- **Вариант A — `SeparatePaymentsRouting` (основной, включён по умолчанию):**
-  - Корзина разбивается по продавцам (`split_order_by_seller`), и на каждого продавца создаётся отдельный платёж в его собственном магазине ЮKassa.
-  - Работает сразу на 1-м этапе (один продавец-самозанятый) и при добавлении других продавцов без отдельного договора площадки с ЮKassa.
-- **Вариант B — `SplitPaymentsRouting` (выключен по умолчанию, заготовка на будущее):**
-  - Один платёж покупателя (`POST /v3/payments` с массивом `transfers`) с распределением средств по `account_id` получателей и последующей отправкой отдельных чеков 54-ФЗ (`POST /v3/receipts` с `on_behalf_of`, до 50 чеков на платёж).
-  - **Что потребуется для перехода:**
-    1. Смена статуса владельца площадки на **ИП или ООО** (самозанятый по 422-ФЗ не вправе принимать деньги за других продавцов).
-    2. Заключение отдельного договора сплитования с ЮKassa и подключение каждого продавца-получателя (`yookassa_account_id`).
-    3. Уточнение у менеджера ЮKassa актуальных условий договора, комиссий и допустимости участия самозанятых (НПД) в качестве получателей в сплитовании.
-    4. Включение флага `YOOKASSA_SPLIT_PAYMENTS_ENABLED=true` и переключение `PAYMENT_ROUTING_MODE=split` (при этом `SeparatePaymentsRouting` остаётся доступным как запасной вариант).
-- **Вариант C — «Безопасная сделка + выплаты» (архитектурный вариант на будущее):**
-  - Холдирование и выплата продавцам после исполнения заказа; также требует статуса ИП/ООО, отдельного договора площадки и уточнения условий у менеджера ЮKassa (включая допустимость выплат самозанятым).
+1. **Official YooKassa integration with FTS Moy Nalog ("Receipts for the Self-Employed"):**
+   - Self-employed NPD taxpayers **do not use a 54-FZ online cash register**, so no `receipt` block is sent when creating a YooKassa payment (`NpdReceiptStrategy.build()` returns `None`).
+   - To automate receipt issuance, enable YooKassa's official **"Receipts for the Self-Employed"** / Moy Nalog integration in the merchant dashboard.
+   - Then open the **Moy Nalog (My Tax)** app (**Other → Partners**) and **confirm the request from OOO NKO "YooMoney" (YooKassa)** granting permission to register and annul receipts on your behalf.
+   - Once enabled, YooKassa automatically registers a Moy Nalog receipt for the **full gross payment amount before YooKassa fees** and annuls the receipt upon refund.
+2. **Interim workflow before automation (`ManualNpdRegistrar`):**
+   - While YooKassa auto-registration is not yet enabled, `marketbase` defaults to `ManualNpdRegistrar`:
+     - after a verified `payment.succeeded`, an admin record (`AbstractNpdIncomeRecord`) is created containing the item/order name, **full gross amount before fees**, and buyer type (`individual`);
+     - the seller receives an email via the existing `EmailNotifier` reminding them to issue the receipt in Moy Nalog;
+     - on refund (`refund_order_part` / `refund.succeeded`), the record transitions to `annulled` with a reason, and the seller is notified to annul the receipt in Moy Nalog.
+3. **Direct Moy Nalog API limitations:**
+   - The official FTS Moy Nalog programmatic API is available **only to accredited FTS partners** (banks, payment aggregators, major platforms). Unofficial clients violate FTS rules and are unreliable.
+   - `marketbase` provides a pluggable `NpdIncomeRegistrar` interface and a `MoyNalogStubRegistrar` stub for future integration through an accredited partner or an expanded YooKassa receipts API.
 
 ---
 
-## Блок Б. Юридические и законодательные требования РФ для интернет-магазина (Сайт / Telegram / MAX)
+### A.3. Future Migration to IE/LLC and Split Payments (`SplitPaymentsRouting`)
 
-### Б.1. 54-ФЗ (ККТ) и 422-ФЗ (НПД / самозанятые)
-
-1. **Освобождение НПД от 54-ФЗ:**
-   - Плательщики НПД освобождены от применения онлайн-кассы (ч. 2.2 ст. 2 Федерального закона № 54-ФЗ).
-   - **Критически важно:** при оплате в пользу самозанятого **нельзя** передавать в ЮKassa фискальный блок `receipt` с `tax_system_code=1` (ОСН) — это передаёт недостоверные фискальные данные. Чек самозанятого формируется исключительно через «Мой налог» (вручную или через партнёра ЮKassa).
-2. **Чеки 54-ФЗ и актуальные на 2027 год пороги НДС на УСН (ст. 145 НК РФ с учётом ФЗ № 425-ФЗ и поправок):**
-   - Для ИП и ООО (ОСН, УСН, ЕСХН, ПСН) чек 54-ФЗ обязателен: `tax_system_code` берётся из `TaxRegime` продавца (`OSN=1`, `USN_INCOME=2`, `USN_INCOME_EXPENSE=3`, `ESHN=5`, `PATENT=6`), `vat_code` — из конфигурируемой таблицы ЮKassa `1..12` (актуальной на 2027 год, включая введённую с 1 января 2026 г. основную ставку **22% / 22/122** и ставки УСН **5% / 7% / 5/105 / 7/107**; коды 4 и 6 — исторические ставки 20% / 20/120 до 1 января 2026 г.).
-   - **Пороги НДС для УСН на 2027 год:** автоматическое освобождение от НДС на УСН действует при доходе до **20 млн ₽** (порог сохранён на 2026 и 2027 гг., планируемое снижение до 15 млн ₽ пересмотрено). Пониженная ставка **5%** применяется при доходе от **20 млн до 250 млн ₽**, ставка **7%** — от **250 млн до 450 млн ₽** (пороги подлежат индексации на коэффициент-дефлятор).
-   - Доставка выносится отдельной позицией с `payment_subject="service"` и `payment_mode="full_payment"`.
-   - Контакт покупателя для чека (email или телефон) обязан быть **реальным** — подстановка фиктивных адресов (`user_123@telegram.local`, `+70000000000`) запрещена и блокируется `ReceiptValidationError`.
-3. **Ключевые ограничения 422-ФЗ (НПД) на 2027 год:**
-   - **Запрет перепродажи:** самозанятый вправе продавать только товары собственного производства, авторские работы или собственные услуги (в `AbstractProduct` реализован флаг `is_resale` с запретом сохранения для НПД).
-   - **Запрет подакцизных и маркируемых товаров («Честный ЗНАК»):** в `AbstractProduct` реализованы флаги `is_excisable` и `requires_marking` с автоматической блокировкой в `clean()`/`save()`.
-   - **Запрет агентской деятельности:** самозанятый не может действовать по агентскому договору/комиссии и принимать платежи за других продавцов — поэтому площадка-самозанятый использует **только `SeparatePaymentsRouting`**.
-   - **Лимит дохода и ставки НПД на 2027 год:** не более **2,4 млн ₽ за календарный год** (ставки **4%** при расчётах с физлицами и **6%** при расчётах с ИП/юрлицами; эксперимент действует до **31 декабря 2028 года**; при превышении лимита право на НПД утрачивается).
-   - **Покупатели на витрине:** в `marketbase` для продавцов на НПД действует валидация типа покупателя (разрешены только физлица, `buyer_type='individual'`).
+- **Variant A — `SeparatePaymentsRouting` (primary, enabled by default):**
+  - The cart is split by seller (`split_order_by_seller`), and a separate payment is created for each seller inside that seller's own YooKassa shop.
+  - Works immediately at Stage 1 (single self-employed seller) and when adding more sellers without a separate platform agreement with YooKassa.
+- **Variant B — `SplitPaymentsRouting` (disabled by default, future-ready stub):**
+  - A single buyer payment (`POST /v3/payments` with a `transfers` array) distributing funds across recipient `account_id`s, followed by separate 54-FZ receipts (`POST /v3/receipts` with `on_behalf_of`, up to 50 receipts per payment).
+  - **What migration requires:**
+    1. Converting the platform owner's legal status to an **IE or LLC** (under 422-FZ, a self-employed individual cannot collect funds on behalf of other sellers).
+    2. Signing a separate split-payments agreement with YooKassa and onboarding each recipient seller (`yookassa_account_id`).
+    3. Confirming current contract terms, fees, and whether self-employed (NPD) sellers may participate as recipients with your YooKassa account manager.
+    4. Enabling `YOOKASSA_SPLIT_PAYMENTS_ENABLED=true` and switching `PAYMENT_ROUTING_MODE=split` (keeping `SeparatePaymentsRouting` available as a fallback).
+- **Variant C — "Safe Deal + Payouts" (future architectural option):**
+  - Holding funds and paying out sellers after order fulfillment; also requires IE/LLC status, a separate platform agreement, and confirmation of terms with your YooKassa account manager (including eligibility of payouts to self-employed sellers).
 
 ---
 
-### Б.2. 152-ФЗ «О персональных данных»
+## Part B. Russian Legal and Regulatory Requirements for an Online Store (Website, Telegram, and MAX)
 
-1. **Уведомление Роскомнадзора (РКН) ДО начала сбора данных:**
-   - До запуска приёма заказов и сбора ФИО, телефонов, email и адресов необходимо подать уведомление в РКН о намерении осуществлять обработку ПДн (реестр операторов ПДн на портале `pd.rkn.gov.ru`).
-2. **Публичная политика обработки ПДн во всех 3 каналах:**
-   - Ссылка на Политику должна быть постоянно доступна на сайте (в футере и в форме чекаута), в Telegram-боте (`/start` и описание бота) и в MAX-боте (`bot_started` и меню).
-   - В Политике указываются: полные реквизиты оператора (ФИО и ИНН самозанятого либо реквизиты ИП/ООО), цели, состав данных, сроки хранения, перечень третьих лиц (ЮKassa, службы доставки СДЭК/Boxberry/5Post, почтовый/SMTP-провайдер) и контакт для отзыва согласия и удаления данных.
-3. **Отдельное явное согласие (чекбокс без предвыбора!):**
-   - Согласие на обработку ПДн оформляется **отдельным действием** (чекбокс **снят по умолчанию** — без атрибута `checked`, отдельно от акцепта публичной оферты!) с фиксацией факта, даты/времени и редакции документа.
-   - Согласие на рекламные/маркетинговые рассылки оформляется **отдельным независимым чекбоксом**.
-4. **Локализация БД в РФ и трансграничная передача (особенно важно для Telegram!):**
-   - По ч. 5 ст. 18 152-ФЗ первичная запись, систематизация, накопление и хранение ПДн граждан РФ должны осуществляться в базах данных, **физически расположенных на территории РФ** (российский хостинг/VPS/ЦОД).
-   - При использовании **Telegram** (серверы за пределами РФ) необходимо оценить факт трансграничной передачи ПДн и при передаче ПДн через инфраструктуру Telegram подать отдельное **уведомление в РКН о трансграничной передаче ПДн** (ст. 12 152-ФЗ), а также минимизировать объём ПДн в текстах бот-сообщений (не дублировать лишние ФИО/адреса в чат, хранить заказы в российской БД).
-5. **Минимизация, удаление и риски штрафов:**
-   - Собирайте только минимально необходимые данные для доставки и чека.
-   - Обеспечьте регламент ответа на запросы субъектов, отзыва согласия и удаления/обезличивания ПДн.
-   - Учитывайте существенное ужесточение административной ответственности по ст. 13.11 КоАП РФ (введено с мая 2025 года и действует в 2027 году: повышенные штрафы за неподачу уведомления в РКН, обработку без согласия, утечки и нарушение локализации).
+### B.1. 54-FZ (Online Cash Registers) and 422-FZ (NPD / Self-Employed)
 
----
-
-### Б.3. Закон «О защите прав потребителей» (ЗоЗПП) и Правила дистанционной торговли (ПП РФ № 2463)
-
-1. **Публичная оферта и обязательные реквизиты продавца:**
-   - Разместите Публичную оферту на сайте и дайте ссылку в ботах Telegram и MAX.
-   - Обязательные реквизиты на витрине:
-     - **Самозанятый (НПД):** ФИО, статус плательщика НПД, ИНН, контактный email/телефон, адрес для претензий/возвратов.
-     - **ИП:** ФИО, ИНН, ОГРНИП, контакты, адрес.
-     - **ООО:** полное наименование, ИНН, ОГРН, юридический адрес, контакты.
-   - В режиме нескольких продавцов в карточке каждого товара и в корзине должно быть явно указано, **кто именно является продавцом** данного товара.
-2. **Обязательная информация о товаре, оплате, сертификации и претензиях (актуально на 2027 год):**
-   - До оплаты покупатель должен видеть полную цену товара, стоимость и сроки доставки, состав/характеристики товара, порядок оплаты и возврата, а также способ электронного направления претензий.
-   - Для товаров, подлежащих обязательной сертификации или декларированию соответствия, на витрине необходимо приводить ссылки на записи в реестрах Росаккредитации / ЕАЭС (требование действует с 1 сентября 2026 года, актуально в 2027 году).
-3. **Право на отказ и возврат (ст. 26.1 ЗоЗПП, актуально на 2027 год):**
-   - Покупатель вправе отказаться от товара в любое время **до его передачи**, а после передачи — в течение **7 календарных дней** (при сохранении товарного вида и потребительских свойств).
-   - **Важно:** если в момент доставки покупателю не была предоставлена письменная памятка о порядке и сроках возврата, срок возврата увеличивается до **3 месяцев**. Вкладывайте памятку в посылку и дублируйте в письме/на странице заказа.
-   - **Обратная доставка качественного товара:** с учётом Постановления Конституционного Суда РФ № 7-П от февраля 2026 года (действует в 2027 году), расходы на обратную доставку товара надлежащего качества и риски его случайной гибели/повреждения до момента получения продавцом несёт покупатель, если иное не установлено продавцом.
-   - **Исключение для индивидуальных заказов:** потребитель не вправе отказаться от товара надлежащего качества, имеющего **индивидуально-определённые свойства** (изготовленного на заказ под конкретного покупателя — например, портрет или изделие с персональной гравировкой), если он может быть использован исключительно приобретающим его потребителем.
-   - **Срок возврата денежных средств:** не позднее **10 дней** с момента предъявления соответствующего требования (за вычетом расходов продавца на доставку возвращённого товара надлежащего качества).
+1. **NPD exemption from 54-FZ:**
+   - NPD taxpayers are exempt from using online cash registers (Part 2.2, Art. 2 of Federal Law No. 54-FZ).
+   - **Critical:** When processing a payment for a self-employed seller, **never** send a fiscal `receipt` block with `tax_system_code=1` (OSN) to YooKassa — that submits inaccurate fiscal data. Self-employed receipts must be issued exclusively via Moy Nalog (manually or through YooKassa's official partner integration).
+2. **54-FZ receipts and 2027 USN VAT thresholds (Art. 145 Tax Code RF, as amended by Federal Law No. 425-FZ and follow-up amendments):**
+   - For IE and LLC sellers (OSN, USN, ESHN, PSN), a 54-FZ receipt is mandatory: `tax_system_code` comes from the seller's `TaxRegime` (`OSN=1`, `USN_INCOME=2`, `USN_INCOME_EXPENSE=3`, `ESHN=5`, `PATENT=6`), and `vat_code` comes from YooKassa's configurable `1..12` table (valid for 2027, including the **22% / 22/122** standard rate introduced on January 1, 2026 and the USN rates **5% / 7% / 5/105 / 7/107**; codes 4 and 6 represent historical 20% / 20/120 rates prior to January 1, 2026).
+   - **2027 USN VAT thresholds:** Automatic VAT exemption under USN applies to revenue up to **20 million RUB** (threshold maintained for 2026 and 2027; the previously proposed reduction to 15 million RUB was revised). The reduced **5%** rate applies from **20 million to 250 million RUB**, and **7%** from **250 million to 450 million RUB** (thresholds are indexed by a deflator coefficient).
+   - Delivery is listed as a separate line item with `payment_subject="service"` and `payment_mode="full_payment"`.
+   - Buyer receipt contact details (email or phone) must be **real** — placeholder values (`user_123@telegram.local`, `+70000000000`) are forbidden and blocked by `ReceiptValidationError`.
+3. **Key 422-FZ (NPD) restrictions for 2027:**
+   - **No resale:** A self-employed individual may only sell self-made goods, original works, or their own services (`AbstractProduct` enforces this via `is_resale`, blocking saves for NPD sellers).
+   - **No excisable or mandatory-marked goods (Chestny ZNAK):** `AbstractProduct` enforces `is_excisable` and `requires_marking` with automatic rejection in `clean()`/`save()`.
+   - **No agency activity:** A self-employed individual may not operate under agency/commission agreements or collect payments for other sellers — therefore a self-employed platform uses **`SeparatePaymentsRouting` only**.
+   - **2027 income cap and NPD rates:** Up to **2.4 million RUB per calendar year** (**4%** rate on sales to individuals, **6%** on sales to IEs/legal entities; the experiment runs through **December 31, 2028**; exceeding the cap terminates NPD eligibility).
+   - **Storefront buyers:** `marketbase` validates buyer type for NPD sellers (only individuals are permitted: `buyer_type='individual'`).
 
 ---
 
-### Б.4. Прочие требования РФ (актуально на 2027 год)
+### B.2. 152-FZ On Personal Data
 
-- **Маркировка рекламы (38-ФЗ, ОРД / `erid`) и Telegram в 2027 году:** с **1 января 2027 года завершился переходный период** — ФАС применяет штрафы за неправомерные рекламные интеграции в Telegram. Информационные посты о собственных товарах, графике работы и ответах на вопросы на собственном сайте/в каталоге по общему правилу не считаются рекламой, но любые рекламные публикации, промокоды, реферальные ссылки и интеграции у блогеров (в Telegram, MAX и других площадках) требуют строгого соблюдения 38-ФЗ, маркировки через ОРД (`erid`), пометки «Реклама», указания рекламодателя и учёта действующих ограничений площадок.
-- **Уведомление о cookie и веб-аналитике:** при подключении Яндекс.Метрики или иных счётчиков/маркетинговых cookie на сайте разместите баннер-уведомление об использовании cookie со ссылкой на Политику ПДн (технические cookie корзины/сессии опишите в Политике).
+1. **Notify Roskomnadzor (RKN) BEFORE collecting data:**
+   - Before accepting orders and collecting full names, phone numbers, emails, and addresses, submit a notice of intent to process personal data to RKN (personal data operators registry at `pd.rkn.gov.ru`).
+2. **Public Personal Data Processing Policy across all 3 channels:**
+   - A link to the Policy must remain accessible on the website (footer and checkout form), in the Telegram bot (`/start` and bot description), and in the MAX bot (`bot_started` and menu).
+   - The Policy must state: full operator details (full name and INN for self-employed, or IE/LLC details), processing purposes, data categories, retention periods, third parties (YooKassa, delivery providers CDEK/Boxberry/5Post, email/SMTP provider), and a contact for withdrawing consent and requesting deletion.
+3. **Separate explicit consent (unchecked checkbox by default!):**
+   - Consent to personal data processing must be a **separate action** (checkbox **unchecked by default** — no `checked` attribute, separate from accepting the Public Offer!) with logging of the consent fact, timestamp, and document version.
+   - Consent to promotional/marketing mailings must use a **separate independent checkbox**.
+4. **Data localization in Russia and cross-border transfer (especially critical for Telegram!):**
+   - Under Part 5, Art. 18 of 152-FZ, primary recording, systematization, accumulation, and storage of Russian citizens' personal data must occur in databases **physically located in Russia** (Russian hosting/VPS/data center).
+   - When using **Telegram** (servers outside Russia), assess cross-border data transfers; if personal data flows through Telegram infrastructure, submit a separate **cross-border transfer notification to RKN** (Art. 12 of 152-FZ) and minimize personal data inside bot messages (avoid repeating full names/addresses in chat; store order records in your Russian DB).
+5. **Minimization, deletion, and penalty exposure:**
+   - Collect only the minimum data needed for delivery and receipts.
+   - Maintain a workflow for subject requests, consent withdrawal, and data deletion/anonymization.
+   - Account for significantly stricter administrative penalties under Art. 13.11 of the Code of Administrative Offenses (introduced in May 2025 and active in 2027: higher fines for failing to notify RKN, processing without consent, breaches, and localization violations).
 
 ---
 
-## Блок В. Аудит готовности каналов продаж: Сайт (Web), MAX и Telegram
+### B.3. Consumer Protection Law (ZoZPP) and Distance-Selling Rules (PP RF No. 2463)
 
-Аудит проведён на основе фактического кода библиотеки `marketbase` (ветка `feat/multi-seller-tax-yookassa`) и проекта `artmarket` (`src/artmarket/`).
+1. **Public Offer and mandatory seller details:**
+   - Publish the Public Offer on the website and link to it from both the Telegram and MAX bots.
+   - Required storefront details:
+     - **Self-Employed (NPD):** full name, NPD taxpayer status, INN, contact email/phone, address for claims and returns.
+     - **IE:** full name, INN, OGRNIP, contacts, address.
+     - **LLC:** full legal name, INN, OGRN, registered legal address, contacts.
+   - In multi-seller mode, every product card and the cart must clearly identify **who the seller of record is** for that item.
+2. **Mandatory product, payment, certification, and claims information (valid for 2027):**
+   - Before payment, buyers must see the full item price, delivery cost and estimates, composition/specifications, payment and return rules, and an electronic channel for submitting claims.
+   - For goods subject to mandatory certification or conformity declaration, the storefront must display links to the corresponding records in the Rosakkreditatsiya / EAEU registries (effective September 1, 2026; active in 2027).
+3. **Right of withdrawal and returns (Art. 26.1 Consumer Protection Law, valid for 2027):**
+   - Buyers may cancel at any time **before delivery**, and within **7 calendar days** after delivery (provided the item remains unused and in resalable condition).
+   - **Important:** If written return instructions are not supplied upon delivery, the return window extends to **3 months**. Include a printed return note in the parcel and repeat it in email and on the order page.
+   - **Return shipping for non-defective goods:** Following Constitutional Court Ruling No. 7-P of February 2026 (active in 2027), return shipping costs for goods of proper quality and the risk of accidental loss/damage until receipt by the seller are borne by the buyer unless the seller specifies otherwise.
+   - **Custom-made goods exception:** Consumers may not return non-defective goods with **individually defined properties** (made to order for a specific buyer — e.g., a portrait or custom engraving) that can only be used by that consumer.
+   - **Refund deadline:** No later than **10 days** after the request is submitted (less the seller's shipping cost for returning non-defective goods).
 
-### Сводная таблица по каналам
+---
 
-| Критерий | Сайт (Web) | MAX Messenger | Telegram (Bot + Mini App) |
+### B.4. Other Russian Requirements (Valid for 2027)
+
+- **Ad labeling (38-FZ, ORD / `erid`) and Telegram in 2027:** On **January 1, 2027, the transition period ended** — FAS enforces fines for non-compliant advertising integrations on Telegram. Informational posts about your own goods, operating hours, and FAQs on your own website/catalog generally do not constitute advertising, whereas any promotional posts, promo codes, referral links, and influencer integrations (on Telegram, MAX, or other platforms) must strictly comply with 38-FZ, ORD marking (`erid`), an "Advertising" disclosure, advertiser identification, and applicable platform restrictions.
+- **Cookie and web-analytics notice:** If you enable Yandex Metrica or other analytics/marketing cookies on the website, display a cookie notice banner linking to the Personal Data Policy (and document technical cart/session cookies in the Policy).
+
+---
+
+## Part C. Sales Channel Readiness Audit: Website (Web), MAX, and Telegram
+
+This audit is based on the actual code of `marketbase` (branch `feat/multi-seller-tax-yookassa`) and `artmarket` (`src/artmarket/`).
+
+### Channel Summary Table
+
+| Criterion | Website (Web) | MAX Messenger | Telegram (Bot + Mini App) |
 |---|---|---|---|
-| **Ядро `marketbase` (1 продавец НПД)** | Готово (`SeparatePaymentsRouting`, `NpdReceiptStrategy`, `ManualNpdRegistrar`) | Готово (`MaxPlatform` + `build_messenger_keyboard('max')`) | Готово (`TelegramPlatform` + `build_messenger_keyboard('telegram')`) |
-| **Ядро `marketbase` (несколько продавцов)** | Готово (`split_order_by_seller`, `AbstractOrderPayment`, `partially_paid`/`paid`/возвраты) | Готово (последовательные `link`-кнопки `1/N..N/N`) | Готово (последовательные inline-кнопки `1/N..N/N`) |
-| **Валидация реальных контактов (без фейков)** | В `marketbase` готова; в `artmarket` чекаут собирает телефон + email | Разделяет общую форму чекаута Django (`cart.html`) | WebApp разделяет `cart.html`, но в `/testpay` бота ещё есть `test_{id}@example.com` |
-| **Вебхуки ЮKassa (верификация + события)** | В `marketbase` и `bsl_payments` готовы; в `artmarket` нужно обновить `yookassa_webhook` | Через общий Django endpoint `/marketplace/api/webhooks/yookassa/` | Через общий Django endpoint `/marketplace/api/webhooks/yookassa/` |
-| **Совместимость `src/bsl_payments/`** | 100% сохранена | 100% сохранена | 100% сохранена |
+| **`marketbase` core (1 NPD seller)** | Ready (`SeparatePaymentsRouting`, `NpdReceiptStrategy`, `ManualNpdRegistrar`) | Ready (`MaxPlatform` + `build_messenger_keyboard('max')`) | Ready (`TelegramPlatform` + `build_messenger_keyboard('telegram')`) |
+| **`marketbase` core (multi-seller)** | Ready (`split_order_by_seller`, `AbstractOrderPayment`, `partially_paid`/`paid`/refunds) | Ready (sequential `link` buttons `1/N..N/N`) | Ready (sequential inline buttons `1/N..N/N`) |
+| **Real contact validation (no placeholders)** | Ready in `marketbase`; `artmarket` checkout collects phone + email | Shares the common Django checkout form (`cart.html`) | WebApp shares `cart.html`, but the bot `/testpay` still uses `test_{id}@example.com` |
+| **YooKassa webhooks (verification + events)** | Ready in `marketbase` and `bsl_payments`; `artmarket` must update `yookassa_webhook` | Via shared Django endpoint `/marketplace/api/webhooks/yookassa/` | Via shared Django endpoint `/marketplace/api/webhooks/yookassa/` |
+| **`src/bsl_payments/` compatibility** | 100% preserved | 100% preserved | 100% preserved |
 
 ---
 
-### В.1. Канал «Сайт (Web)»
+### C.1. Website (Web) Channel
 
-**Что уже полностью готово (в `marketbase` и текущей витрине `artmarket`):**
-- В `marketbase`: модели `AbstractSeller`, `AbstractProduct` (с `get_seller()`, НДС, `payment_subject` и проверками 422-ФЗ), `AbstractOrder` (`partially_paid`/`paid`/`refunded`, `buyer_type`), `AbstractOrderItem` (неизменяемый снимок продавца), `AbstractOrderPayment`, `AbstractNpdIncomeRecord`.
-- Разбиение заказа (`split_order_by_seller`) с точным распределением доставки (`proportional` без потери копеек, `warehouse_seller`, отдельные доставки при разных складах).
-- `SeparatePaymentsRouting` (Вариант A по умолчанию) и заготовка `SplitPaymentsRouting` (Вариант B, выключена по умолчанию).
-- `YooKassaProvider` с изоляцией учётных данных магазинов, обязательным `PAYMENT_RETURN_URL`, детерминированным ключом идемпотентности `order_id:part_id:attempt`, проверкой вебхуков через `get_status`/`get_refund_status` и опциональной проверкой IP ЮKassa, поддержкой `payment.waiting_for_capture`, `payment.canceled` (`cancellation_details`) и `refund.succeeded`.
-- В `artmarket`: каталог, карточка товара, корзина, расчёт доставки (СДЭК / Boxberry / 5Post), форма чекаута со сбором ФИО/телефона/email и страница `/privacy-policy/`.
+**Already complete (in `marketbase` and the current `artmarket` storefront):**
+- In `marketbase`: `AbstractSeller`, `AbstractProduct` (with `get_seller()`, VAT, `payment_subject`, and 422-FZ checks), `AbstractOrder` (`partially_paid`/`paid`/`refunded`, `buyer_type`), `AbstractOrderItem` (immutable seller snapshot), `AbstractOrderPayment`, `AbstractNpdIncomeRecord`.
+- Order splitting (`split_order_by_seller`) with exact shipping allocation (`proportional` with zero kopek loss, `warehouse_seller`, separate deliveries across warehouses).
+- `SeparatePaymentsRouting` (default Variant A) and future stub `SplitPaymentsRouting` (Variant B, disabled by default).
+- `YooKassaProvider` with per-shop credential isolation, mandatory `PAYMENT_RETURN_URL`, deterministic idempotency key `order_id:part_id:attempt`, webhook re-verification via `get_status`/`get_refund_status` plus optional YooKassa IP check, and support for `payment.waiting_for_capture`, `payment.canceled` (`cancellation_details`), and `refund.succeeded`.
+- In `artmarket`: catalog, product detail page, cart, shipping calculation (CDEK / Boxberry / 5Post), checkout form collecting full name/phone/email, and `/privacy-policy/`.
 
-**Что ещё требуется до боевого запуска (на стороне `artmarket` и ручные настройки):**
-1. **Критично перед боевым запуском (`artmarket` `views.py:create_order`):** сейчас `artmarket` всегда передаёт `receipt_items` в `create_payment()` (причём в `amount` передаётся `price * quantity` вместо цены за единицу, что вызовет расхождение при `quantity > 1`, и для самозанятого НПД формирует чек 54-ФЗ с `tax_system_code=1`!). Нужно перевести `artmarket` на `split_order_by_seller` + `SeparatePaymentsRouting` (для НПД — `receipt=None` + `ManualNpdRegistrar`), а также убрать fallback `return_url or 'https://t.me/'`.
-2. **Модели `artmarket`:** расширить `SellerProfile` полями `AbstractSeller` (ИНН, тип продавца, `tax_regime`, `yookassa_shop_id`, `yookassa_secret_env_var`), добавить `OrderPayment` (для нескольких продавцов и `partially_paid`/частичных возвратов) и `NpdIncomeRecord`, обновить `yookassa_webhook` (HTTP 403 при `WebhookVerificationError`, обработка `waiting_for_capture` и `refund.succeeded`).
-3. **UI сайта для нескольких продавцов:** при >1 продавце в заказе показать на странице заказа пошаговый список ссылок на оплату каждой части и статусы частей (`Оплачена` / `Ожидает оплаты` / `Возвращена`).
-4. **Юридические правки на сайте (`artmarket`):**
-   - В `templates/marketplace/cart.html` **убрать атрибут `checked`** у чекбокса согласия на обработку ПДн (согласие должно быть явным действием, не предвыбранным!) и сохранять факт согласия в заказе.
-   - Добавить страницу **Публичной оферты** с реквизитами продавца (ФИО, ИНН, контакты) и условиями возврата (ПП РФ № 2463).
-   - Обновить `privacy_policy.html`: указать реальные реквизиты оператора, убрать упоминание «чека 54-ФЗ» для НПД-продавца (развести НПД и 54-ФЗ), добавить контакт для отзыва согласия.
-5. **Ручные настройки релиза:** российский хостинг (152-ФЗ), HTTPS-сертификат, уведомление в РКН, боевой магазин ЮKassa + подтверждение в «Мой налог», настройка `YOOKASSA_VERIFY_WEBHOOK_IP=true` и `PAYMENT_RETURN_URL`.
-
----
-
-### В.2. Канал «MAX Messenger»
-
-**Что уже полностью готово:**
-- `MaxPlatform` (`market_base.messengers`) с проверкой корневых сертификатов Минцифры РФ, валидацией `initData`, `open_app` и fallback-клавиатурой.
-- В `marketbase`: `PaymentRoutingResult.build_messenger_keyboard('max')` формирует упорядоченный список кнопок `type='link'` для последовательной оплаты частей заказа (1 продавец — одна кнопка, N продавцов — кнопки `1/N..N/N`).
-- В `artmarket`: `templates/marketplace/max/home.html` и `max_app.py` открывают общую Django-витрину внутри MAX WebApp (сбор реального телефона/email и выбор доставки идут через общую форму чекаута, без фейковых контактов).
-
-**Что ещё требуется до боевого запуска (`artmarket` и ручные настройки):**
-1. **Переход с long-polling на HTTPS webhooks:** `artmarket/src/artmarket/backend/max_app.py` сейчас работает в dev-режиме long-polling; для продакшена переключиться на HTTPS webhook (`POST /subscriptions`) по документации MAX.
-2. **Поддержка последовательных оплат в чате MAX:** после создания заказа в режиме `SeparatePaymentsRouting` отправлять покупателю в чат MAX сообщение со статусом частей и клавиатурой `result.build_messenger_keyboard('max')` + уведомлять по мере оплаты каждой части (`partially_paid` → `paid`).
-3. **Юридические ссылки в боте MAX:** добавить в приветствие `bot_started` ссылки на Публичную оферту и Политику ПДн (152-ФЗ) и реквизиты продавца.
-4. **Все общие доработки чекаута/вебхуков из раздела В.1** (так как MAX WebApp использует общий Django checkout).
+**Still required before production launch (`artmarket` side and manual setup):**
+1. **Critical pre-launch fix (`artmarket` `views.py:create_order`):** `artmarket` currently always passes `receipt_items` into `create_payment()` (passing `price * quantity` in `amount` instead of unit price, which breaks when `quantity > 1`, and sending a 54-FZ receipt with `tax_system_code=1` for a self-employed NPD seller!). Migrate `artmarket` to `split_order_by_seller` + `SeparatePaymentsRouting` (`receipt=None` + `ManualNpdRegistrar` for NPD), and remove the `return_url or 'https://t.me/'` fallback.
+2. **`artmarket` models:** Extend `SellerProfile` with `AbstractSeller` fields (INN, seller type, `tax_regime`, `yookassa_shop_id`, `yookassa_secret_env_var`), add `OrderPayment` (for multi-seller orders, `partially_paid`, and partial refunds) and `NpdIncomeRecord`, and update `yookassa_webhook` (HTTP 403 on `WebhookVerificationError`, handle `waiting_for_capture` and `refund.succeeded`).
+3. **Multi-seller website UI:** When an order has >1 seller, display a step-by-step list of payment links and part statuses ("Paid" / "Awaiting Payment" / "Refunded") on the order page.
+4. **Legal updates on the website (`artmarket`):**
+   - In `templates/marketplace/cart.html`, **remove the `checked` attribute** from the personal data consent checkbox (consent must be an affirmative action, never pre-checked!) and persist the consent timestamp/flag on the order.
+   - Add a **Public Offer** page with seller details (full name, INN, contacts) and return terms (PP RF No. 2463).
+   - Update `privacy_policy.html`: supply real operator details, remove references to a "54-FZ receipt" for NPD sellers (distinguish NPD vs 54-FZ), and add a contact for consent withdrawal.
+5. **Manual release setup:** Russian hosting (152-FZ), HTTPS certificate, RKN notification, production YooKassa shop + Moy Nalog partner confirmation, `YOOKASSA_VERIFY_WEBHOOK_IP=true`, and `PAYMENT_RETURN_URL`.
 
 ---
 
-### В.3. Канал «Telegram (Bot + Mini App)»
+### C.2. MAX Messenger Channel
 
-**Что уже полностью готово:**
-- `TelegramPlatform` (`market_base.messengers`) с HMAC-SHA256 валидацией `initData` и отправкой уведомлений.
-- В `marketbase`: `PaymentRoutingResult.build_messenger_keyboard('telegram')` формирует упорядоченные inline-кнопки для последовательной оплаты 1 или N продавцов.
-- В `artmarket`: запуск Mini App через `MenuButtonWebApp` и `/start`, синхронизация корзины `MessengerCart`, общая форма чекаута (сбор реального телефона и email в WebApp) и возврат на страницу статуса заказа.
+**Already complete:**
+- `MaxPlatform` (`market_base.messengers`) with Russian Ministry of Digital Development trusted root certificates, `initData` validation, `open_app`, and fallback keyboard support.
+- In `marketbase`: `PaymentRoutingResult.build_messenger_keyboard('max')` produces an ordered list of `type='link'` buttons for sequential order-part payments (1 seller → single button, N sellers → buttons `1/N..N/N`).
+- In `artmarket`: `templates/marketplace/max/home.html` and `max_app.py` open the shared Django storefront inside the MAX WebApp (collecting real phone/email and shipping via the shared checkout form, with no placeholder contacts).
 
-**Что ещё требуется до боевого запуска (`artmarket` и ручные настройки):**
-1. **Убрать устаревшие команды с фейковым email:** в `artmarket/src/artmarket/backend/payment_handler.py` (`create_test_payment` подставляет `test_{user_id}@example.com` и `https://t.me/{BOT_USERNAME}`) и `request_handlers.py` (`/pay`, `/testpay`) — отключить в продакшене или перевести на `SeparatePaymentsRouting` без фейковых контактов.
-2. **Последовательная оплата и уведомления по частям:** при мульти-продавцовом заказе отправлять в чат Telegram inline-кнопки из `result.build_messenger_keyboard('telegram')` и уведомления о `partially_paid`, `paid`, отмене с причиной (`cancellation_reason`) и возврате части.
-3. **152-ФЗ и трансграничная передача (специфика Telegram):**
-   - Оценить и при необходимости подать уведомление в РКН о трансграничной передаче ПДн (инфраструктура Telegram находится за пределами РФ).
-   - Минимизировать ПДн в бот-сообщениях (отправлять номер заказа, сумму и статус без лишних ФИО/паспортных данных/полных адресов в открытом тексте чата).
-   - Добавить в `/start` и описание бота ссылки на Публичную оферту и Политику ПДн.
-4. **Общие доработки чекаута/вебхуков из раздела В.1** и настройка прокси/вебхука бота на боевом сервере.
+**Still required before production launch (`artmarket` and manual setup):**
+1. **Switch from long-polling to HTTPS webhooks:** `artmarket/src/artmarket/backend/max_app.py` currently runs in dev long-polling mode; switch to HTTPS webhooks (`POST /subscriptions`) per MAX documentation for production.
+2. **Sequential payment prompts in MAX chat:** After creating an order with `SeparatePaymentsRouting`, send the buyer a MAX chat message showing part statuses and the `result.build_messenger_keyboard('max')` keyboard, and notify as each part completes (`partially_paid` → `paid`).
+3. **Legal links in the MAX bot:** Add Public Offer, Personal Data Policy (152-FZ) links, and seller details to the `bot_started` welcome message.
+4. **All shared checkout/webhook updates from Section C.1** (since MAX WebApp reuses the Django checkout).
+
+---
+
+### C.3. Telegram Channel (Bot + Mini App)
+
+**Already complete:**
+- `TelegramPlatform` (`market_base.messengers`) with HMAC-SHA256 `initData` validation and notification delivery.
+- In `marketbase`: `PaymentRoutingResult.build_messenger_keyboard('telegram')` produces ordered inline buttons for sequential payment of 1 or N sellers.
+- In `artmarket`: Mini App launch via `MenuButtonWebApp` and `/start`, `MessengerCart` sync, shared checkout form (collecting real phone and email inside WebApp), and redirect back to the order status page.
+
+**Still required before production launch (`artmarket` and manual setup):**
+1. **Remove legacy commands with fake emails:** Disable in production (or migrate to `SeparatePaymentsRouting` without placeholder contacts) `artmarket/src/artmarket/backend/payment_handler.py` (`create_test_payment` hardcodes `test_{user_id}@example.com` and `https://t.me/{BOT_USERNAME}`) and `request_handlers.py` (`/pay`, `/testpay`).
+2. **Sequential payments and per-part notifications:** For multi-seller orders, send Telegram inline buttons from `result.build_messenger_keyboard('telegram')` plus notifications for `partially_paid`, `paid`, cancellations with reason (`cancellation_reason`), and partial refunds.
+3. **152-FZ and cross-border transfer (Telegram-specific):**
+   - Assess and, if required, submit a cross-border personal data transfer notice to RKN (Telegram servers reside outside Russia).
+   - Minimize personal data in bot messages (send order number, total, and status without unnecessary full names, passport data, or full addresses in plaintext chat).
+   - Add links to the Public Offer and Personal Data Policy in `/start` and the bot description.
+4. **All shared checkout/webhook updates from Section C.1** plus proxy/webhook configuration for the bot on the production server.

@@ -1,11 +1,11 @@
 # Заголовок PR (Title)
 
-`feat(release-readiness): Stage 1 audit report, mini-app auth/CSP hardening, webhook IP & NPD idempotency fixes`
+`feat(release-readiness): full release readiness, Admin DB UI, audits, OpenSpec 1.x SDD/TDD, BSL & EN/RU docs`
 
 # Описание PR (Body)
 
 > **Ветка:** `feat/release-readiness-admin-db-audits-sdd-tdd` (база: `origin/main` `b95fdb1`, дата: `2027-01-01`).
-> **Примечание:** Pull Request НЕ открывается автоматически без подтверждения владельца.
+> **Pull Request:** [#4](https://github.com/p-artman/marketbase/pull/4).
 
 ## Мотивация
 
@@ -95,3 +95,8 @@
 
 - Зафиксировано официальное название **MarketBase — Base Store Layer (BSL)** и пояснение шимов `bsl_*` (`bsl_core`, `bsl_delivery`, `bsl_messengers`, `bsl_notifications`, `bsl_payments`) в `README.md` (включая раздел **`What is BSL actually?`** со всеми 5 вариантами расшифровки), `pyproject.toml`, `openspec/config.yaml`, `openspec/specs/compat-shims/spec.md` и `AGENTS.md`.
 - Код в `marketbase/src/` не затрагивался.
+
+## Двуязычное разделение документации (EN / RU) — `2027-01-01`
+
+- Все 14 пользовательских документов (`README.md` и вся папка `docs/`, включая `docs/countries/**`) разделены на чистый английский (`README.md`, `docs/**/*.md`) и зеркальный чистый русский (`README.ru.md`, `docs/ru/**/*.md`) с переключателем языков в шапке каждого файла.
+- Проверено автоматическим валидатором `verify_bilingual_docs.py`: **14/14 пар**, **0 ошибок**, **0 битых ссылок**, **100% паритет заголовков**, а также `scripts/verify_sdd_tdd.py --all` (`domains=8`, `modules=66/66`, **`127 passed, 2 deselected in 9.61s`**, **0 предупреждений**).
